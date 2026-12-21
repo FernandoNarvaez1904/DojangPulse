@@ -12,5 +12,5 @@ export default {
   dbCredentials: {
     url,
   },
-  tablesFilter: ["tkd-core_*"],
+  tablesFilter: ["dojang-core_*"],
 } satisfies Config;

@@ -1,7 +1,7 @@
 # Dojang Management System
 
-[Dojang Core](dojang-core/) is the standalone Node.js API for Taekwondo schools.
-It uses TypeScript, oRPC, Better Auth, Drizzle and PostgreSQL.
-
-The database schema covers people, groups, classes, attendance, ranks and
-promotions. Management endpoints for those records are still to be built.
+[Dojang Core](dojang-core/) is a single-school API built with Node.js,
+TypeScript, oRPC, Better Auth, Drizzle and PostgreSQL. Each installation uses
+one dedicated database. It supports authentication, staff access, group
+creation and group listing. People, attendance, classes, ranks and promotions
+currently have database models only.
