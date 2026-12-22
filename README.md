@@ -1,9 +1,10 @@
-# Ji Do Kwan
+# Ji Do Kwan · DojangPulse
 
-[Open the school portal](https://app.jidokwantkd.com)
+[School portal](https://app.jidokwantkd.com) · [Backend and release guide](dojang-core/README.md) · [API inventory](docs/api.md)
 
-[dojang-core](dojang-core/) contains the TanStack Start frontend and API in
-one Cloudflare Worker with a dedicated D1 database. Each installation serves
-one school. The Spanish UI supports registration, sign-in and training groups.
-People, attendance, classes, ranks and promotions currently have database
-models only.
+One installation serves one school. TanStack Start hosts the Spanish sign-in
+page, private authentication flows and oRPC on a Cloudflare Worker. The
+school backend uses D1, private R2 storage, scheduled work and Cloudflare
+Queues. The management dashboards are separate future work.
+
+Public registration is disabled. Access is by administrator invitation.

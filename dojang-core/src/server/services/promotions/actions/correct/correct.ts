@@ -1,0 +1,61 @@
+import {
+  type Context,
+  allow,
+  z,
+  id,
+  name,
+  stmt,
+  guard,
+  write,
+  one,
+} from "../../../core";
+
+export const promotionsCorrectInput = z.strictObject({
+  promotionId: id,
+  reason: name,
+});
+export async function promotionsCorrect(
+  c: Context,
+  i: z.output<typeof promotionsCorrectInput>,
+) {
+  allow(c);
+  const h = await one(
+    c,
+    "SELECT * FROM @rankPromotion WHERE public_id=?",
+    i.promotionId,
+  );
+  return write(
+    c,
+    "promotions.correct",
+    i.promotionId,
+    [
+      guard(
+        c,
+        "NOT EXISTS(SELECT 1 FROM @rankPromotion WHERE studentId=? AND id>? AND success=1)",
+        Number(h.studentId),
+        Number(h.id),
+      ),
+      stmt(
+        c,
+        "INSERT INTO @promotion_correction(promotion_id,actor,reason,recorded_at) VALUES(?,?,?,?)",
+        Number(h.id),
+        c.userId,
+        i.reason,
+        Date.now(),
+      ),
+      ...(h.success
+        ? [
+            stmt(
+              c,
+              "UPDATE @persons SET currentRank=? WHERE id=? AND currentRank=?",
+              Number(h.fromRank),
+              Number(h.studentId),
+              Number(h.toRank),
+            ),
+            guard(c),
+          ]
+        : []),
+    ],
+    i.reason,
+  );
+}

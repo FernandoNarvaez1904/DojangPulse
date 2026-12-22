@@ -6,10 +6,11 @@
     "jsx": "react-jsx",
     "types": ["node", "vite/client"],
     "strict": true,
+    "allowImportingTsExtensions": true,
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["src", "vite.config.ts", "cloudflare.config.ts"]
+  "include": ["workers","src", "vite.config.ts", "cloudflare.config.ts"]
 }

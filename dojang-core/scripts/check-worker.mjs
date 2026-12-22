@@ -1,0 +1,53 @@
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
+import { readdirSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import assert from "node:assert/strict";
+const root = resolve(".cloudflare/output/v1/workers/default/bundle");
+const files = readdirSync(root, { recursive: true })
+  .filter((f) => f.endsWith(".js"))
+  .sort((a, b) => (a === "index.js" ? -1 : b === "index.js" ? 1 : 0));
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    cf: false,
+    compatibilityDate: "2026-10-01",
+    compatibilityFlags: ["nodejs_compat"],
+    modulesRoot: root,
+    modules: files.map((f) => ({ type: "ESModule", path: resolve(root, f) })),
+    d1Persist: false,
+    d1Databases: ["DB"],
+    r2Buckets: ["PRIVATE_FILES"],
+    r2Persist: false,
+    bindings: {
+      BETTER_AUTH_URL: "http://localhost:3000",
+      BETTER_AUTH_SECRET: crypto.randomUUID(),
+      CLASS_QR_SECRET: crypto.randomUUID(),
+      BUILD_SHA: "smoke",
+    },
+  }),
+);
+try {
+  const db = await mf.getD1Database("DB");
+  for (const file of readdirSync("migrations")
+    .filter((f) => f.endsWith(".sql"))
+    .sort()) {
+    const sql = readFileSync("migrations/" + file, "utf8")
+      .split("--> statement-breakpoint")
+      .filter((s) => s.trim());
+    await db.batch(sql.map((s) => db.prepare(s)));
+  }
+  for (const path of [
+    "/health",
+    "/ready",
+    "/version",
+    "/",
+    "/auth/get-session",
+  ]) {
+    const res = await mf.dispatchFetch("http://localhost:3000" + path);
+    const text = await res.text();
+    assert.equal(res.status, 200, path + text.slice(0, 100));
+    if (path === "/") assert.match(text, /type="password"/);
+  }
+  console.log("Built Worker smoke checks passed");
+} finally {
+  await mf.dispose();
+}

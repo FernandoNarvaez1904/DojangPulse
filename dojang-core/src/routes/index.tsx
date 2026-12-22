@@ -1,3 +1,5 @@
+import { SecurityForm, type Challenge } from "../security-form";
+import { PrivateLink } from "../private-link";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, Mail, LockKeyhole } from "lucide-react";
@@ -27,6 +29,7 @@ async function call(path: string, body?: object) {
 }
 
 function Portal() {
+  const [challenge, setChallenge] = useState<Challenge>();
   const [loggedIn, setLoggedIn] = useState<boolean>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
@@ -45,6 +48,11 @@ function Portal() {
   }
   async function refresh() {
     const session = await call("/auth/get-session");
+    if (
+      session?.user?.role?.split(",").includes("admin") &&
+      !session.user.twoFactorEnabled
+    )
+      setChallenge("enable");
     setLoggedIn(Boolean(session?.user));
   }
   useEffect(() => {
@@ -55,9 +63,26 @@ function Portal() {
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     void run(async () => {
-      await call("/auth/sign-in/email", data);
+      const response = await call("/auth/sign-in/email", data);
+      if (response.twoFactorRedirect) {
+        setChallenge("verify");
+        return;
+      }
       await refresh();
     });
+  }
+  if (loggedIn !== undefined) {
+    const hash = new URLSearchParams(location.hash.slice(1));
+    if (hash.get("reset"))
+      return <SecurityForm mode="reset" token={hash.get("reset")!} />;
+    if (hash.has("recover")) return <SecurityForm mode="recover" />;
+    if (challenge) return <SecurityForm mode={challenge} />;
+    const invite = hash.get("invite"),
+      lesson = hash.get("class");
+    if (invite)
+      return <PrivateLink mode="invite" token={invite} signedIn={loggedIn} />;
+    if (lesson && loggedIn)
+      return <PrivateLink mode="class" token={lesson} signedIn={true} />;
   }
   if (loggedIn)
     return (

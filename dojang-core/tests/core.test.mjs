@@ -75,7 +75,7 @@ test("D1 constraints and single-school permissions", async (t) => {
   const rpc = (path, input = {}, status = 200) =>
     post("/rpc/" + path, { json: input }, status);
   const setRole = (role) =>
-    sql`update "dojang-core_user" set role=${role} where id=${user.id}`;
+    sql`update "dojang-core_user" set role=${role},two_factor_enabled=1 where id=${user.id}`;
   assert.equal(
     (
       await fetch(base + "/auth/organization/create", {
@@ -113,6 +113,8 @@ test("D1 constraints and single-school permissions", async (t) => {
   const [event] =
     await sql`select record_id,actor_id from "dojang-core_audit_event" where action='groups.create'`;
   assert.equal(event.actor_id, user.id);
+  await assert.rejects(setRole("staff"), /last admin/);
+  await sql`INSERT INTO "dojang-core_user"(id,name,email,role) VALUES('second','Admin','admin2@example.com','admin')`;
   await setRole("staff");
   const [group] = (await rpc("groups/list")).json;
   assert.equal(event.record_id, group.id);
@@ -253,6 +255,38 @@ test("school upgrade preserves records and assigns stable random school IDs", as
       )
     ).length,
     2,
+  );
+  await run(
+    `INSERT INTO "dojang-core_attendance"(session_id,person_id,status) VALUES(1,2,'present')`,
+  );
+  await migrate("0003_00_history_guards.sql");
+  await migrate("0003_operations.sql");
+  await migrate("0004_admin_mfa.sql");
+  await migrate("0005_permanent_public_ids.sql");
+  await assert.rejects(
+    run('UPDATE "dojang-core_payment" SET amount_minor=2'),
+    /Immutable payment/,
+  );
+  await assert.rejects(
+    run('UPDATE "dojang-core_rankPromotion" SET success=0'),
+    /Final examination/,
+  );
+  await assert.rejects(
+    run('UPDATE "dojang-core_fee" SET amount_minor=2'),
+    /Paid fee locked/,
+  );
+  await assert.rejects(
+    run('UPDATE "dojang-core_payment" SET public_id=NULL'),
+    /Immutable public identifier/,
+  );
+
+  assert.equal(
+    (await run('SELECT outstanding FROM "dojang-core_balance"'))[0].outstanding,
+    0,
+  );
+  assert.equal(
+    (await run('SELECT count(*) n FROM "dojang-core_class_roster"'))[0].n,
+    1,
   );
   assert.deepEqual(await ids(), initial);
   assert.deepEqual(await run("PRAGMA foreign_key_check"), []);

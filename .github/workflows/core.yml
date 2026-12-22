@@ -9,16 +9,76 @@ jobs:
       run:
         working-directory: dojang-core
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288
         with:
           version: 10.9.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: dojang-core/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format:check
-      - run: pnpm build
-      - run: pnpm test
+      - run: pnpm verify
+      - run: for job in execution scheduler; do (cd workers/$job && ../../node_modules/.bin/vite build); done
+  staging:
+    needs: verify
+    environment: staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOYMENTS_ENABLED == 'true'
+    concurrency: dojang-staging
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dojang-core
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288
+        with:
+          version: 10.9.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: dojang-core/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Verify current main
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - run: pnpm run deploy
+        env:
+          DOJANG_ENV: staging
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
+          STAGING_DB_ID: ${{ vars.STAGING_DB_ID }}
+          ACCESS_ID: ${{ secrets.ACCESS_ID }}
+          ACCESS_SECRET: ${{ secrets.ACCESS_SECRET }}
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+  production:
+    needs: staging
+    environment: production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOYMENTS_ENABLED == 'true'
+    concurrency: dojang-production
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dojang-core
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - uses: pnpm/action-setup@a8198c4bff370c8506180b035930dea56dbd5288
+        with:
+          version: 10.9.0
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: dojang-core/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Verify current main
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - run: pnpm run deploy
+        env:
+          DOJANG_ENV: production
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          EMAIL_FROM: ${{ vars.EMAIL_FROM }}
