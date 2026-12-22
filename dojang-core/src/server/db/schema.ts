@@ -1,33 +1,28 @@
 import { sql } from "drizzle-orm";
 import {
+  type AnySQLiteColumn,
   check,
   foreignKey,
-  pgEnum,
-  pgTableCreator,
+  sqliteTableCreator,
   unique,
   uniqueIndex,
   text,
-  timestamp,
-  boolean,
   integer,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 
-export const createTable = pgTableCreator((name) => `dojang-core_${name}`);
-export const attendanceStatus = pgEnum("attendance_status", [
-  "present",
-  "absent",
-  "excused",
-]);
-
+export const createTable = sqliteTableCreator((name) => `dojang-core_${name}`);
+const timestamp = (name: string) => integer(name, { mode: "timestamp_ms" });
+const boolean = (name: string) => integer(name, { mode: "boolean" });
+const now = sql`(unixepoch() * 1000)`;
 export const user = createTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").default(now).notNull(),
   updatedAt: timestamp("updated_at")
-    .defaultNow()
+    .default(now)
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   role: text("role"),
@@ -40,7 +35,7 @@ export const session = createTable("session", {
   id: text("id").primaryKey(),
   expiresAt: timestamp("expires_at").notNull(),
   token: text("token").notNull().unique(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").default(now).notNull(),
   updatedAt: timestamp("updated_at")
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
@@ -66,7 +61,7 @@ export const account = createTable("account", {
   refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
   scope: text("scope"),
   password: text("password"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").default(now).notNull(),
   updatedAt: timestamp("updated_at")
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
@@ -77,24 +72,29 @@ export const verification = createTable("verification", {
   identifier: text("identifier").notNull(),
   value: text("value").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
+  createdAt: timestamp("created_at").default(now).notNull(),
   updatedAt: timestamp("updated_at")
-    .defaultNow()
+    .default(now)
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
 });
 
-const id = () => integer().primaryKey().generatedByDefaultAsIdentity();
-const archived = () => timestamp("archived_at", { withTimezone: true });
-const recorded = () =>
-  timestamp("recorded_at", { withTimezone: true }).defaultNow().notNull();
+const id = () => integer().primaryKey({ autoIncrement: true });
+const archived = () => timestamp("archived_at");
+const recorded = () => timestamp("recorded_at").default(now).notNull();
 
 export const ranks = createTable("ranks", (d) => ({
   id: id(),
   archivedAt: archived(),
-  name: d.varchar({ length: 250 }).notNull().unique(),
-  prevRank: d.varchar({ length: 250 }),
-  nextRank: d.varchar({ length: 250 }),
+  name: d.text({ length: 250 }).notNull().unique(),
+  prevRankId: integer("prevRankId").references(
+    (): AnySQLiteColumn => ranks.id,
+    { onDelete: "restrict" },
+  ),
+  nextRankId: integer("nextRankId").references(
+    (): AnySQLiteColumn => ranks.id,
+    { onDelete: "restrict" },
+  ),
 }));
 
 export const rankRequirement = createTable(
@@ -103,9 +103,10 @@ export const rankRequirement = createTable(
     id: id(),
     archivedAt: archived(),
     rankId: d.integer().notNull(),
-    name: d.varchar({ length: 250 }).notNull(),
-    levelNeeded: d.smallint().notNull(),
-    isTimeRequired: d.boolean().default(false),
+    name: d.text({ length: 250 }).notNull(),
+    levelNeeded: d.integer().notNull(),
+    unit: text("unit").notNull().default("level"),
+    isTimeRequired: d.integer({ mode: "boolean" }).default(false),
   }),
   (t) => [
     foreignKey({
@@ -122,17 +123,21 @@ export const persons = createTable(
   (d) => ({
     id: id(),
     archivedAt: archived(),
-    firstName: d.varchar({ length: 200 }).notNull(),
-    lastName: d.varchar({ length: 200 }).notNull(),
-    height: d.bigint({ mode: "number" }),
-    weight: d.bigint({ mode: "number" }),
+    firstName: d.text({ length: 200 }).notNull(),
+    lastName: d.text({ length: 200 }).notNull(),
+    height: integer("height"), // centimetres
+    weight: integer("weight"), // kilograms
     currentRank: d.integer().notNull(),
-    createdAt: d.timestamp("created_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").default(now).notNull(),
     userId: d
       .text("user_id")
       .references(() => user.id, { onDelete: "set null" }),
-    isCoach: d.boolean().notNull().default(false),
-    birthDate: d.date("birthDate").notNull(),
+    isCoach: d.integer({ mode: "boolean" }).notNull().default(false),
+    phone: text("phone"),
+    email: text("email"),
+    address: text("address"),
+    photoKey: text("photo_key"),
+    birthDate: d.text("birthDate").notNull(),
   }),
   (t) => [
     foreignKey({
@@ -147,7 +152,7 @@ export const persons = createTable(
 export const groups = createTable("groups", (d) => ({
   id: id(),
   archivedAt: archived(),
-  name: d.varchar({ length: 200 }).notNull(),
+  name: d.text({ length: 200 }).notNull(),
 }));
 
 export const personGroup = createTable(
@@ -156,8 +161,8 @@ export const personGroup = createTable(
     id: id(),
     personId: d.integer().notNull(),
     groupId: d.integer().notNull(),
-    createdAt: d.timestamp("created_at").defaultNow().notNull(),
-    removedAt: d.timestamp("removed_at"),
+    createdAt: timestamp("created_at").default(now).notNull(),
+    removedAt: timestamp("removed_at"),
   }),
   (t) => [
     foreignKey({
@@ -182,8 +187,9 @@ export const classSession = createTable(
   (d) => ({
     id: id(),
     archivedAt: archived(),
-    startTime: d.timestamp("start_time", { withTimezone: true }).notNull(),
-    endTime: d.timestamp("end_time", { withTimezone: true }).notNull(),
+    scheduleId: integer("schedule_id").references(() => schedules.id),
+    startTime: timestamp("start_time").notNull(),
+    endTime: timestamp("end_time").notNull(),
     coachId: d.integer("coach_id").notNull(),
   }),
   (t) => [
@@ -224,7 +230,9 @@ export const attendance = createTable(
     id: id(),
     sessionId: d.integer("session_id").notNull(),
     personId: d.integer("person_id").notNull(),
-    status: attendanceStatus("status").notNull(),
+    status: text("status", {
+      enum: ["present", "absent", "excused"],
+    }).notNull(),
     description: d.text(),
     recordedAt: recorded(),
   }),
@@ -239,6 +247,10 @@ export const attendance = createTable(
       columns: [t.personId],
       foreignColumns: [persons.id],
     }).onDelete("restrict"),
+    check(
+      "attendance_status",
+      sql`${t.status} IN ('present','absent','excused')`,
+    ),
     unique("one_attendance").on(t.sessionId, t.personId),
   ],
 );
@@ -249,7 +261,7 @@ export const rankRequirementPerson = createTable(
     id: id(),
     requirementId: d.integer("requirement_id").notNull(),
     personId: d.integer("person_id").notNull(),
-    level: d.smallint().notNull(),
+    level: d.integer().notNull(),
   }),
   (t) => [
     foreignKey({
@@ -274,7 +286,7 @@ export const rankPromotion = createTable(
     recordedAt: recorded(),
     fromRank: d.integer().notNull(),
     toRank: d.integer().notNull(),
-    success: d.boolean(),
+    success: d.integer({ mode: "boolean" }),
     observations: d.text(),
     coachId: d.integer().notNull(),
     studentId: d.integer().notNull(),
@@ -312,3 +324,173 @@ export const auditEvents = createTable("audit_event", (d) => ({
   action: d.text().notNull(),
   recordId: d.integer("record_id").notNull(),
 }));
+
+const personRef = () =>
+  integer("person_id")
+    .notNull()
+    .references(() => persons.id);
+const coachRef = () =>
+  integer("coach_id")
+    .notNull()
+    .references(() => persons.id);
+const groupRef = () =>
+  integer("group_id")
+    .notNull()
+    .references(() => groups.id);
+const money = () => integer("amount_minor").notNull();
+
+export const contacts = createTable("contacts", {
+  id: id(),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email"),
+  address: text("address"),
+  archivedAt: archived(),
+});
+export const personContacts = createTable(
+  "personContact",
+  {
+    id: id(),
+    personId: personRef(),
+    contactId: integer("contact_id")
+      .notNull()
+      .references(() => contacts.id),
+    relationship: text("relationship").notNull(),
+    guardian: boolean("guardian").notNull().default(false),
+    emergency: boolean("emergency").notNull().default(false),
+  },
+  (t) => [unique().on(t.personId, t.contactId)],
+);
+export const medical = createTable("medical", {
+  personId: personRef().primaryKey(),
+  allergies: text("allergies"),
+  conditions: text("conditions"),
+  instructions: text("instructions"),
+});
+export const schedules = createTable(
+  "schedule",
+  {
+    id: id(),
+    coachId: coachRef(),
+    groupId: groupRef(),
+    weekday: integer("weekday").notNull(),
+    startMinute: integer("start_minute").notNull(),
+    duration: integer("duration_minutes").notNull(),
+    timezone: text("timezone").notNull(),
+    startsOn: text("starts_on").notNull(),
+    endsOn: text("ends_on"),
+    archivedAt: archived(),
+  },
+  (t) => [
+    check(
+      "weekly_slot",
+      sql`${t.weekday} BETWEEN 1 AND 7 AND ${t.startMinute} BETWEEN 0 AND 1439 AND ${t.duration} > 0 AND ${t.endsOn} >= ${t.startsOn}`,
+    ),
+  ],
+);
+export const assistants = createTable(
+  "classInstructor",
+  {
+    id: id(),
+    sessionId: integer("session_id")
+      .notNull()
+      .references(() => classSession.id),
+    coachId: coachRef(),
+  },
+  (t) => [unique().on(t.sessionId, t.coachId)],
+);
+export const memberships = createTable(
+  "membership",
+  {
+    id: id(),
+    personId: personRef(),
+    plan: text("plan").notNull(),
+    monthlyFee: integer("monthly_fee_minor").notNull(),
+    currency: text("currency").notNull(),
+    startsOn: text("starts_on").notNull(),
+    endsOn: text("ends_on"),
+  },
+  (t) => [
+    check(
+      "membership_terms",
+      sql`${t.monthlyFee} >= 0 AND ${t.currency} GLOB '[A-Z][A-Z][A-Z]' AND ${t.endsOn} >= ${t.startsOn}`,
+    ),
+  ],
+);
+export const fees = createTable(
+  "fee",
+  {
+    id: id(),
+    membershipId: integer("membership_id")
+      .notNull()
+      .references(() => memberships.id),
+    period: text("period").notNull(),
+    dueOn: text("due_on").notNull(),
+    amount: money(),
+  },
+  (t) => [
+    unique().on(t.membershipId, t.period),
+    check(
+      "fee_amount",
+      sql`${t.amount} >= 0 AND typeof(${t.amount})='integer' AND ${t.period} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(${t.period},6) BETWEEN '01' AND '12'`,
+    ),
+  ],
+);
+export const payments = createTable(
+  "payment",
+  {
+    id: id(),
+    feeId: integer("fee_id")
+      .notNull()
+      .references(() => fees.id),
+    amount: money(),
+    method: text("method").notNull(),
+    reference: text("reference").unique(),
+    recordedAt: recorded(),
+  },
+  (t) => [
+    check(
+      "payment_amount",
+      sql`${t.amount} > 0 AND typeof(${t.amount})='integer'`,
+    ),
+  ],
+);
+export const tournaments = createTable("tournament", {
+  id: id(),
+  name: text("name").notNull(),
+  location: text("location"),
+  date: text("date").notNull(),
+  archivedAt: archived(),
+});
+export const results = createTable(
+  "competitionResult",
+  {
+    id: id(),
+    tournamentId: integer("tournament_id")
+      .notNull()
+      .references(() => tournaments.id),
+    personId: personRef(),
+    category: text("category").notNull(),
+    place: integer("place"),
+    observations: text("observations"),
+  },
+  (t) => [
+    unique().on(t.tournamentId, t.personId, t.category),
+    check("placement", sql`${t.place}>0`),
+  ],
+);
+
+// Generated for each person, independent of enrollment, account and role changes.
+export const registrations = createTable(
+  "registration",
+  {
+    studentId: text("student_id").primaryKey(),
+    personId: personRef().unique(),
+  },
+  (t) => [
+    check(
+      "valid_student_id",
+      sql`length(${t.studentId})=12 AND substr(${t.studentId},1,4)='JDK-' AND substr(${t.studentId},5) NOT GLOB '*[^0123456789ABCDEFGHJKMNPQRSTVWXYZ]*'`,
+    ),
+  ],
+);

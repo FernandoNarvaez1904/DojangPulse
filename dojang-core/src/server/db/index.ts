@@ -1,10 +1,6 @@
-import { drizzle } from "drizzle-orm/postgres-js";
-import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
-import postgres from "postgres";
-import { env } from "../../env.js";
-import * as schema from "./schema.js";
-
-export const connection = postgres(env.DATABASE_URL);
-export const db = drizzle(connection, { schema });
-
-export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
+import { drizzle } from "drizzle-orm/d1";
+import type { D1Database } from "@cloudflare/workers-types";
+import * as schema from "./schema";
+export const openDatabase = (binding: D1Database) =>
+  drizzle(binding, { schema });
+export type Database = ReturnType<typeof openDatabase>;

@@ -1,4 +1,4 @@
-import { asc, isNull } from "drizzle-orm";
+import { sql, asc, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Auth } from "./lib/auth.js";
 import type { Database } from "./db/index.js";
@@ -21,21 +21,19 @@ export function createRouter(db: Database, auth: Auth) {
       create: managerProcedure
         .input(z.object({ name: z.string().trim().min(1).max(200) }).strict())
         .handler(({ context, input }) =>
-          db.transaction(async (tx) => {
-            const [group] = await tx
-              .insert(groups)
-              .values({
-                name: input.name,
-              })
-              .returning({ id: groups.id, name: groups.name });
-            if (!group) throw new Error("Group insert failed");
-            await tx.insert(auditEvents).values({
-              actorId: context.userId,
-              action: "groups.create",
-              recordId: group.id,
-            });
-            return group;
-          }),
+          db
+            .batch([
+              db
+                .insert(groups)
+                .values({ name: input.name })
+                .returning({ id: groups.id, name: groups.name }),
+              db.insert(auditEvents).values({
+                actorId: context.userId,
+                action: "groups.create",
+                recordId: sql`last_insert_rowid()`,
+              }),
+            ])
+            .then(([[group]]) => group),
         ),
     },
   };

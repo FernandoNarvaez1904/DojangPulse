@@ -1,7 +1,9 @@
-# Dojang Management System
+# Ji Do Kwan
 
-[Dojang Core](dojang-core/) is a single-school API built with Node.js,
-TypeScript, oRPC, Better Auth, Drizzle and PostgreSQL. Each installation uses
-one dedicated database. It supports authentication, staff access, group
-creation and group listing. People, attendance, classes, ranks and promotions
-currently have database models only.
+[Open the school portal](https://app.jidokwantkd.com)
+
+[dojang-core](dojang-core/) contains the TanStack Start frontend and API in
+one Cloudflare Worker with a dedicated D1 database. Each installation serves
+one school. The Spanish UI supports registration, sign-in and training groups.
+People, attendance, classes, ranks and promotions currently have database
+models only.

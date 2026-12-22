@@ -7,3 +7,10 @@ coverage/
 *.pem
 .DS_Store
 .idea/
+.cloudflare/
+.wrangler/
+.dev.vars*
+.tanstack/
+.output/
+worker-configuration.d.ts
+!.dev.vars.example

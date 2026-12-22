@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 920" preserveAspectRatio="none">
+<defs>
+<filter id="rough" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+ <feTurbulence type="fractalNoise" baseFrequency=".022 .085" numOctaves="3" seed="5" result="noise"/>
+ <feDisplacementMap in="SourceGraphic" in2="noise" scale="11" xChannelSelector="R" yChannelSelector="G"/>
+</filter>
+<g id="stroke" fill="currentColor">
+<path d="M-45 250Q34 436 203 512Q101 472 44 420Q138 523 313 543C148 550 50 507 -50 457Z"/>
+<path d="M-78 170C-18 333 104 472 275 519C63 436 -33 280 -55 174ZM-26 190Q99 449 398 529Q93 436 -26 190M-60 477Q139 595 353 549Q142 604 -60 491"/>
+<path d="M-34 120C60 363 227 477 413 519C221 487 49 355 -34 120M-30 515Q179 609 420 536Q190 627 -30 529"/>
+<path d="M-52 224C63 429 214 516 386 539C181 537 48 444 -52 309Z"/>
+<path d="M-20 351C97 497 248 532 418 535Q133 561 -20 405Z"/>
+<circle cx="173" cy="585" r="6"/><circle cx="189" cy="583" r="2"/><circle cx="146" cy="600" r="3"/><circle cx="56" cy="275" r="3"/>
+</g></defs>
+<g filter="url(#rough)">
+<use href="#stroke" color="#073698" transform="translate(48 45) scale(1.16 1.42)"/>
+<use href="#stroke" color="#d82219" transform="translate(1392 875) scale(-1.16 -1.42)"/>
+</g>
+</svg>

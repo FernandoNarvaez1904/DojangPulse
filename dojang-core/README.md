@@ -1,82 +1,87 @@
-# Dojang Core
+# Ji Do Kwan · Dojang Core
 
-One installation serves one school from one dedicated PostgreSQL database.
-Use a separate installation, database and auth secret for each additional
-school. The server expects same-origin browser requests.
+One TanStack Start application serves the Spanish portal and API from the same
+origin. The Cloudflare Worker entry point in `src/worker.ts` delegates page
+requests to TanStack Start, authentication to Better Auth and RPC calls to
+oRPC. Drizzle uses the Worker's D1 binding. Each school needs its own deployment,
+database and authentication secret.
 
-## Setup
+## Build and test
 
-Run from this directory with Node.js 22.13+ and pnpm 10.
+Run from this directory using Node 22.19+ and pnpm 10.
 
-1. Run `pnpm install --frozen-lockfile`.
-2. If you have no local configuration, copy `.env.example` to `.env`. Set
-   DATABASE_URL to the school's PostgreSQL database, replace the example
-   password and set BETTER_AUTH_SECRET to the output of `openssl rand -hex 32`.
-   Set BETTER_AUTH_URL to the public origin of the server.
-3. Start PostgreSQL. For a new local Docker or Podman database, use
-   `./start-database.sh` with a local URL. For an existing native PostgreSQL
-   installation, use its own startup command. Use a direct connection for migrations.
-4. Run `pnpm db:migrate` and then `pnpm dev`. For a compiled build, run
-   `pnpm build && pnpm start`.
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm format:check
+pnpm test
+```
 
-## Access and endpoints
+Tests apply the SQL migrations to a disposable in-memory Miniflare D1 binding.
+They do not need Cloudflare credentials, a database server or a .env file.
+The build generates the route tree before type checking.
 
-- `GET /health` checks the process. `GET /ready` verifies database access and the groups schema.
-- `/auth/*` provides Better Auth email registration, login, sessions and admin operations.
-- New accounts have no access to school data. The local `staff` role can
-  list groups. The `admin` role can also create groups and manage accounts.
-  Being a coach in the roster grants no account permissions.
-- To bootstrap the first administrator, register normally, verify the user ID
-  with the operator and run the following against the school database with
-  the verified ID substituted. An existing organization role does not grant
-  installation-wide administrator access.
+## Development and deployment
+
+- Use `pnpm dev` for Vite development. Set BETTER_AUTH_SECRET in a private
+  .dev.vars file using .dev.vars.example as a template. Vite uses simulated
+  bindings in development. It does not automatically migrate them.
+- The production configuration in cloudflare.config.ts points at
+  app.jidokwantkd.com and the jidokwan-dojang D1 database. Replace the domain,
+  binding and db:migrate target before installing a different school.
+- Generate SQL with `pnpm db:generate`, review it and commit the SQL and Drizzle
+  snapshots. Store additional triggers in custom migrations. The legacy/postgres
+  directory is historical reference only.
+- **pnpm db:migrate targets the remote database.** Review pending migrations and
+  back up existing data before running it.
+- Run `pnpm deploy` with Cloudflare CLI access to Domains and VV. The Worker
+  requires BETTER_AUTH_SECRET as a Cloudflare secret. For a first deployment
+  supply a securely generated secret via the CLI secrets-file option. Do not
+  commit it or rotate it on routine deploys. CI checks builds and tests only.
+
+## Access
+
+The portal uses same-origin cookies. Registration grants no school access.
+Verify the first administrator's identity and account ID independently before
+running the following in the D1 console with the verified ID.
 
 ```sql
 UPDATE "dojang-core_user" SET role = 'admin'
 WHERE id = '<verified-user-id>' RETURNING id, role;
 ```
 
-Use an authenticated session cookie and POST JSON to oRPC endpoints.
+The staff role can read active groups. Admins can also create groups. A coach
+record alone grants no account permissions. Creating a group writes its audit
+event in the same D1 batch.
 
-| Endpoint | Body | Access |
-| --- | --- | --- |
-| /rpc/health | `{}` | Public |
-| /rpc/groups/list | `{}` | Staff and admins |
-| /rpc/groups/create | `{"json":{"name":"Juniors"}}` | Admins |
+| Route | Purpose |
+| --- | --- |
+| GET /health | Worker liveness |
+| GET /ready | D1 connectivity and groups schema |
+| /auth/* | Better Auth sessions, email login and account administration |
+| POST /rpc/health | Public oRPC health check |
+| POST /rpc/groups/list | Staff and admin group list |
+| POST /rpc/groups/create | Admin creation with `{"json":{"name":"Juniors"}}` |
 
-Group creation writes an audit event within the same transaction.
-Archive groups with archived_at to exclude them from the list.
+## School records (migration 0002)
 
-## Upgrading a pre-migration database
+Every person receives a permanent registration.student_id such as JDK-7K3M9X2Q.
+Join registration.person_id to persons.id. The numeric key stays internal.
+The migration backfills existing people, including coaches. Archive people to
+retain history. A duplicate ID fails the whole insert, so retry the insert
+on a registration.student_id uniqueness error. IDs are public identifiers,
+never authentication credentials.
 
-Stop the old API, back up the database and test on a copy. Never merge
-schools. The migration stops when multiple organizations are present.
-For tables still prefixed with `tkd-core_`, export DATABASE_URL and run
-`psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/rename-tables.sql`
-first. Skip that script for fresh or already renamed databases.
+Before migrating, check old prevRank and nextRank names against ranks.name.
+Unmatched names abort the migration. Confirm legacy height (cm), weight (kg)
+and timed requirements (assumed days) before interpreting existing values.
+Finalized promotions are immutable. A pass updates currentRank atomically.
+A weekly schedule uses ISO weekday 1–7, minutes after local midnight,
+an IANA timezone and ISO dates. Individual class instances are separate.
+Photo keys reference private storage. Keep medical and contact data private.
 
-Run `pnpm db:migrate`. If old class timestamps represent local wall time,
-supply the original zone, e.g. `LEGACY_TIMEZONE=America/Managua pnpm db:migrate`.
-The default is UTC. Birth dates become calendar dates. For historical
-attendance and evaluation rows, recorded_at reflects migration time.
-Resolve invalid instructors, duplicate attendance, invalid measurements
-or other constraint violations on the source data before retrying.
-
-Populated organization, invitation, membership and example post tables are
-preserved as independent `legacy_dojang_*` snapshots outside the application
-schema. Restrict access to those snapshots and review them before removal.
-The session's obsolete active organization field is removed. Verify account
-roles separately before reopening access.
-
-## Development
-
-Use `pnpm db:generate` after schema edits, review the SQL and commit the
-migration and snapshots together. `pnpm db:push` is a compatibility alias for
-`pnpm db:migrate` so custom instructor checks and migration history are preserved.
-
-Run `pnpm format:check`, `pnpm typecheck` and `pnpm build`.
-Run `pnpm test` after installing dependencies. Each test gets a fresh
-in-memory PGlite database and runs the checked-in SQL migrations through
-Drizzle. The HTTP test uses an ephemeral loopback port. Local and CI runs
-require no .env file, database service, Docker or database credentials.
-The production API continues to use PostgreSQL through postgres.js.
+Use integer minor units for billing. Each membership specifies a currency.
+Fees snapshot the amount for YYYY-MM and payments may be partial. Payments
+are immutable. The database does not automatically issue invoices or run
+charges. Trigger audit events use actor_id 'system' and omit sensitive values.
+Application-level user attribution is currently available for group creation.
