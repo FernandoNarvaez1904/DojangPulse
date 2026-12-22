@@ -10,5 +10,5 @@ export async function attendanceSelfCheckIn(
   c: Context,
   i: z.output<typeof attendanceSelfCheckInInput>,
 ) {
-  return self(c, i.classToken);
+  return self(c, i.classToken, i.idempotencyKey);
 }

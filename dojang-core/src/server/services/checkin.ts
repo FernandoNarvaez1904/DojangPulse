@@ -2,6 +2,7 @@ import {
   type Context,
   type Row,
   fail,
+  digest,
   stmt,
   guard,
   write,
@@ -38,7 +39,7 @@ export async function issue(c: Context, s: Row) {
     expiresAt: (slot + 1) * 30000,
   };
 }
-export async function self(c: Context, token: string) {
+export async function self(c: Context, token: string, requestKey: string) {
   if (!c.roles.includes("student")) fail("FORBIDDEN");
   const [session, window, slot, signature] = token.split(".");
   if (
@@ -72,6 +73,7 @@ export async function self(c: Context, token: string) {
     [{ studentId: String(p.student_id), status: "present" }],
     "class_qr",
     Number(slot),
+    requestKey,
   );
 }
 type Mark = { studentId: string; status: string };
@@ -81,6 +83,7 @@ export async function record(
   marks: Mark[],
   method: string,
   slot?: number,
+  requestKey?: string,
 ) {
   if (
     s.state !== "active" ||
@@ -99,6 +102,27 @@ export async function record(
   ];
   // Validate the entire roster and write in one D1 batch, independent of class size.
   const payload = JSON.stringify(marks);
+  if (requestKey) {
+    const fingerprint = await digest(
+      JSON.stringify([s.public_id, method, marks]),
+    );
+    statements.push(
+      stmt(
+        c,
+        "INSERT INTO @idempotency_key(actor,operation,key,digest) VALUES(?,'attendance',?,?) ON CONFLICT(actor,operation,key) DO NOTHING",
+        c.userId,
+        requestKey,
+        fingerprint,
+      ),
+      guard(
+        c,
+        "EXISTS(SELECT 1 FROM @idempotency_key WHERE actor=? AND operation='attendance' AND key=? AND digest=?)",
+        c.userId,
+        requestKey,
+        fingerprint,
+      ),
+    );
+  }
   statements.push(
     guard(
       c,

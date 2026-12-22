@@ -112,7 +112,14 @@ test("School lifecycle and permission boundaries", async (t) => {
     coach.attendance.scanStudentId(scan),
   ]);
   assert.equal((await sql("SELECT * FROM @attendance")).results.length, 1);
-  await coach.attendance.scanStudentId({ ...scan, method: "student_qr" });
+  await assert.rejects(
+    coach.attendance.scanStudentId({ ...scan, method: "student_qr" }),
+  );
+  await coach.attendance.scanStudentId({
+    ...scan,
+    method: "student_qr",
+    idempotencyKey: "second",
+  });
   await coach.attendance.record({ studentId, classId, status: "present" });
   await assert.rejects(
     coach.attendance.recordBulk({
@@ -441,6 +448,109 @@ test("School lifecycle and permission boundaries", async (t) => {
       )
     ).results[0].two_factor_enabled,
     1,
+  );
+  // Account activation must establish a relationship, even for an existing login.
+  const pending = async (input) => {
+    const [row] = await adminClient.accounts.invite({
+      verified: true,
+      ...input,
+    });
+    await execute(env, row.id);
+    return messages.at(-1).text.split("#invite=")[1];
+  };
+  await admin.guardians.link({
+    studentId,
+    contactId: contact.id,
+    guardian: true,
+    emergency: false,
+    relationship: "Parent",
+  });
+  const familyInvite = {
+    studentId,
+    contactId: contact.id,
+    role: "guardian",
+    email: "parent@example.com",
+  };
+  const parentPassword = crypto.randomUUID();
+  const parentToken = await pending(familyInvite);
+  await assert.rejects(accept(ctx, { token: parentToken }, new Headers()));
+  await accept(
+    ctx,
+    { token: parentToken, password: parentPassword, name: "Parent" },
+    new Headers(),
+  );
+  const [parent] = (
+    await sql("SELECT id FROM @user WHERE email=?", familyInvite.email)
+  ).results;
+  const parentApi = api("guardian", parent.id);
+  assert.equal((await parentApi.me.getStudents({})).length, 1);
+  await admin.guardians.revokeAccess({ userId: parent.id, studentId });
+  assert.equal((await parentApi.me.getStudents({})).length, 0);
+  const parentLogin = await authRequest("sign-in/email", {
+    email: familyInvite.email,
+    password: parentPassword,
+  });
+  const cookie = parentLogin.headers
+    .getSetCookie()
+    .map((v) => v.split(";")[0])
+    .join("; ");
+  const repeat = { token: await pending(familyInvite) };
+  await assert.rejects(accept(ctx, repeat, new Headers()));
+  await accept(ctx, repeat, new Headers({ cookie }));
+  assert.equal((await parentApi.me.getStudents({})).length, 1);
+  const { student_id: second } = await staff.students.create({
+    ...profile,
+    firstName: "Second",
+  });
+  const studentToken = await pending({
+    role: "student",
+    email: "secondary@example.com",
+    studentId: second,
+  });
+  await accept(
+    ctx,
+    { token: studentToken, password: crypto.randomUUID(), name: "Second" },
+    new Headers(),
+  );
+  const [secondRow] = (
+    await sql("SELECT user_id FROM @persons WHERE firstName=?", "Second")
+  ).results;
+  assert.ok(secondRow.user_id);
+  assert.equal(
+    (await api("student", secondRow.user_id).me.getStudents({}))[0].student_id,
+    second,
+  );
+  await assert.rejects(
+    api("student", secondRow.user_id).students.get({ studentId }),
+  );
+  const invalid = await pending({
+    role: "staff",
+    email: "expired@example.com",
+  });
+  await sql(
+    "UPDATE @invitation SET expires=0 WHERE email=?",
+    "expired@example.com",
+  );
+  await assert.rejects(accept(ctx, { ...form, token: invalid }, new Headers()));
+  await coach.attendance.correct({
+    classId,
+    studentId,
+    status: "present",
+    reason: "Verified roster",
+    revision: 2,
+  });
+  await sql(
+    "UPDATE @classSession SET start_time=1,end_time=2 WHERE public_id=?",
+    classId,
+  );
+  await assert.rejects(
+    coach.attendance.correct({
+      classId,
+      studentId,
+      status: "absent",
+      reason: "Expired",
+      revision: 3,
+    }),
   );
   const [schedule] = await admin.schedules.create({
     coach: teacher,

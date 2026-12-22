@@ -16,5 +16,7 @@ export async function attendanceScanStudentId(
     await lesson(c, i.classId),
     [{ studentId: i.studentId, status: "present" }],
     i.method,
+    undefined,
+    i.idempotencyKey,
   );
 }

@@ -23,6 +23,12 @@ export async function guardiansUnlink(
   return write(c, "guardians.unlink", i.studentId, [
     stmt(
       c,
+      "UPDATE @invitation SET state='revoked' WHERE role='guardian' AND person_id=? AND contact_id=? AND state='pending'",
+      p,
+      i.contactId,
+    ),
+    stmt(
+      c,
       "DELETE FROM @guardian_access WHERE person_id=? AND contact_id=?",
       p,
       i.contactId,
