@@ -30,6 +30,7 @@ const flags = new Set([
   "emergency",
   "banned",
   "corrected",
+  "repeatable",
   "paused",
   "isTimeRequired",
 ]);

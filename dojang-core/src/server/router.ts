@@ -605,6 +605,118 @@ import {
   meGetPermissions,
   meGetPermissionsInput,
 } from "./services/me/queries/get-permissions/get-permissions";
+import {
+  examinationsCreate,
+  examinationsCreateInput,
+} from "./services/examinations/actions/create/create";
+import {
+  examinationsCreateSeries,
+  examinationsCreateSeriesInput,
+} from "./services/examinations/actions/create-series/create-series";
+import {
+  examinationsEndSeries,
+  examinationsEndSeriesInput,
+} from "./services/examinations/actions/end-series/end-series";
+import {
+  examinationsListSeries,
+  examinationsListSeriesInput,
+} from "./services/examinations/queries/list-series/list-series";
+import {
+  examinationsList,
+  examinationsListInput,
+} from "./services/examinations/queries/list/list";
+import {
+  examinationsGet,
+  examinationsGetInput,
+} from "./services/examinations/queries/get/get";
+import {
+  examinationsReschedule,
+  examinationsRescheduleInput,
+} from "./services/examinations/actions/reschedule/reschedule";
+import {
+  examinationsCancel,
+  examinationsCancelInput,
+} from "./services/examinations/actions/cancel/cancel";
+import {
+  examinationsClose,
+  examinationsCloseInput,
+} from "./services/examinations/actions/close/close";
+import {
+  examinationsSetRule,
+  examinationsSetRuleInput,
+} from "./services/examinations/actions/set-rule/set-rule";
+import {
+  examinationsListRules,
+  examinationsListRulesInput,
+} from "./services/examinations/queries/list-rules/list-rules";
+import {
+  examinationsAssignExaminer,
+  examinationsAssignExaminerInput,
+} from "./services/examinations/actions/assign-examiner/assign-examiner";
+import {
+  examinationsRemoveExaminer,
+  examinationsRemoveExaminerInput,
+} from "./services/examinations/actions/remove-examiner/remove-examiner";
+import {
+  examinationsRegister,
+  examinationsRegisterInput,
+} from "./services/examinations/actions/register/register";
+import {
+  examinationsWithdraw,
+  examinationsWithdrawInput,
+} from "./services/examinations/actions/withdraw/withdraw";
+import {
+  examinationsGetRoster,
+  examinationsGetRosterInput,
+} from "./services/examinations/queries/get-roster/get-roster";
+import {
+  examinationsGrade,
+  examinationsGradeInput,
+} from "./services/examinations/actions/grade/grade";
+import {
+  examinationsGetGrades,
+  examinationsGetGradesInput,
+} from "./services/examinations/queries/get-grades/get-grades";
+import {
+  meGetExaminations,
+  meGetExaminationsInput,
+} from "./services/me/queries/get-examinations/get-examinations";
+import {
+  examinationsRecordResult,
+  examinationsRecordResultInput,
+} from "./services/examinations/actions/record-result/record-result";
+import {
+  milestonesCreate,
+  milestonesCreateInput,
+} from "./services/milestones/actions/create/create";
+import {
+  milestonesArchive,
+  milestonesArchiveInput,
+} from "./services/milestones/actions/archive/archive";
+import {
+  milestonesList,
+  milestonesListInput,
+} from "./services/milestones/queries/list/list";
+import {
+  milestonesGetProgress,
+  milestonesGetProgressInput,
+} from "./services/milestones/queries/get-progress/get-progress";
+import {
+  milestonesEvaluate,
+  milestonesEvaluateInput,
+} from "./services/milestones/actions/evaluate/evaluate";
+import {
+  milestonesAward,
+  milestonesAwardInput,
+} from "./services/milestones/actions/award/award";
+import {
+  milestonesRevoke,
+  milestonesRevokeInput,
+} from "./services/milestones/actions/revoke/revoke";
+import {
+  milestonesListBadges,
+  milestonesListBadgesInput,
+} from "./services/milestones/queries/list-badges/list-badges";
 export const health = () => ({ status: "ok" });
 export function createRouter(
   db: Database,
@@ -660,6 +772,172 @@ export function createRouter(
   }
   return {
     health: procedure.handler(health),
+    milestones: {
+      create: bind(
+        "milestones.create",
+        milestonesCreateInput,
+        milestonesCreate,
+        dto.created,
+      ),
+      archive: bind(
+        "milestones.archive",
+        milestonesArchiveInput,
+        milestonesArchive,
+        dto.ack,
+      ),
+      list: bind(
+        "milestones.list",
+        milestonesListInput,
+        milestonesList,
+        dto.list(dto.milestone),
+      ),
+      getProgress: bind(
+        "milestones.getProgress",
+        milestonesGetProgressInput,
+        milestonesGetProgress,
+        dto.milestoneProgress,
+      ),
+      evaluate: bind(
+        "milestones.evaluate",
+        milestonesEvaluateInput,
+        milestonesEvaluate,
+        dto.badgeCount,
+      ),
+      award: bind(
+        "milestones.award",
+        milestonesAwardInput,
+        milestonesAward,
+        dto.badgeCount,
+      ),
+      revoke: bind(
+        "milestones.revoke",
+        milestonesRevokeInput,
+        milestonesRevoke,
+        dto.ack,
+      ),
+      listBadges: bind(
+        "milestones.listBadges",
+        milestonesListBadgesInput,
+        milestonesListBadges,
+        dto.list(dto.badge),
+      ),
+    },
+    examinations: {
+      create: bind(
+        "examinations.create",
+        examinationsCreateInput,
+        examinationsCreate,
+        dto.created,
+      ),
+      createSeries: bind(
+        "examinations.createSeries",
+        examinationsCreateSeriesInput,
+        examinationsCreateSeries,
+        dto.created,
+      ),
+      endSeries: bind(
+        "examinations.endSeries",
+        examinationsEndSeriesInput,
+        examinationsEndSeries,
+        dto.ack,
+      ),
+      listSeries: bind(
+        "examinations.listSeries",
+        examinationsListSeriesInput,
+        examinationsListSeries,
+        dto.list(dto.examSeries),
+      ),
+      list: bind(
+        "examinations.list",
+        examinationsListInput,
+        examinationsList,
+        dto.list(dto.exam),
+      ),
+      get: bind(
+        "examinations.get",
+        examinationsGetInput,
+        examinationsGet,
+        dto.examDetail,
+      ),
+      reschedule: bind(
+        "examinations.reschedule",
+        examinationsRescheduleInput,
+        examinationsReschedule,
+        dto.ack,
+      ),
+      cancel: bind(
+        "examinations.cancel",
+        examinationsCancelInput,
+        examinationsCancel,
+        dto.ack,
+      ),
+      close: bind(
+        "examinations.close",
+        examinationsCloseInput,
+        examinationsClose,
+        dto.ack,
+      ),
+      setRule: bind(
+        "examinations.setRule",
+        examinationsSetRuleInput,
+        examinationsSetRule,
+        dto.revision,
+      ),
+      listRules: bind(
+        "examinations.listRules",
+        examinationsListRulesInput,
+        examinationsListRules,
+        dto.list(dto.examRule),
+      ),
+      assignExaminer: bind(
+        "examinations.assignExaminer",
+        examinationsAssignExaminerInput,
+        examinationsAssignExaminer,
+        dto.ack,
+      ),
+      removeExaminer: bind(
+        "examinations.removeExaminer",
+        examinationsRemoveExaminerInput,
+        examinationsRemoveExaminer,
+        dto.ack,
+      ),
+      register: bind(
+        "examinations.register",
+        examinationsRegisterInput,
+        examinationsRegister,
+        dto.examRegistration,
+      ),
+      withdraw: bind(
+        "examinations.withdraw",
+        examinationsWithdrawInput,
+        examinationsWithdraw,
+        dto.ack,
+      ),
+      getRoster: bind(
+        "examinations.getRoster",
+        examinationsGetRosterInput,
+        examinationsGetRoster,
+        dto.list(dto.examCandidate),
+      ),
+      grade: bind(
+        "examinations.grade",
+        examinationsGradeInput,
+        examinationsGrade,
+        dto.examScore,
+      ),
+      getGrades: bind(
+        "examinations.getGrades",
+        examinationsGetGradesInput,
+        examinationsGetGrades,
+        dto.list(dto.examGrade),
+      ),
+      recordResult: bind(
+        "examinations.recordResult",
+        examinationsRecordResultInput,
+        examinationsRecordResult,
+        dto.created,
+      ),
+    },
     reports: {
       dashboard: bind(
         "reports.dashboard",
@@ -1392,6 +1670,12 @@ export function createRouter(
       ),
     },
     me: {
+      getExaminations: bind(
+        "me.getExaminations",
+        meGetExaminationsInput,
+        meGetExaminations,
+        dto.list(dto.myExam),
+      ),
       getClasses: bind(
         "me.getClasses",
         meGetClassesInput,

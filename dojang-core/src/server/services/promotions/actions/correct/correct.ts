@@ -43,6 +43,15 @@ export async function promotionsCorrect(
         i.reason,
         Date.now(),
       ),
+      stmt(
+        c,
+        `INSERT INTO @outbox_event(id,kind,payload,created_at)
+         SELECT 'exam-correction-'||?, 'exam.notify',json_object('id',exam_id,'student',student_id,'event','correction'),?
+         FROM @exam_candidate WHERE promotion_id=?`,
+        i.promotionId,
+        Date.now(),
+        Number(h.id),
+      ),
       ...(h.success
         ? [
             stmt(

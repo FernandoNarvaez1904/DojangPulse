@@ -1,3 +1,5 @@
+import { metric, windowUnit } from "../services/milestone";
+import { rubric } from "../services/exam";
 import { z, schoolInput, student } from "../services/core";
 import { publicId } from "../services/identity";
 const text = z.string(),
@@ -139,6 +141,10 @@ export const eligibility = z.object({
   from: publicId,
   to: publicId,
   eligible: flag,
+  minimumCycles: num,
+  cyclesReached: num,
+  cyclesRemaining: num,
+  nextCycleDate: optionalText,
   requirements: z.array(
     group.extend({
       levelNeeded: num,
@@ -150,6 +156,8 @@ export const eligibility = z.object({
   ),
 });
 const promotionBase = created.extend({
+  examId: publicId.nullable(),
+  finalScore: z.number().nullable(),
   fromRank: publicId,
   toRank: publicId,
   success: flag,
@@ -198,6 +206,7 @@ export const membership = terms.extend({
   });
 export const generated = created.extend({ amountMinor: num }).nullable(),
   fee = created.extend({
+    source: text,
     overdue: flag,
     membershipId: publicId,
     period: text,
@@ -225,6 +234,7 @@ export const payment = transaction.extend({ feeId: publicId }),
     reversed: num,
   }),
   receipt = person.extend({
+    source: text.optional(),
     school: text,
     prefix: text,
     number: text,
@@ -332,3 +342,82 @@ export const jobs = z.object({
 });
 export const imported = z.object({ studentIds: z.array(student) });
 export const billingBatch = z.object({ generated: num, skipped: num });
+
+const examBase = group.extend({
+  date: z.iso.date(),
+  seriesId: publicId.nullable(),
+  cycle: nullableNumber,
+  state: z.enum(["scheduled", "completed", "cancelled"]),
+});
+const examOptions = { revision: num, feeMinor: num, rubric: rubric.nullable() };
+export const exam = examBase.extend(examOptions),
+  examSeries = group.extend({
+    ...examOptions,
+    firstDate: z.iso.date(),
+    intervalMonths: num,
+    endDate: z.iso.date().nullable(),
+  }),
+  examRule = z.object({
+    fromRank: publicId,
+    toRank: publicId,
+    minimumCycles: num,
+    revision: num,
+  }),
+  examRegistration = z.object({ feeId: publicId.nullable() }),
+  examDetail = exam.extend({
+    examiners: z.array(
+      z.object({ coachId: student, firstName: text, lastName: text }),
+    ),
+  }),
+  examScore = z.object({ score: z.number() }),
+  examGrade = examScore.extend({
+    coachId: student,
+    scores: z.array(num),
+    recordedAt: num,
+  });
+const examResult = {
+  fromRank: publicId,
+  toRank: publicId,
+  success: flag.nullable(),
+  corrected: flag,
+  promotionId: publicId.nullable(),
+  finalScore: z.number().nullable(),
+};
+export const myExam = examBase.extend(examResult),
+  examCandidate = studentName.extend({
+    ...examResult,
+    feeId: publicId.nullable(),
+    gradeCount: num,
+  });
+
+export const milestone = group.extend({
+    metric,
+    target: num,
+    requirementId: publicId.nullable(),
+    window: windowUnit,
+    length: num,
+    startsOn: text,
+    repeatable: flag,
+    archivedAt: nullableNumber,
+  }),
+  milestoneProgress = z.object({
+    periodStart: text,
+    periodEnd: text,
+    fullPeriod: flag,
+    closed: flag,
+    value: num,
+    target: num,
+    remaining: num,
+    met: flag,
+    badgeId: publicId.nullable(),
+  }),
+  badgeCount = z.object({ count: num }),
+  badge = group.extend({
+    milestoneId: publicId,
+    metric,
+    value: num,
+    target: num,
+    periodStart: text,
+    periodEnd: text,
+    recordedAt: num,
+  });

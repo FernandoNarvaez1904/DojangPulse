@@ -36,7 +36,7 @@ export async function membershipsUpdateTerms(
     ),
     guard(
       c,
-      "NOT EXISTS(SELECT 1 FROM @fee WHERE membership_id=? AND period>=?)",
+      "NOT EXISTS(SELECT 1 FROM @fee WHERE membership_id=? AND source='monthly' AND period>=?)",
       i.id,
       i.period,
     ),

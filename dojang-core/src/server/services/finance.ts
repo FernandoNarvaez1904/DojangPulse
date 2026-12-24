@@ -75,7 +75,7 @@ export async function generateMany(
       stmt(
         c,
         `INSERT INTO @fee(public_id,membership_id,period,due_on,amount_minor)
- SELECT json_extract(value,'$.key'),json_extract(value,'$.member'),?,?,json_extract(value,'$.charge') FROM json_each(?) WHERE true ON CONFLICT(membership_id,period) DO NOTHING RETURNING id,public_id,amount_minor`,
+ SELECT json_extract(value,'$.key'),json_extract(value,'$.member'),?,?,json_extract(value,'$.charge') FROM json_each(?) WHERE true ON CONFLICT(membership_id,period,source) DO NOTHING RETURNING id,public_id,amount_minor`,
         period,
         due.toString(),
         data,
@@ -129,7 +129,7 @@ export async function pay(c: Context, i: Payment) {
       stmt(
         c,
         `INSERT INTO @receipt(public_id,payment_id,snapshot)
- SELECT ?,pay.id,json_object('school',?,'prefix',?,'studentId',r.student_id,'student',p.firstName||' '||p.lastName,'currency',m.currency,'precision',?,'period',f.period,'amount',pay.amount_minor,'balance',f.outstanding,'method',pay.method,'actor',?,'time',pay.recorded_at)
+ SELECT ?,pay.id,json_object('school',?,'prefix',?,'studentId',r.student_id,'student',p.firstName||' '||p.lastName,'currency',m.currency,'precision',?,'period',f.period,'source',f.source,'amount',pay.amount_minor,'balance',f.outstanding,'method',pay.method,'actor',?,'time',pay.recorded_at)
  FROM @payment pay JOIN @balance f ON f.id=pay.fee_id JOIN @membership m ON m.id=f.membership_id JOIN @persons p ON p.id=m.person_id JOIN @registration r ON r.person_id=p.id WHERE pay.public_id=?`,
         result.receiptId,
         s.name,

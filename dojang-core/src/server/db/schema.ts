@@ -492,13 +492,14 @@ export const fees = createTable(
     membershipId: integer("membership_id")
       .notNull()
       .references(() => memberships.id),
+    source: text("source").notNull().default("monthly"),
     period: text("period").notNull(),
     dueOn: text("due_on").notNull(),
     amount: money(),
   },
   (t) => [
     uniqueIndex("fee_public").on(t.publicId),
-    unique().on(t.membershipId, t.period),
+    unique().on(t.membershipId, t.period, t.source),
     check(
       "fee_amount",
       sql`${t.amount} >= 0 AND typeof(${t.amount})='integer' AND ${t.period} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(${t.period},6) BETWEEN '01' AND '12'`,
@@ -798,7 +799,218 @@ export const balance = sqliteView("dojang-core_balance", {
   publicId: text("public_id"),
   membershipId: integer("membership_id"),
   period: text("period"),
+  source: text("source"),
   dueOn: text("due_on"),
   amountMinor: integer("amount_minor"),
   outstanding: integer("outstanding"),
 }).existing();
+
+// An occurrence keeps its series position even when moved or cancelled.
+export const examSeries = createTable(
+  "exam_series",
+  {
+    publicId: text("public_id").primaryKey(),
+    name: text("name").notNull(),
+    rubric: text("rubric"),
+    feeMinor: integer("fee_minor").notNull().default(0),
+    firstDate: text("first_date").notNull(),
+    intervalMonths: integer("interval_months").notNull(),
+    endDate: text("end_date"),
+    revision: integer("revision").notNull().default(1),
+  },
+  (t) => [
+    check("exam_interval", sql`${t.intervalMonths} BETWEEN 1 AND 36`),
+    check(
+      "exam_period",
+      sql`${t.endDate} IS NULL OR ${t.endDate} >= ${t.firstDate}`,
+    ),
+  ],
+);
+export const examination = createTable(
+  "examination",
+  {
+    publicId: text("public_id").primaryKey(),
+    name: text("name").notNull(),
+    rubric: text("rubric"),
+    feeMinor: integer("fee_minor").notNull().default(0),
+    seriesId: text("series_id").references(() => examSeries.publicId),
+    cycle: integer("cycle"),
+    date: text("date").notNull(),
+    state: text("state").notNull().default("scheduled"),
+    revision: integer("revision").notNull().default(1),
+  },
+  (t) => [
+    unique().on(t.seriesId, t.cycle),
+    index("exam_calendar").on(t.date, t.state),
+    check(
+      "exam_position",
+      sql`(${t.seriesId} IS NULL AND ${t.cycle} IS NULL) OR (${t.seriesId} IS NOT NULL AND ${t.cycle} IS NOT NULL AND ${t.cycle}>0)`,
+    ),
+    check(
+      "exam_state",
+      sql`${t.state} IN ('scheduled','completed','cancelled')`,
+    ),
+  ],
+);
+export const examRule = createTable(
+  "exam_rule",
+  {
+    fromRank: integer("from_rank")
+      .notNull()
+      .references(() => ranks.id),
+    toRank: integer("to_rank")
+      .notNull()
+      .references(() => ranks.id),
+    minimumCycles: integer("minimum_cycles").notNull(),
+    revision: integer("revision").notNull().default(1),
+  },
+  (t) => [
+    primaryKey({ columns: [t.fromRank, t.toRank] }),
+    check(
+      "exam_rule_transition",
+      sql`${t.fromRank} <> ${t.toRank} AND ${t.minimumCycles} BETWEEN 0 AND 120`,
+    ),
+  ],
+);
+export const examiner = createTable(
+  "examiner",
+  {
+    examId: text("exam_id")
+      .notNull()
+      .references(() => examination.publicId),
+    coachId: integer("coach_id")
+      .notNull()
+      .references(() => persons.id),
+  },
+  (t) => [primaryKey({ columns: [t.examId, t.coachId] })],
+);
+export const examCandidate = createTable(
+  "exam_candidate",
+  {
+    examId: text("exam_id")
+      .notNull()
+      .references(() => examination.publicId),
+    studentId: integer("student_id")
+      .notNull()
+      .references(() => persons.id),
+    fromRank: integer("from_rank")
+      .notNull()
+      .references(() => ranks.id),
+    toRank: integer("to_rank")
+      .notNull()
+      .references(() => ranks.id),
+    certificate: text("certificate"),
+    feeId: integer("fee_id").references(() => fees.id),
+    finalScore: integer("final_score"),
+    promotionId: integer("promotion_id")
+      .unique()
+      .references(() => rankPromotion.id),
+  },
+  (t) => [
+    primaryKey({ columns: [t.examId, t.studentId] }),
+    index("exam_by_student").on(t.studentId, t.examId),
+    check("exam_candidate_transition", sql`${t.fromRank} <> ${t.toRank}`),
+  ],
+);
+
+export const examGrade = createTable(
+  "exam_grade",
+  {
+    examId: text("exam_id").notNull(),
+    studentId: integer("student_id").notNull(),
+    coachId: integer("coach_id").notNull(),
+    scores: text("scores").notNull(),
+    weighted: integer("weighted").notNull(),
+    recordedAt: recorded(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.examId, t.studentId, t.coachId] }),
+    foreignKey({
+      columns: [t.examId, t.studentId],
+      foreignColumns: [examCandidate.examId, examCandidate.studentId],
+    }),
+    foreignKey({
+      columns: [t.examId, t.coachId],
+      foreignColumns: [examiner.examId, examiner.coachId],
+    }),
+    check("grade_range", sql`${t.weighted} BETWEEN 0 AND 10000`),
+  ],
+);
+
+export const milestone = createTable(
+  "milestone",
+  {
+    publicId: text("public_id").primaryKey(),
+    name: text("name").notNull(),
+    metric: text("metric").notNull(),
+    target: integer("target").notNull(),
+    requirementId: integer("requirement_id").references(
+      () => rankRequirement.id,
+    ),
+    window: text("window").notNull(),
+    length: integer("length").notNull(),
+    startsOn: text("starts_on").notNull(),
+    repeatable: boolean("repeatable").notNull(),
+    processedThrough: text("processed_through"),
+    archivedAt: archived(),
+  },
+  (t) => [
+    check(
+      "milestone_bounds",
+      sql`${t.target}>0 AND ${t.length}>0 AND ${t.window} IN ('days','months','cycles')`,
+    ),
+    check(
+      "milestone_metric",
+      sql`${t.metric} IN ('attendancePercent','classes','minutes','level','repetitions','passedExams','manual')`,
+    ),
+  ],
+);
+
+export const badge = createTable(
+  "badge",
+  {
+    publicId: text("public_id").primaryKey(),
+    milestoneId: text("milestone_id")
+      .notNull()
+      .references(() => milestone.publicId),
+    studentId: integer("student_id")
+      .notNull()
+      .references(() => persons.id),
+    periodStart: text("period_start").notNull(),
+    periodEnd: text("period_end").notNull(),
+    scope: text("scope").notNull(),
+    value: integer("value").notNull(),
+    actor: text("actor").notNull(),
+    recordedAt: recorded(),
+  },
+  (t) => [
+    unique().on(t.milestoneId, t.studentId, t.scope),
+    index("student_badges").on(t.studentId, t.recordedAt),
+    check("badge_period", sql`${t.periodStart} <= ${t.periodEnd}`),
+  ],
+);
+export const badgeRevocation = createTable("badge_revocation", {
+  badgeId: text("badge_id")
+    .primaryKey()
+    .references(() => badge.publicId),
+  actor: text("actor").notNull(),
+  reason: text("reason").notNull(),
+  recordedAt: recorded(),
+});
+
+// A same-day pass can use a cycle even when the student sat a different exam.
+export const examCredit = createTable(
+  "exam_credit",
+  {
+    promotionId: integer("promotion_id")
+      .notNull()
+      .references(() => rankPromotion.id),
+    examId: text("exam_id")
+      .notNull()
+      .references(() => examination.publicId),
+  },
+  (t) => [
+    primaryKey({ columns: [t.promotionId, t.examId] }),
+    index("credited_exam").on(t.examId),
+  ],
+);

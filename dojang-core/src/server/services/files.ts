@@ -15,6 +15,11 @@ import { toSVG } from "bwip-js/generic";
 export async function serve(c: Context, bucket: R2Bucket, request: Request) {
   const [, , kind, code, key] = new URL(request.url).pathname.split("/");
   if (!code || !/^JDK-[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) fail("NOT_FOUND");
+  if (kind === "exam-sheet" || kind === "certificate") {
+    if (!key || request.method !== "GET") fail("NOT_FOUND");
+    const { examDocument } = await import("./exam-documents");
+    return examDocument(c, kind, code, key);
+  }
   await authorize(
     c,
     kind === "receipt"

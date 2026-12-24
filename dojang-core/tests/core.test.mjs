@@ -452,6 +452,25 @@ test("school upgrade preserves records and assigns stable random school IDs", as
   await migrate("0003_operations.sql");
   await migrate("0004_admin_mfa.sql");
   await migrate("0005_permanent_public_ids.sql");
+  for (const file of readdirSync("migrations")
+    .filter((f) => f.endsWith(".sql") && f >= "0006")
+    .sort())
+    await migrate(file);
+  assert.deepEqual(
+    await run('SELECT source,amount_minor FROM "dojang-core_fee"'),
+    [{ source: "monthly", amount_minor: 5000 }],
+  );
+  await assert.rejects(
+    run(
+      `INSERT INTO "dojang-core_fee"(membership_id,period,due_on,amount_minor) VALUES(1,'2026-01','2026-01-01',100)`,
+    ),
+    /UNIQUE/,
+  );
+  await assert.rejects(
+    run(`UPDATE "dojang-core_fee" SET source='other'`),
+    /Immutable/,
+  );
+  assert.equal(await rank(), 2);
   await assert.rejects(
     run('UPDATE "dojang-core_payment" SET amount_minor=2'),
     /Immutable payment/,

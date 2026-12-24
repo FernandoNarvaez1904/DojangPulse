@@ -1,5 +1,10 @@
 import { publicId, resolveId } from "../../../identity";
-import { assigned, eligibility } from "../../../academic";
+import {
+  assigned,
+  eligibility,
+  promotionGuard,
+  creditCycles,
+} from "../../../academic";
 import {
   type Context,
   one,
@@ -52,11 +57,22 @@ export async function promotionsComplete(
   const evaluation = await eligibility(c, p, i.to);
   if (i.passed && !evaluation.eligible) fail();
 
+  const id = ulid();
   return write(c, "promotions.complete", i.studentId, [
+    promotionGuard(c, i.from, i.to, i.passed, evaluation),
+    guard(
+      c,
+      `NOT EXISTS(SELECT 1 FROM @exam_candidate a JOIN @examination e ON e.public_id=a.exam_id
+      WHERE a.student_id=? AND a.from_rank=? AND a.to_rank=? AND e.state<>'cancelled' AND e.date=?)`,
+      p,
+      i.from,
+      i.to,
+      evaluation.asOf,
+    ),
     stmt(
       c,
       "INSERT INTO @rankPromotion(public_id,studentId,coachId,fromRank,toRank,success,observations) SELECT ?,id,?,?,?,?,? FROM @persons WHERE id=? AND currentRank=?",
-      ulid(),
+      id,
       await person(c, i.coachId),
       i.from,
       i.to,
@@ -66,5 +82,6 @@ export async function promotionsComplete(
       i.from,
     ),
     guard(c),
+    creditCycles(c, id, evaluation),
   ]);
 }

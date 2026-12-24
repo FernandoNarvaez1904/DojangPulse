@@ -1,3 +1,6 @@
+import { evaluateDue } from "../../src/server/services/milestone";
+import { notifyExam } from "../../src/server/services/exam-notice";
+import { extendCalendar } from "../../src/server/services/exam-calendar";
 import type {
   D1Database,
   MessageBatch,
@@ -29,6 +32,22 @@ export async function execute(env: Env, key: string) {
   if (!job) return;
   const { id } = JSON.parse(job.payload);
   switch (job.kind) {
+    case "exam.notify":
+      await notifyExam(c, JSON.parse(job.payload), (to, text) =>
+        env.EMAIL.send({
+          from: env.FROM,
+          to,
+          subject: "Exámenes · Ji Do Kwan",
+          text: text + "\n\n" + env.BETTER_AUTH_URL,
+        }),
+      );
+      break;
+    case "milestone.evaluate":
+      await evaluateDue(c, id);
+      break;
+    case "exam.extend":
+      await extendCalendar(c, id);
+      break;
     case "schedule":
       await expand(c, id);
       break;
@@ -60,7 +79,9 @@ export async function execute(env: Env, key: string) {
         data.prefix + "-" + row.id,
         data.student,
         data.studentId,
-        data.period,
+        data.source?.startsWith("exam:")
+          ? "Examen · " + data.period
+          : data.period,
         new Date(data.time).toISOString(),
         data.method,
         "Pago " + money(data.amount),

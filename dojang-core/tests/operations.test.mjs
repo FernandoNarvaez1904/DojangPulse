@@ -1,3 +1,5 @@
+import { milestones } from "./milestones.mjs";
+import { examinations, twoCyclePromotion } from "./examinations.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -872,6 +874,45 @@ test("School lifecycle and permission boundaries", async (t) => {
     classId,
     parentApi,
   });
+  await examinations({
+    admin,
+    staff,
+    api,
+    student,
+    coach,
+    sql,
+    studentId,
+    teacher,
+    member,
+    ctx,
+    bucket,
+    serve,
+    execute,
+    env,
+    messages,
+    profile,
+    rank,
+    next,
+    req,
+    scheduler,
+    client,
+  });
+  await milestones({
+    admin,
+    student,
+    api,
+    sql,
+    studentId,
+    req,
+    scheduler,
+    client,
+    env,
+    execute,
+    teacher,
+    group,
+    coach,
+  });
+  await twoCyclePromotion({ admin, teacher, profile, sql });
   assert.deepEqual(
     operations.filter((op) => !covered.has(op)),
     [],

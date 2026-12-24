@@ -88,9 +88,11 @@ The class QR endpoint issues a signed token and a URL containing that token
 in the fragment. Refresh at expiresAt. Students authenticate before confirming
 their own check-in. Coach scanners send the plain ID printed on the card.
 
+See [Examinations and milestones](examinations.md) for cycle timing, scoring, billing, private PDFs and badge rules.
+
 ## Management workflows
 
-The v1 baseline covers 152 school operations in 27 domains plus the roster
+The v1 baseline covers 180 school operations in 29 domains plus the roster
 stream. Run `pnpm api:check` to compare the OpenAPI paths, schemas, role
 rules and permission dependencies with the reviewed fingerprints in
 `tests/contracts-v1.json`. After reviewing an intentional compatible change,
@@ -143,14 +145,16 @@ input validation errors may have only the standard oRPC code.
 | [competitions](../dojang-core/src/server/services/competitions) | getResults | recordResult |
 | [contacts](../dojang-core/src/server/services/contacts) | get, list | archive, create, restore, update |
 | [enrollment](../dojang-core/src/server/services/enrollment) | getHistory | create, createBulk, remove, transfer |
+| [examinations](../dojang-core/src/server/services/examinations) | get, getGrades, getRoster, list, listRules, listSeries | assignExaminer, cancel, close, create, createSeries, endSeries, grade, recordResult, register, removeExaminer, reschedule, setRule, withdraw |
 | [fees](../dojang-core/src/server/services/fees) | get, getOutstanding | adjust, generate, generateBulk |
 | [groups](../dojang-core/src/server/services/groups) | get, getRoster, list | archive, create, restore, update |
 | [guardians](../dojang-core/src/server/services/guardians) | getStudents, listForStudent | link, revokeAccess, unlink, update |
 | [identification](../dojang-core/src/server/services/identification) | getStudentCard | — |
 | [instructors](../dojang-core/src/server/services/instructors) | getSchedule, list | activate, create, deactivate |
-| [me](../dojang-core/src/server/services/me) | getAttendance, getClasses, getCompetitions, getPermissions, getProfile, getProgress, getPromotions, getSchedule, getStudents | — |
+| [me](../dojang-core/src/server/services/me) | getAttendance, getClasses, getCompetitions, getExaminations, getPermissions, getProfile, getProgress, getPromotions, getSchedule, getStudents | — |
 | [medical](../dojang-core/src/server/services/medical) | get, getAccessHistory, getEmergencySummary | update |
 | [memberships](../dojang-core/src/server/services/memberships) | get, getHistory, list | create, end, pause, resume, updateTerms |
+| [milestones](../dojang-core/src/server/services/milestones) | getProgress, list, listBadges | archive, award, create, evaluate, revoke |
 | [payments](../dojang-core/src/server/services/payments) | get, list | record, reverse |
 | [progress](../dojang-core/src/server/services/progress) | getEligibility, getHistory | recordEvaluation |
 | [promotions](../dojang-core/src/server/services/promotions) | list | complete, correct |

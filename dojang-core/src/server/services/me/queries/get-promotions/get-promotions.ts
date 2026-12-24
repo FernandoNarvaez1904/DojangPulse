@@ -12,7 +12,7 @@ export async function meGetPromotions(
   const sort = order(i.sort);
   return rows(
     c,
-    `SELECT a.id,a.public_id,fromRank,toRank,success,recorded_at,EXISTS(SELECT 1 FROM @promotion_correction pc WHERE pc.promotion_id=a.id) corrected FROM @rankPromotion a WHERE studentId=? AND a.recorded_at>=? AND a.recorded_at<? ORDER BY a.recorded_at ${sort},a.id ${sort} LIMIT ? OFFSET ?`,
+    `SELECT a.id,a.public_id,ec.exam_id,ec.final_score/100.0 final_score,fromRank,toRank,success,recorded_at,EXISTS(SELECT 1 FROM @promotion_correction pc WHERE pc.promotion_id=a.id) corrected FROM @rankPromotion a LEFT JOIN @exam_candidate ec ON ec.promotion_id=a.id WHERE a.studentId=? AND a.recorded_at>=? AND a.recorded_at<? ORDER BY a.recorded_at ${sort},a.id ${sort} LIMIT ? OFFSET ?`,
     await linked(c, i.studentId),
     ...(await times(c, i)),
     i.limit + 1,

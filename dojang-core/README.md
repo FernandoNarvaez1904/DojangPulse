@@ -55,6 +55,7 @@ balance view columns after migration. SQL owns triggers and view definitions.
 Review table rebuilds against these objects and existing constraints.
 Migration 0006 records the existing operations schema in the Drizzle snapshot
 and adds the attendance feed and its triggers. Migration 0007 adds revision counters for concurrent edits. Apply both before the v1 Worker.
+Migrations 0008 through 0011 add [examinations, cycle credit and milestones](../docs/examinations.md). Apply them before updating the execution, scheduler and application Workers together. The fee uniqueness index now includes the billing source. Older Workers using the original two-column conflict target cannot generate monthly fees after migration 0009.
 Run pnpm db:generate and review SQL. Never rewrite an applied migration.
 Apply in filename order with the Cloudflare CLI. The SQL-only history guard
 migration must precede 0003_operations on existing installations. The
