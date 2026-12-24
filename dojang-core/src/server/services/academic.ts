@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { type Context, one, rows, settings, office, fail, stmt } from "./core";
+import { type Context, one, rows, settings, office, fail } from "./core";
 export async function assigned(c: Context, p: number) {
   if (office(c)) return;
   if (!c.roles.includes("coach")) fail("FORBIDDEN");
@@ -46,7 +46,7 @@ FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=?`,
   const requirements = (
     await rows(
       c,
-      `SELECT r.id,r.name,r.levelNeeded,r.unit,coalesce(rp.level,0) level FROM @rankRequirement r LEFT JOIN @rankRequirementPerson rp ON rp.requirement_id=r.id AND rp.person_id=? WHERE r.rankId=? AND r.archived_at IS NULL`,
+      `SELECT r.id,r.public_id,r.name,r.levelNeeded,r.unit,coalesce(rp.level,0) level FROM @rankRequirement r LEFT JOIN @rankRequirementPerson rp ON rp.requirement_id=r.id AND rp.person_id=? WHERE r.rankId=? AND r.archived_at IS NULL`,
       p,
       to,
     )

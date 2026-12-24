@@ -1,15 +1,8 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  name,
-  student,
-  amount,
-} from "../../../core";
+import { publicId } from "../../../identity";
+import { type Context, allow, z, name, student, amount } from "../../../core";
 import { correct } from "../../../checkin";
 export const attendanceCorrectInput = z.strictObject({
-  classId: id,
+  classId: publicId,
   reason: name,
   revision: amount,
   studentId: student,

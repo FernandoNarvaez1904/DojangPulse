@@ -1,11 +1,10 @@
+import { publicId, resolveMany } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   student,
   ulid,
-  amount,
   stmt,
   guard,
   write,
@@ -13,18 +12,20 @@ import {
 } from "../../../core";
 
 export const classesCreateInput = z.strictObject({
-  coach: student,
-  groups: z.array(amount).min(1).max(20),
+  coachId: student,
+  groups: z.array(publicId).min(1).max(20),
   start: z.number().int().positive(),
   end: z.number().int().positive(),
 });
 export async function classesCreate(
   c: Context,
-  i: z.output<typeof classesCreateInput>,
+  input: z.output<typeof classesCreateInput>,
 ) {
   allow(c, "staff");
+  const i = { ...input, groups: await resolveMany(c, "groups", input.groups) };
+
   const key = ulid(),
-    coach = await person(c, i.coach);
+    coach = await person(c, i.coachId);
   return (
     await write(c, "classes.create", key, [
       stmt(

@@ -1,33 +1,24 @@
+import { studentInput } from "../../../student-input";
+import { resolveId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
-  name,
   ulid,
-  amount,
   stmt,
   guard,
   write,
   fail,
 } from "../../../core";
 
-export const studentsCreateInput = z.strictObject({
-  firstName: name,
-  lastName: name,
-  birthDate: z.iso.date(),
-  height: amount.optional(),
-  weight: amount.optional(),
-  phone: name.optional(),
-  email: z.email().optional(),
-  address: name.optional(),
-  rankId: amount,
-});
+export const studentsCreateInput = studentInput;
 export async function studentsCreate(
   c: Context,
-  i: z.output<typeof studentsCreateInput>,
+  input: z.output<typeof studentsCreateInput>,
 ) {
   allow(c, "staff");
+  const i = { ...input, rankId: await resolveId(c, "ranks", input.rankId) };
+
   if (i.birthDate > new Date().toISOString().slice(0, 10)) fail("BAD_REQUEST");
   const key = ulid();
   for (let attempt = 0; ; attempt++)

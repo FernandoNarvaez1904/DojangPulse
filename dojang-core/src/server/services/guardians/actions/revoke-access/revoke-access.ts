@@ -19,11 +19,18 @@ export async function guardiansRevokeAccess(
   i: z.output<typeof guardiansRevokeAccessInput>,
 ) {
   allow(c);
+  const personId = await person(c, i.studentId);
   return write(c, "guardians.revokeAccess", i.studentId, [
     stmt(
       c,
+      "UPDATE @invitation SET state='revoked' WHERE role='guardian' AND state IN ('pending','expired') AND person_id=? AND lower(email)=(SELECT lower(email) FROM @user WHERE id=?)",
+      personId,
+      i.userId,
+    ),
+    stmt(
+      c,
       "DELETE FROM @guardian_access WHERE person_id=? AND user_id=?",
-      await person(c, i.studentId),
+      personId,
       i.userId,
     ),
     guard(c),

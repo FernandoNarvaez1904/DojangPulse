@@ -1,6 +1,7 @@
-import { type Context, allow, z, id, rows, lesson } from "../../../core";
+import { publicId } from "../../../identity";
+import { type Context, allow, z, rows, lesson } from "../../../core";
 
-export const attendanceGetSummaryInput = z.strictObject({ classId: id });
+export const attendanceGetSummaryInput = z.strictObject({ classId: publicId });
 export async function attendanceGetSummary(
   c: Context,
   i: z.output<typeof attendanceGetSummaryInput>,

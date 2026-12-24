@@ -8,21 +8,28 @@ Use Node 22.19+ and pnpm 10.9.0. Run from this directory.
 pnpm install --frozen-lockfile
 pnpm verify
 pnpm test:coverage
+pnpm benchmark
 ```
 
 Verification checks formatting, service boundaries, ESLint, migration order,
 the Worker build, TypeScript, serial integration tests, and the built Worker
 in disposable Miniflare. Tests need no local database or cloud credentials.
+The benchmark runs during verification and separately with `pnpm benchmark`.
+It reports median and p95 router latency for two student queries and a
+50-person roster using 1,000 seeded students. The 500 ms p95 check catches
+large regressions on shared runners. It excludes network latency and real
+authentication.
 The compiler is TypeScript 7. ESLint uses the TypeScript 6 parser API.
 
-Use a private .dev.vars with BETTER_AUTH_SECRET, CLASS_QR_SECRET and a
+Use a private .dev.vars with BETTER_AUTH_SECRET, INVITATION_SECRET,
+CLASS_QR_SECRET and a
 localhost BETTER_AUTH_URL. Use independent high-entropy secrets of at least
 32 characters. Development uses simulated bindings. Running pnpm dev does
 not migrate a database. Tests are the reproducible in-memory setup.
 
 ## Architecture
 
-The Worker exposes /auth, /rpc, /invite/accept, /files, /version, /health
+The Worker exposes /auth, /rpc/v1, /invite/accept, /files, /version, /health
 and /ready. The remaining paths go to TanStack Start. The portal is login-only
 apart from invitation, recovery, two-factor authentication and check-in links.
 There is no public account creation or administrator dashboard.
@@ -33,12 +40,16 @@ Actions own their D1 batches. SQL identifiers marked with @ resolve to the
 school table prefix. Bind every external value as a parameter. The single-row
 audit context exists only inside a write batch. Trigger records inherit
 the operation and actor. Guards fail a whole batch if a precondition fails.
-Earlier migrations retain numeric internal relationships. Some administrative
-API operations still accept numeric IDs. Student-facing operations use JDK IDs.
+D1 uses numeric relationships internally. The public contract uses opaque
+string IDs and permanent JDK codes. Read the [v1 migration guide](../docs/api.md)
+before connecting a client.
 
-Use Drizzle for the base model and authentication tables. The operations
-migration adds D1-specific SQL tables, columns, views and triggers outside
-the Drizzle snapshot. Review any future table rebuild against those objects.
+Drizzle tracks the D1 tables and declares the SQL-managed balance view.
+Disposable D1 tests compare table names, column names and types, and the
+balance view columns after migration. SQL owns triggers and view definitions.
+Review table rebuilds against these objects and existing constraints.
+Migration 0006 records the existing operations schema in the Drizzle snapshot
+and adds the attendance feed and its triggers. Migration 0007 adds revision counters for concurrent edits. Apply both before the v1 Worker.
 Run pnpm db:generate and review SQL. Never rewrite an applied migration.
 Apply in filename order with the Cloudflare CLI. The SQL-only history guard
 migration must precede 0003_operations on existing installations. The
@@ -47,6 +58,5 @@ Drizzle journal alone is insufficient. Legacy PostgreSQL files are archival.
 ## Installation and releases
 
 See [operator runbook](../docs/release.md). Production uses the original
-jidokwan-dojang D1 database. The staging binding rejects the production ID.
-Deploy only via the gated workflow. Protect the staging domain with Access
-before enabling traffic. Never copy production records into staging.
+jidokwan-dojang D1 database.
+Release from main after verification. Use disposable Miniflare D1 for tests.

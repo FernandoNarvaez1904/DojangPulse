@@ -1,8 +1,8 @@
+import { publicId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   stmt,
   guard,
   write,
@@ -10,7 +10,7 @@ import {
 } from "../../../core";
 
 export const attendanceFinalizeInput = z.strictObject({
-  classId: id,
+  classId: publicId,
   markRemainingAbsent: z.boolean(),
 });
 export async function attendanceFinalize(
@@ -22,7 +22,7 @@ export async function attendanceFinalize(
   return write(c, "attendance.finalize", i.classId, [
     stmt(
       c,
-      "UPDATE @classSession SET state='completed',window_id=NULL WHERE id=? AND state='active'",
+      "UPDATE @classSession SET revision=revision+1,state='completed',window_id=NULL WHERE id=? AND state='active'",
       Number(s.id),
     ),
     guard(c),

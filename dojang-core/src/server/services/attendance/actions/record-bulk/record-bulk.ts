@@ -1,7 +1,8 @@
-import { type Context, allow, z, id, student, lesson } from "../../../core";
+import { publicId } from "../../../identity";
+import { type Context, allow, z, student, lesson } from "../../../core";
 import { record } from "../../../checkin";
 export const attendanceRecordBulkInput = z.strictObject({
-  classId: id,
+  classId: publicId,
   marks: z
     .array(
       z.strictObject({
@@ -17,5 +18,6 @@ export async function attendanceRecordBulk(
   i: z.output<typeof attendanceRecordBulkInput>,
 ) {
   allow(c, "coach", "staff");
-  return record(c, await lesson(c, i.classId), i.marks, "manual");
+  await record(c, await lesson(c, i.classId), i.marks, "manual");
+  return { count: i.marks.length };
 }

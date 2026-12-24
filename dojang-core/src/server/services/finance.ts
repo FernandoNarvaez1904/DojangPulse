@@ -1,9 +1,9 @@
 import { Temporal } from "@js-temporal/polyfill";
 import {
   type Context,
+  rows,
   stmt,
   guard,
-  one,
   settings,
   ulid,
   write,
@@ -15,49 +15,73 @@ export async function generate(
   membershipId: number,
   period: string,
 ) {
+  return generateMany(c, [membershipId], period, "fees.generate");
+}
+export async function generateMany(
+  c: Context,
+  keys: number[],
+  period: string,
+  operation: "fees.generate" | "fees.generateBulk" = "fees.generateBulk",
+) {
   const s = await settings(c);
   const month = Temporal.PlainYearMonth.from(period);
   const start = month.toPlainDate({ day: 1 });
   const end = start.with({ day: start.daysInMonth });
   const due = start.with({ day: Math.min(s.billingDay, start.daysInMonth) });
-  const m = await one(c, "SELECT * FROM @membership WHERE id=?", membershipId);
-  if (
-    m.paused ||
-    String(m.starts_on) > end.toString() ||
-    (m.ends_on && m.ends_on < start.toString())
-  )
-    return [];
-  const terms = await stmt(
+  const members = await rows(
     c,
-    "SELECT monthly_fee_minor fee FROM @membership_terms WHERE membership_id=? AND period<=? ORDER BY period DESC LIMIT 1",
-    membershipId,
+    `SELECT m.*,coalesce((SELECT monthly_fee_minor FROM @membership_terms WHERE membership_id=m.id AND period<=? ORDER BY period DESC LIMIT 1),m.monthly_fee_minor) rate FROM @membership m WHERE m.id IN (SELECT value FROM json_each(?))`,
     period,
-  ).first<{ fee: number }>();
-  const rate = terms?.fee ?? Number(m.monthly_fee_minor);
-  const first = Temporal.PlainDate.from(String(m.starts_on));
-  const partial = Temporal.PlainDate.compare(first, start) > 0;
-  if (partial && s.firstMonth === "next") return [];
-  const charge =
-    partial && s.firstMonth === "prorated"
-      ? Math.round((rate * (end.day - first.day + 1)) / end.day)
-      : rate;
-  return write(c, "fees.generate", String(m.public_id), [
-    stmt(
-      c,
-      `INSERT INTO @fee(public_id,membership_id,period,due_on,amount_minor)
- SELECT ?,id,?,?,? FROM @membership WHERE id=? AND paused=0 AND monthly_fee_minor=? AND ends_on IS ? AND coalesce((SELECT monthly_fee_minor FROM @membership_terms WHERE membership_id=? AND period<=? ORDER BY period DESC LIMIT 1),monthly_fee_minor)=? ON CONFLICT(membership_id,period) DO NOTHING RETURNING id,public_id,amount_minor`,
-      ulid(),
-      period,
-      due.toString(),
-      charge,
-      membershipId,
-      Number(m.monthly_fee_minor),
-      m.ends_on ?? null,
-      membershipId,
-      period,
-      rate,
-    ),
-  ]);
+    JSON.stringify(keys),
+  );
+  if (members.length !== keys.length) fail("NOT_FOUND");
+  const charges = members.flatMap((m) => {
+    if (
+      m.paused ||
+      String(m.starts_on) > end.toString() ||
+      (m.ends_on && m.ends_on < start.toString())
+    )
+      return [];
+    const rate = Number(m.rate);
+    const first = Temporal.PlainDate.from(String(m.starts_on));
+    const partial = Temporal.PlainDate.compare(first, start) > 0;
+    if (partial && s.firstMonth === "next") return [];
+    const charge =
+      partial && s.firstMonth === "prorated"
+        ? Math.round((rate * (end.day - first.day + 1)) / end.day)
+        : rate;
+
+    return [{ key: ulid(), member: m.id, revision: m.revision, charge }];
+  });
+  if (!charges.length) return [];
+  const data = JSON.stringify(charges);
+  return write(
+    c,
+    operation,
+    operation === "fees.generate" ? String(members[0]!.public_id) : period,
+    [
+      guard(
+        c,
+        "EXISTS(SELECT 1 FROM @school_settings WHERE json_extract(config,'$.billingDay')=? AND json_extract(config,'$.firstMonth')=?)",
+        s.billingDay,
+        s.firstMonth,
+      ),
+      guard(
+        c,
+        `(SELECT count(*) FROM @membership m JOIN json_each(?) j ON m.id=json_extract(j.value,'$.member') WHERE m.revision=json_extract(j.value,'$.revision') AND m.paused=0)=?`,
+        data,
+        charges.length,
+      ),
+      stmt(
+        c,
+        `INSERT INTO @fee(public_id,membership_id,period,due_on,amount_minor)
+ SELECT json_extract(value,'$.key'),json_extract(value,'$.member'),?,?,json_extract(value,'$.charge') FROM json_each(?) WHERE true ON CONFLICT(membership_id,period) DO NOTHING RETURNING id,public_id,amount_minor`,
+        period,
+        due.toString(),
+        data,
+      ),
+    ],
+  );
 }
 type Payment = {
   feeId: number;

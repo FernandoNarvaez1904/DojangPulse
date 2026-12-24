@@ -1,7 +1,8 @@
+import { publicId } from "../../../identity";
 import { type Context, allow, z, id, student, lesson } from "../../../core";
 import { record } from "../../../checkin";
 export const attendanceScanStudentIdInput = z.strictObject({
-  classId: id,
+  classId: publicId,
   studentId: student,
   method: z.enum(["barcode", "student_qr"]),
   idempotencyKey: id,

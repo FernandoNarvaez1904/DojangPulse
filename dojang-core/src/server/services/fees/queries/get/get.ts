@@ -1,7 +1,19 @@
-import { type Context, allow, z, id, amount, one } from "../../../core";
+import { billingClock } from "../../../balances";
+import { publicId, resolveId } from "../../../identity";
+import { type Context, allow, z, one } from "../../../core";
 
-export const feesGetInput = z.strictObject({ id: amount });
-export async function feesGet(c: Context, i: z.output<typeof feesGetInput>) {
+export const feesGetInput = z.strictObject({ id: publicId });
+export async function feesGet(
+  c: Context,
+  input: z.output<typeof feesGetInput>,
+) {
   allow(c, "staff");
-  return one(c, "SELECT * FROM @balance WHERE id=?", i.id);
+  const i = { ...input, id: await resolveId(c, "fee", input.id) };
+
+  return one(
+    c,
+    "SELECT *, (outstanding>0 AND due_on<?) overdue FROM @balance WHERE id=?",
+    (await billingClock(c)).cutoff,
+    i.id,
+  );
 }

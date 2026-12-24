@@ -1,4 +1,4 @@
-import { type Context, z, id, name, one } from "../../../core";
+import { type Context, z, one } from "../../../core";
 
 export const meGetProfileInput = z.strictObject({});
 export async function meGetProfile(

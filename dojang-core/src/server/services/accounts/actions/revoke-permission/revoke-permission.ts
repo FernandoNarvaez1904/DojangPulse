@@ -1,17 +1,9 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  name,
-  stmt,
-  guard,
-  write,
-} from "../../../core";
+import { changePermission, permission } from "../../../../api/policy";
+import { type Context, allow, z, id, name } from "../../../core";
 
 export const accountsRevokePermissionInput = z.strictObject({
   userId: id,
-  permission: z.enum(["promotions.approve", "medical.read", "medical.update"]),
+  permission,
   reason: name,
 });
 export async function accountsRevokePermission(
@@ -19,19 +11,5 @@ export async function accountsRevokePermission(
   i: z.output<typeof accountsRevokePermissionInput>,
 ) {
   allow(c);
-  return write(
-    c,
-    "accounts.revokePermission",
-    i.userId,
-    [
-      stmt(
-        c,
-        "DELETE FROM @permission_grant WHERE user_id=? AND permission=?",
-        i.userId,
-        i.permission,
-      ),
-      guard(c),
-    ],
-    i.reason,
-  );
+  return changePermission(c, i, false);
 }

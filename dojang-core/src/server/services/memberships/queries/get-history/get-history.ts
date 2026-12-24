@@ -1,19 +1,22 @@
-import { type Context, allow, z, id, amount, page, rows } from "../../../core";
+import { publicId, resolveId } from "../../../identity";
+import { type Context, allow, z, page, rows } from "../../../core";
 
 export const membershipsGetHistoryInput = z.strictObject({
-  id: amount,
+  id: publicId,
   ...page,
 });
 export async function membershipsGetHistory(
   c: Context,
-  i: z.output<typeof membershipsGetHistoryInput>,
+  input: z.output<typeof membershipsGetHistoryInput>,
 ) {
   allow(c, "staff");
+  const i = { ...input, id: await resolveId(c, "membership", input.id) };
+
   return rows(
     c,
     "SELECT * FROM @membership_terms WHERE membership_id=? AND id>? ORDER BY id LIMIT ?",
     i.id,
-    i.after,
-    i.limit,
+    c.position ?? 0,
+    i.limit + 1,
   );
 }

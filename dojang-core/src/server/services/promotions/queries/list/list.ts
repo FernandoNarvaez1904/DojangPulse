@@ -1,28 +1,22 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  student,
-  page,
-  rows,
-  person,
-} from "../../../core";
+import { range, order, times } from "../../../browse";
+import { type Context, allow, z, student, rows, person } from "../../../core";
 
 export const promotionsListInput = z.strictObject({
   studentId: student,
-  ...page,
+  ...range,
 });
 export async function promotionsList(
   c: Context,
   i: z.output<typeof promotionsListInput>,
 ) {
   allow(c, "staff");
+  const sort = order(i.sort);
   return rows(
     c,
-    "SELECT p.*,a.reason correction FROM @rankPromotion p LEFT JOIN @promotion_correction a ON a.promotion_id=p.id WHERE studentId=? AND p.id>? ORDER BY p.id LIMIT ?",
+    `SELECT p.*,a.reason correction FROM @rankPromotion p LEFT JOIN @promotion_correction a ON a.promotion_id=p.id WHERE studentId=? AND p.recorded_at>=? AND p.recorded_at<? ORDER BY p.recorded_at ${sort},p.id ${sort} LIMIT ? OFFSET ?`,
     await person(c, i.studentId),
-    i.after,
-    i.limit,
+    ...(await times(c, i)),
+    i.limit + 1,
+    c.position ?? 0,
   );
 }

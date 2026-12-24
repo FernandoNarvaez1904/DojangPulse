@@ -1,9 +1,12 @@
 import { sql } from "drizzle-orm";
 import {
   type AnySQLiteColumn,
+  primaryKey,
+  index,
   check,
   foreignKey,
   sqliteTableCreator,
+  sqliteView,
   unique,
   uniqueIndex,
   text,
@@ -84,24 +87,32 @@ const id = () => integer().primaryKey({ autoIncrement: true });
 const archived = () => timestamp("archived_at");
 const recorded = () => timestamp("recorded_at").default(now).notNull();
 
-export const ranks = createTable("ranks", (d) => ({
-  id: id(),
-  archivedAt: archived(),
-  name: d.text({ length: 250 }).notNull().unique(),
-  prevRankId: integer("prevRankId").references(
-    (): AnySQLiteColumn => ranks.id,
-    { onDelete: "restrict" },
-  ),
-  nextRankId: integer("nextRankId").references(
-    (): AnySQLiteColumn => ranks.id,
-    { onDelete: "restrict" },
-  ),
-}));
+export const ranks = createTable(
+  "ranks",
+  (d) => ({
+    id: id(),
+    revision: integer("revision").notNull().default(1),
+    publicId: text("public_id"),
+    archivedAt: archived(),
+    name: d.text({ length: 250 }).notNull().unique(),
+    prevRankId: integer("prevRankId").references(
+      (): AnySQLiteColumn => ranks.id,
+      { onDelete: "restrict" },
+    ),
+    nextRankId: integer("nextRankId").references(
+      (): AnySQLiteColumn => ranks.id,
+      { onDelete: "restrict" },
+    ),
+  }),
+  (t) => [uniqueIndex("ranks_public").on(t.publicId)],
+);
 
 export const rankRequirement = createTable(
   "rankRequirement",
   (d) => ({
     id: id(),
+    revision: integer("revision").notNull().default(1),
+    publicId: text("public_id"),
     archivedAt: archived(),
     rankId: d.integer().notNull(),
     name: d.text({ length: 250 }).notNull(),
@@ -110,6 +121,7 @@ export const rankRequirement = createTable(
     isTimeRequired: d.integer({ mode: "boolean" }).default(false),
   }),
   (t) => [
+    uniqueIndex("rankRequirement_public").on(t.publicId),
     foreignKey({
       name: "requirement_rank",
       columns: [t.rankId],
@@ -123,6 +135,8 @@ export const persons = createTable(
   "persons",
   (d) => ({
     id: id(),
+    publicId: text("public_id"),
+    revision: integer("revision").notNull().default(1),
     archivedAt: archived(),
     firstName: d.text({ length: 200 }).notNull(),
     lastName: d.text({ length: 200 }).notNull(),
@@ -141,6 +155,10 @@ export const persons = createTable(
     birthDate: d.text("birthDate").notNull(),
   }),
   (t) => [
+    uniqueIndex("one_self_profile")
+      .on(t.userId)
+      .where(sql`${t.userId} IS NOT NULL`),
+    uniqueIndex("persons_public").on(t.publicId),
     foreignKey({
       name: "person_rank",
       columns: [t.currentRank],
@@ -150,11 +168,17 @@ export const persons = createTable(
   ],
 );
 
-export const groups = createTable("groups", (d) => ({
-  id: id(),
-  archivedAt: archived(),
-  name: d.text({ length: 200 }).notNull(),
-}));
+export const groups = createTable(
+  "groups",
+  (d) => ({
+    id: id(),
+    revision: integer("revision").notNull().default(1),
+    publicId: text("public_id"),
+    archivedAt: archived(),
+    name: d.text({ length: 200 }).notNull(),
+  }),
+  (t) => [uniqueIndex("groups_public").on(t.publicId)],
+);
 
 export const personGroup = createTable(
   "personGroup",
@@ -166,6 +190,7 @@ export const personGroup = createTable(
     removedAt: timestamp("removed_at"),
   }),
   (t) => [
+    index("personGroup_lookup").on(t.personId, t.removedAt),
     foreignKey({
       name: "enrollment_person",
       columns: [t.personId],
@@ -187,6 +212,11 @@ export const classSession = createTable(
   "classSession",
   (d) => ({
     id: id(),
+    revision: integer("revision").notNull().default(1),
+    publicId: text("public_id"),
+    state: text("state").notNull().default("scheduled"),
+    windowId: text("window_id"),
+    reason: text("reason"),
     archivedAt: archived(),
     scheduleId: integer("schedule_id").references(() => schedules.id),
     startTime: timestamp("start_time").notNull(),
@@ -194,6 +224,15 @@ export const classSession = createTable(
     coachId: d.integer("coach_id").notNull(),
   }),
   (t) => [
+    check(
+      "class_state",
+      sql`${t.state} IN ('scheduled','active','completed','cancelled')`,
+    ),
+    index("classSession_lookup").on(t.coachId, t.startTime),
+    uniqueIndex("schedule_occurrence")
+      .on(t.scheduleId, t.startTime)
+      .where(sql`${t.scheduleId} IS NOT NULL`),
+    uniqueIndex("classSession_public").on(t.publicId),
     foreignKey({
       name: "class_coach",
       columns: [t.coachId],
@@ -229,6 +268,9 @@ export const attendance = createTable(
   "attendance",
   (d) => ({
     id: id(),
+    method: text("method").notNull().default("manual"),
+    recordedBy: text("recorded_by"),
+    revision: integer("revision").notNull().default(1),
     sessionId: d.integer("session_id").notNull(),
     personId: d.integer("person_id").notNull(),
     status: text("status", {
@@ -238,6 +280,7 @@ export const attendance = createTable(
     recordedAt: recorded(),
   }),
   (t) => [
+    index("attendance_lookup").on(t.personId, t.sessionId),
     foreignKey({
       name: "attendance_session",
       columns: [t.sessionId],
@@ -284,6 +327,7 @@ export const rankPromotion = createTable(
   "rankPromotion",
   (d) => ({
     id: id(),
+    publicId: text("public_id"),
     recordedAt: recorded(),
     fromRank: d.integer().notNull(),
     toRank: d.integer().notNull(),
@@ -293,6 +337,7 @@ export const rankPromotion = createTable(
     studentId: d.integer().notNull(),
   }),
   (t) => [
+    uniqueIndex("rankPromotion_public").on(t.publicId),
     foreignKey({
       name: "promotion_from",
       columns: [t.fromRank],
@@ -318,13 +363,21 @@ export const rankPromotion = createTable(
   ],
 );
 
-export const auditEvents = createTable("audit_event", (d) => ({
-  id: id(),
-  recordedAt: recorded(),
-  actorId: d.text("actor_id").notNull(),
-  action: d.text().notNull(),
-  recordId: d.integer("record_id").notNull(),
-}));
+export const auditEvents = createTable(
+  "audit_event",
+  (d) => ({
+    id: id(),
+    operationId: text("operation_id"),
+    requestId: text("request_id"),
+    subject: text("subject"),
+    reason: text("reason"),
+    recordedAt: recorded(),
+    actorId: d.text("actor_id").notNull(),
+    action: d.text().notNull(),
+    recordId: d.integer("record_id").notNull(),
+  }),
+  (t) => [index("audit_event_lookup").on(t.subject, t.id)],
+);
 
 const personRef = () =>
   integer("person_id")
@@ -340,14 +393,20 @@ const groupRef = () =>
     .references(() => groups.id);
 const money = () => integer("amount_minor").notNull();
 
-export const contacts = createTable("contacts", {
-  id: id(),
-  name: text("name").notNull(),
-  phone: text("phone").notNull(),
-  email: text("email"),
-  address: text("address"),
-  archivedAt: archived(),
-});
+export const contacts = createTable(
+  "contacts",
+  {
+    id: id(),
+    revision: integer("revision").notNull().default(1),
+    publicId: text("public_id"),
+    name: text("name").notNull(),
+    phone: text("phone").notNull(),
+    email: text("email"),
+    address: text("address"),
+    archivedAt: archived(),
+  },
+  (t) => [uniqueIndex("contacts_public").on(t.publicId)],
+);
 export const personContacts = createTable(
   "personContact",
   {
@@ -372,6 +431,7 @@ export const schedules = createTable(
   "schedule",
   {
     id: id(),
+    publicId: text("public_id"),
     coachId: coachRef(),
     groupId: groupRef(),
     weekday: integer("weekday").notNull(),
@@ -383,6 +443,7 @@ export const schedules = createTable(
     archivedAt: archived(),
   },
   (t) => [
+    uniqueIndex("schedule_public").on(t.publicId),
     check(
       "weekly_slot",
       sql`${t.weekday} BETWEEN 1 AND 7 AND ${t.startMinute} BETWEEN 0 AND 1439 AND ${t.duration} > 0 AND ${t.endsOn} >= ${t.startsOn}`,
@@ -404,6 +465,9 @@ export const memberships = createTable(
   "membership",
   {
     id: id(),
+    revision: integer("revision").notNull().default(1),
+    publicId: text("public_id"),
+    paused: integer("paused").default(0),
     personId: personRef(),
     plan: text("plan").notNull(),
     monthlyFee: integer("monthly_fee_minor").notNull(),
@@ -412,6 +476,8 @@ export const memberships = createTable(
     endsOn: text("ends_on"),
   },
   (t) => [
+    index("membership_lookup").on(t.personId),
+    uniqueIndex("membership_public").on(t.publicId),
     check(
       "membership_terms",
       sql`${t.monthlyFee} >= 0 AND ${t.currency} GLOB '[A-Z][A-Z][A-Z]' AND ${t.endsOn} >= ${t.startsOn}`,
@@ -422,6 +488,7 @@ export const fees = createTable(
   "fee",
   {
     id: id(),
+    publicId: text("public_id"),
     membershipId: integer("membership_id")
       .notNull()
       .references(() => memberships.id),
@@ -430,6 +497,7 @@ export const fees = createTable(
     amount: money(),
   },
   (t) => [
+    uniqueIndex("fee_public").on(t.publicId),
     unique().on(t.membershipId, t.period),
     check(
       "fee_amount",
@@ -441,6 +509,7 @@ export const payments = createTable(
   "payment",
   {
     id: id(),
+    publicId: text("public_id"),
     feeId: integer("fee_id")
       .notNull()
       .references(() => fees.id),
@@ -450,23 +519,32 @@ export const payments = createTable(
     recordedAt: recorded(),
   },
   (t) => [
+    index("payment_lookup").on(t.feeId),
+    uniqueIndex("payment_public").on(t.publicId),
     check(
       "payment_amount",
       sql`${t.amount} > 0 AND typeof(${t.amount})='integer'`,
     ),
   ],
 );
-export const tournaments = createTable("tournament", {
-  id: id(),
-  name: text("name").notNull(),
-  location: text("location"),
-  date: text("date").notNull(),
-  archivedAt: archived(),
-});
+export const tournaments = createTable(
+  "tournament",
+  {
+    id: id(),
+    revision: integer("revision").notNull().default(1),
+    publicId: text("public_id"),
+    name: text("name").notNull(),
+    location: text("location"),
+    date: text("date").notNull(),
+    archivedAt: archived(),
+  },
+  (t) => [uniqueIndex("tournament_public").on(t.publicId)],
+);
 export const results = createTable(
   "competitionResult",
   {
     id: id(),
+    publicId: text("public_id"),
     tournamentId: integer("tournament_id")
       .notNull()
       .references(() => tournaments.id),
@@ -476,6 +554,7 @@ export const results = createTable(
     observations: text("observations"),
   },
   (t) => [
+    uniqueIndex("competitionResult_public").on(t.publicId),
     unique().on(t.tournamentId, t.personId, t.category),
     check("placement", sql`${t.place}>0`),
   ],
@@ -507,3 +586,219 @@ export const twoFactor = createTable("twoFactor", {
   failedVerificationCount: integer("failed_verification_count").default(0),
   lockedUntil: timestamp("locked_until"),
 });
+export const schoolSettings = createTable(
+  "school_settings",
+  { id: integer("id").primaryKey(), config: text("config").notNull() },
+  (t) => [
+    check("school_settings_0", sql`id=1`),
+    check("school_settings_1", sql`json_valid(config)`),
+  ],
+);
+export const guardianAccess = createTable(
+  "guardian_access",
+  {
+    userId: text("user_id").references(() => user.id),
+    personId: integer("person_id").references(() => persons.id),
+    contactId: integer("contact_id").references(() => contacts.id),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.personId] })],
+);
+export const classRoster = createTable(
+  "class_roster",
+  {
+    sessionId: integer("session_id").references(() => classSession.id),
+    personId: integer("person_id").references(() => persons.id),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.personId] })],
+);
+export const attendanceRevision = createTable("attendance_revision", {
+  id: integer("id").primaryKey(),
+  attendanceId: integer("attendance_id").references(() => attendance.id),
+  previous: text("previous"),
+  current: text("current"),
+  actor: text("actor"),
+  reason: text("reason"),
+  recordedAt: integer("recorded_at"),
+});
+export const progressHistory = createTable("progress_history", {
+  id: integer("id").primaryKey(),
+  personId: integer("person_id").references(() => persons.id),
+  requirementId: integer("requirement_id").references(() => rankRequirement.id),
+  level: integer("level"),
+  actor: text("actor"),
+  recordedAt: integer("recorded_at"),
+});
+export const paymentReversal = createTable(
+  "payment_reversal",
+  {
+    id: integer("id").primaryKey(),
+    paymentId: integer("payment_id")
+      .notNull()
+      .references(() => payments.id),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    actor: text("actor").notNull(),
+    recordedAt: integer("recorded_at"),
+  },
+  (t) => [
+    check("payment_reversal_0", sql`amount>0`),
+    index("payment_reversal_lookup").on(t.paymentId),
+  ],
+);
+export const feeAdjustment = createTable(
+  "fee_adjustment",
+  {
+    id: integer("id").primaryKey(),
+    feeId: integer("fee_id")
+      .notNull()
+      .references(() => fees.id),
+    amount: integer("amount").notNull(),
+    reason: text("reason").notNull(),
+    actor: text("actor").notNull(),
+    recordedAt: integer("recorded_at"),
+  },
+  (t) => [
+    check("fee_adjustment_0", sql`amount<>0`),
+    index("fee_adjustment_lookup").on(t.feeId),
+  ],
+);
+export const receipt = createTable(
+  "receipt",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    publicId: text("public_id").notNull(),
+    paymentId: integer("payment_id")
+      .notNull()
+      .references(() => payments.id),
+    snapshot: text("snapshot").notNull(),
+  },
+  (t) => [unique().on(t.paymentId), unique().on(t.publicId)],
+);
+export const idempotencyKey = createTable(
+  "idempotency_key",
+  {
+    actor: text("actor"),
+    operation: text("operation"),
+    key: text("key"),
+    digest: text("digest").notNull(),
+    result: text("result"),
+  },
+  (t) => [primaryKey({ columns: [t.actor, t.operation, t.key] })],
+);
+export const writeGuard = createTable(
+  "write_guard",
+  { ok: integer("ok").notNull() },
+  (t) => [check("write_guard_0", sql`ok=1`)],
+);
+export const invitation = createTable(
+  "invitation",
+  {
+    id: text("id").primaryKey(),
+    email: text("email").notNull(),
+    role: text("role").notNull(),
+    personId: integer("person_id").references(() => persons.id),
+    contactId: integer("contact_id").references(() => contacts.id),
+    tokenHash: text("token_hash").notNull(),
+    expires: integer("expires").notNull(),
+    state: text("state").notNull().default("pending"),
+  },
+  (t) => [unique().on(t.tokenHash)],
+);
+export const outboxEvent = createTable(
+  "outbox_event",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind").notNull(),
+    payload: text("payload").notNull(),
+    createdAt: integer("created_at").notNull(),
+    completedAt: integer("completed_at"),
+    leaseUntil: integer("lease_until"),
+    attempts: integer("attempts").default(0),
+  },
+  (t) => [index("outbox_event_lookup").on(t.completedAt, t.leaseUntil)],
+);
+export const entityVersion = createTable("entity_version", {
+  id: text("id").primaryKey(),
+  kind: text("kind").notNull(),
+  subject: text("subject").notNull(),
+  snapshot: text("snapshot").notNull(),
+  actor: text("actor"),
+  recordedAt: integer("recorded_at"),
+});
+export const permissionGrant = createTable(
+  "permission_grant",
+  {
+    userId: text("user_id").references(() => user.id),
+    permission: text("permission"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.permission] })],
+);
+export const auditContext = createTable(
+  "audit_context",
+  {
+    id: integer("id").primaryKey(),
+    actor: text("actor"),
+    requestId: text("request_id"),
+    operationId: text("operation_id"),
+  },
+  (t) => [check("audit_context_0", sql`id=1`)],
+);
+export const membershipTerms = createTable(
+  "membership_terms",
+  {
+    id: integer("id").primaryKey(),
+    membershipId: integer("membership_id")
+      .notNull()
+      .references(() => memberships.id),
+    period: text("period").notNull(),
+    monthlyFeeMinor: integer("monthly_fee_minor").notNull(),
+    actor: text("actor").notNull(),
+  },
+  (t) => [
+    check("membership_terms_0", sql`monthly_fee_minor>=0`),
+    unique().on(t.membershipId, t.period),
+  ],
+);
+export const promotionCorrection = createTable(
+  "promotion_correction",
+  {
+    id: integer("id").primaryKey(),
+    promotionId: integer("promotion_id")
+      .notNull()
+      .references(() => rankPromotion.id),
+    actor: text("actor").notNull(),
+    reason: text("reason").notNull(),
+    recordedAt: integer("recorded_at").notNull(),
+  },
+  (t) => [unique().on(t.promotionId)],
+);
+export const rateLimit = createTable("rate_limit", {
+  bucket: text("bucket").primaryKey(),
+  total: integer("total").notNull(),
+  expires: integer("expires").notNull(),
+});
+export const scheduleException = createTable("schedule_exception", {
+  sessionId: integer("session_id")
+    .primaryKey()
+    .references(() => classSession.id),
+  originalStart: integer("original_start").notNull(),
+  reason: text("reason").notNull(),
+});
+
+export const attendanceFeed = createTable("attendance_feed", {
+  sessionId: integer("session_id")
+    .primaryKey()
+    .references(() => classSession.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull().default(0),
+});
+
+// SQL owns the balance calculation and its immutable ledger triggers.
+export const balance = sqliteView("dojang-core_balance", {
+  id: integer("id"),
+  publicId: text("public_id"),
+  membershipId: integer("membership_id"),
+  period: text("period"),
+  dueOn: text("due_on"),
+  amountMinor: integer("amount_minor"),
+  outstanding: integer("outstanding"),
+}).existing();

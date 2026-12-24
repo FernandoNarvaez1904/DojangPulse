@@ -10,12 +10,16 @@ export const name = z.string().trim().min(1).max(200),
   student = z.string().regex(/^JDK-[0-9A-HJKMNP-TV-Z]{8}$/),
   amount = z.number().int().positive().max(1e12);
 export const page = {
-  after: z.number().int().nonnegative().default(0),
+  cursor: z.string().min(1).max(1024).optional(),
   limit: z.number().int().min(1).max(100).default(25),
 };
 export type Row = Record<string, string | number | null>;
 export type Actor = { userId: string; roles: string[]; requestId: string };
-export type Context = Actor & { db: Database; config: RuntimeConfig };
+export type Context = Actor & {
+  position?: number;
+  db: Database;
+  config: RuntimeConfig;
+};
 export const office = (c: Actor) =>
   c.roles.some((r) => ["admin", "staff"].includes(r));
 export function fail(
@@ -162,7 +166,7 @@ export async function lesson(c: Context, key: string) {
   allow(c, "staff", "coach");
   return one(
     c,
-    `SELECT s.* FROM @classSession s WHERE public_id=? AND archived_at IS NULL AND (? OR EXISTS(SELECT 1 FROM @persons p WHERE p.user_id=? AND p.isCoach=1 AND p.archived_at IS NULL AND (p.id=s.coach_id OR p.id IN(SELECT coach_id FROM @classInstructor WHERE session_id=s.id))))`,
+    `SELECT s.*, coalesce((SELECT revision FROM @attendance_feed WHERE session_id=s.id),0) AS feed_revision FROM @classSession s WHERE public_id=? AND archived_at IS NULL AND (? OR EXISTS(SELECT 1 FROM @persons p WHERE p.user_id=? AND p.isCoach=1 AND p.archived_at IS NULL AND (p.id=s.coach_id OR p.id IN(SELECT coach_id FROM @classInstructor WHERE session_id=s.id))))`,
     key,
     Number(office(c)),
     c.userId,

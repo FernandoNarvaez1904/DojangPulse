@@ -1,21 +1,15 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  amount,
-  stmt,
-  guard,
-  write,
-} from "../../../core";
+import { publicId, resolveId } from "../../../identity";
+import { type Context, allow, z, stmt, guard, write } from "../../../core";
 
-export const schedulesArchiveInput = z.strictObject({ id: amount });
+export const schedulesArchiveInput = z.strictObject({ id: publicId });
 export async function schedulesArchive(
   c: Context,
-  i: z.output<typeof schedulesArchiveInput>,
+  input: z.output<typeof schedulesArchiveInput>,
 ) {
   allow(c, "staff");
-  return write(c, "schedules.archive", String(i.id), [
+  const i = { ...input, id: await resolveId(c, "schedule", input.id) };
+
+  return write(c, "schedules.archive", input.id, [
     stmt(
       c,
       "UPDATE @schedule SET archived_at=? WHERE id=? AND archived_at IS NULL",

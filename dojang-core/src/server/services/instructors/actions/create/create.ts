@@ -1,8 +1,8 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   name,
   ulid,
   amount,
@@ -21,13 +21,15 @@ export const instructorsCreateInput = z.strictObject({
   phone: name.optional(),
   email: z.email().optional(),
   address: name.optional(),
-  rankId: amount,
+  rankId: publicId,
 });
 export async function instructorsCreate(
   c: Context,
-  i: z.output<typeof instructorsCreateInput>,
+  input: z.output<typeof instructorsCreateInput>,
 ) {
   allow(c);
+  const i = { ...input, rankId: await resolveId(c, "ranks", input.rankId) };
+
   if (i.birthDate > new Date().toISOString().slice(0, 10)) fail("BAD_REQUEST");
   const key = ulid();
   for (let attempt = 0; ; attempt++)

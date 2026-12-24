@@ -1,15 +1,10 @@
-import { type Context, allow, z, id, page, rows } from "../../../core";
-
-export const classesListInput = z.strictObject({ ...page });
+import { type Context, allow, z } from "../../../core";
+import { sessions, filters } from "../../../views";
+export const classesListInput = filters();
 export async function classesList(
   c: Context,
   i: z.output<typeof classesListInput>,
 ) {
   allow(c, "staff");
-  return rows(
-    c,
-    "SELECT id,public_id,start_time,end_time,state FROM @classSession WHERE id>? ORDER BY id LIMIT ?",
-    i.after,
-    i.limit,
-  );
+  return sessions(c, i, false);
 }

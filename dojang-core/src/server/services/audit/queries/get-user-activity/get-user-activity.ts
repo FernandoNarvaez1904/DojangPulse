@@ -10,7 +10,7 @@ export async function auditGetUserActivity(
     c,
     "SELECT * FROM @audit_event WHERE actor_id=? AND id>? ORDER BY id LIMIT ?",
     i.id,
-    i.after,
-    i.limit,
+    c.position ?? 0,
+    i.limit + 1,
   );
 }

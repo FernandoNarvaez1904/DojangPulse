@@ -1,3 +1,4 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
@@ -13,16 +14,21 @@ import {
 
 export const competitionsRecordResultInput = z.strictObject({
   studentId: student,
-  tournamentId: amount,
+  tournamentId: publicId,
   category: name,
   place: amount.nullable(),
   observations: name.optional(),
 });
 export async function competitionsRecordResult(
   c: Context,
-  i: z.output<typeof competitionsRecordResultInput>,
+  input: z.output<typeof competitionsRecordResultInput>,
 ) {
   allow(c, "staff");
+  const i = {
+    ...input,
+    tournamentId: await resolveId(c, "tournament", input.tournamentId),
+  };
+
   return write(c, "competitions.recordResult", i.studentId, [
     stmt(
       c,

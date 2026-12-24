@@ -1,22 +1,20 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  amount,
-  stmt,
-  guard,
-  write,
-} from "../../../core";
+import { publicId, resolveId } from "../../../identity";
+import { type Context, allow, z, stmt, guard, write } from "../../../core";
 
-export const membershipsPauseInput = z.strictObject({ id: amount });
+export const membershipsPauseInput = z.strictObject({ id: publicId });
 export async function membershipsPause(
   c: Context,
-  i: z.output<typeof membershipsPauseInput>,
+  input: z.output<typeof membershipsPauseInput>,
 ) {
   allow(c, "staff");
-  return write(c, "memberships.pause", String(i.id), [
-    stmt(c, "UPDATE @membership SET paused=1 WHERE id=?", i.id),
+  const i = { ...input, id: await resolveId(c, "membership", input.id) };
+
+  return write(c, "memberships.pause", input.id, [
+    stmt(
+      c,
+      "UPDATE @membership SET revision=revision+1,paused=1 WHERE id=?",
+      i.id,
+    ),
     guard(c),
   ]);
 }

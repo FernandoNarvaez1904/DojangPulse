@@ -1,8 +1,8 @@
+import { publicId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   name,
   stmt,
   guard,
@@ -10,7 +10,10 @@ import {
   lesson,
 } from "../../../core";
 
-export const classesCancelInput = z.strictObject({ classId: id, reason: name });
+export const classesCancelInput = z.strictObject({
+  classId: publicId,
+  reason: name,
+});
 export async function classesCancel(
   c: Context,
   i: z.output<typeof classesCancelInput>,
@@ -20,7 +23,7 @@ export async function classesCancel(
   return write(c, "classes.cancel", i.classId, [
     stmt(
       c,
-      "UPDATE @classSession SET state='cancelled',window_id=NULL,reason=? WHERE public_id=? AND state IN ('active','scheduled')",
+      "UPDATE @classSession SET revision=revision+1,state='cancelled',window_id=NULL,reason=? WHERE public_id=? AND state IN ('active','scheduled')",
       i.reason,
       i.classId,
     ),

@@ -6,6 +6,10 @@ export function background(DB: D1Database) {
     userId: "system",
     roles: [],
     requestId: crypto.randomUUID(),
-    config: { BETTER_AUTH_URL: "", BETTER_AUTH_SECRET: "" },
+    config: {
+      BETTER_AUTH_URL: "",
+      BETTER_AUTH_SECRET: "",
+      INVITATION_SECRET: "",
+    },
   };
 }

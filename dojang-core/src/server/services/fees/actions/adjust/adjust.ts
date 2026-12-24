@@ -1,8 +1,9 @@
+import { publicId, resolveId } from "../../../identity";
 import { correction } from "../../../finance";
-import { type Context, allow, z, name, amount, stmt } from "../../../core";
+import { type Context, allow, z, name, stmt } from "../../../core";
 
 export const feesAdjustInput = z.strictObject({
-  feeId: amount,
+  feeId: publicId,
   delta: z
     .number()
     .int()
@@ -14,10 +15,12 @@ export const feesAdjustInput = z.strictObject({
 });
 export async function feesAdjust(
   c: Context,
-  i: z.output<typeof feesAdjustInput>,
+  input: z.output<typeof feesAdjustInput>,
 ) {
   allow(c);
-  return correction(c, "fees.adjust", i, String(i.feeId), [
+  const i = { ...input, feeId: await resolveId(c, "fee", input.feeId) };
+
+  return correction(c, "fees.adjust", i, input.feeId, [
     stmt(
       c,
       "INSERT INTO @fee_adjustment(fee_id,amount,reason,actor,recorded_at) VALUES(?,?,?,?,?)",

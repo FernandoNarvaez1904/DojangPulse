@@ -1,4 +1,4 @@
-import { type Context, z, id, student, one, linked } from "../../../core";
+import { type Context, z, student, one, linked } from "../../../core";
 
 export const studentsGetInput = z.strictObject({ studentId: student });
 export async function studentsGet(
@@ -7,7 +7,8 @@ export async function studentsGet(
 ) {
   return one(
     c,
-    "SELECT firstName,lastName,birthDate,currentRank,height,weight,email,phone,address,revision FROM @persons WHERE id=?",
+    "SELECT ? AS studentId, firstName,lastName,birthDate,currentRank,height,weight,email,phone,address,revision FROM @persons WHERE id=?",
+    i.studentId,
     await linked(c, i.studentId),
   );
 }

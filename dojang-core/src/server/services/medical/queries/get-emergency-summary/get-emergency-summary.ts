@@ -1,8 +1,8 @@
+import { publicId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   student,
   audit,
   rows,
@@ -12,7 +12,7 @@ import {
 
 export const medicalGetEmergencySummaryInput = z.strictObject({
   studentId: student,
-  classId: id,
+  classId: publicId,
 });
 export async function medicalGetEmergencySummary(
   c: Context,

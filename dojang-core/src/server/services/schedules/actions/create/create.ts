@@ -1,8 +1,8 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   student,
   ulid,
   amount,
@@ -13,8 +13,8 @@ import {
 } from "../../../core";
 
 export const schedulesCreateInput = z.strictObject({
-  coach: student,
-  groupId: amount,
+  coachId: student,
+  groupId: publicId,
   weekday: z.number().int().min(1).max(7),
   minute: z.number().int().min(0).max(1439),
   duration: amount.max(1440),
@@ -23,9 +23,11 @@ export const schedulesCreateInput = z.strictObject({
 });
 export async function schedulesCreate(
   c: Context,
-  i: z.output<typeof schedulesCreateInput>,
+  input: z.output<typeof schedulesCreateInput>,
 ) {
   allow(c, "staff");
+  const i = { ...input, groupId: await resolveId(c, "groups", input.groupId) };
+
   const s = await settings(c),
     key = ulid();
   return write(c, "schedules.create", key, [
@@ -33,7 +35,7 @@ export async function schedulesCreate(
       c,
       "INSERT INTO @schedule(public_id,coach_id,group_id,weekday,start_minute,duration_minutes,timezone,starts_on,ends_on) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id,public_id",
       key,
-      await person(c, i.coach),
+      await person(c, i.coachId),
       i.groupId,
       i.weekday,
       i.minute,

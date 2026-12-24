@@ -1,7 +1,9 @@
 import { defineConfig, triggers, bindings } from "cf/config";
 import { target } from "../../deployment.ts";
+import { mailSettings } from "./mail-settings.ts";
 export default defineConfig(() => {
-  const { DB, queue, suffix, url, files } = target();
+  const { DB, queue, suffix, url, files, env } = target();
+  const { from } = mailSettings(env, process.env);
   return {
     worker: {
       name: "jidokwan-dojang-execution" + suffix,
@@ -20,10 +22,10 @@ export default defineConfig(() => {
       env: {
         DB,
         PRIVATE_FILES: files,
-        EMAIL: bindings.sendEmail(),
-        FROM: bindings.text(process.env.EMAIL_FROM ?? ""),
+        EMAIL: bindings.sendEmail({ allowedSenderAddresses: [from] }),
+        FROM: bindings.text(from),
         BETTER_AUTH_URL: bindings.text(url),
-        BETTER_AUTH_SECRET: bindings.secret(),
+        INVITATION_SECRET: bindings.secret(),
       },
     },
   };

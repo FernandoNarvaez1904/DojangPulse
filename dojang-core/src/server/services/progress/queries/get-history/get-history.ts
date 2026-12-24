@@ -2,7 +2,6 @@ import {
   type Context,
   allow,
   z,
-  id,
   student,
   page,
   rows,
@@ -22,7 +21,7 @@ export async function progressGetHistory(
     c,
     "SELECT * FROM @progress_history WHERE person_id=? AND id>? ORDER BY id LIMIT ?",
     await person(c, i.studentId),
-    i.after,
-    i.limit,
+    c.position ?? 0,
+    i.limit + 1,
   );
 }

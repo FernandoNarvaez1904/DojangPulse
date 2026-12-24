@@ -1,7 +1,8 @@
-import { type Context, allow, z, id, page, rows } from "../../../core";
+import { range, order, times } from "../../../browse";
+import { type Context, allow, z, id, rows } from "../../../core";
 
 export const auditListInput = z.strictObject({
-  ...page,
+  ...range,
   subject: id.optional(),
 });
 export async function auditList(
@@ -11,10 +12,11 @@ export async function auditList(
   allow(c);
   return rows(
     c,
-    "SELECT * FROM @audit_event WHERE id>? AND (? IS NULL OR subject=?) ORDER BY id LIMIT ?",
-    i.after,
+    `SELECT * FROM @audit_event WHERE recorded_at>=? AND recorded_at<? AND (? IS NULL OR subject=?) ORDER BY recorded_at ${order(i.sort)},id ${order(i.sort)} LIMIT ? OFFSET ?`,
+    ...(await times(c, i)),
     i.subject ?? null,
     i.subject ?? null,
-    i.limit,
+    i.limit + 1,
+    c.position ?? 0,
   );
 }

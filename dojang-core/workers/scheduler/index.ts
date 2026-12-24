@@ -30,6 +30,15 @@ export default {
         now,
       ).run();
     }
+    if (Math.floor(now / 60000) % 15 === 0) {
+      const stalled = await rows(
+        c,
+        "SELECT kind,count(*) total FROM @outbox_event WHERE completed_at IS NULL AND (attempts>=6 OR created_at<?) GROUP BY kind",
+        now - 3600000,
+      );
+      for (const { kind, total } of stalled)
+        console.error({ event: "job-backlog", kind, total });
+    }
     const jobs = await rows(
       c,
       "SELECT id FROM @outbox_event WHERE completed_at IS NULL AND coalesce(lease_until,0)<? AND attempts<6 ORDER BY created_at LIMIT 50",

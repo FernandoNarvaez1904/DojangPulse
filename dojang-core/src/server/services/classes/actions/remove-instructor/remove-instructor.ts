@@ -1,8 +1,8 @@
+import { publicId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   student,
   stmt,
   guard,
@@ -11,8 +11,8 @@ import {
 } from "../../../core";
 
 export const classesRemoveInstructorInput = z.strictObject({
-  classId: id,
-  coach: student,
+  classId: publicId,
+  coachId: student,
 });
 export async function classesRemoveInstructor(
   c: Context,
@@ -24,7 +24,7 @@ export async function classesRemoveInstructor(
       c,
       "DELETE FROM @classInstructor WHERE session_id IN(SELECT id FROM @classSession WHERE public_id=? AND state='scheduled') AND coach_id=?",
       i.classId,
-      await person(c, i.coach),
+      await person(c, i.coachId),
     ),
     guard(c),
   ]);

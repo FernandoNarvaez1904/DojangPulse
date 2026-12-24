@@ -1,3 +1,4 @@
+import { authorize } from "../api/policy";
 import type { R2Bucket } from "@cloudflare/workers-types";
 import {
   type Context,
@@ -14,6 +15,16 @@ import { toSVG } from "bwip-js/generic";
 export async function serve(c: Context, bucket: R2Bucket, request: Request) {
   const [, , kind, code, key] = new URL(request.url).pathname.split("/");
   if (!code || !/^JDK-[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) fail("NOT_FOUND");
+  await authorize(
+    c,
+    kind === "receipt"
+      ? "receipts.get"
+      : kind === "card"
+        ? "identification.getStudentCard"
+        : request.method === "GET"
+          ? "students.get"
+          : "students.update",
+  );
   const p = await linked(c, code!, kind === "receipt");
   const profile = await one(
     c,

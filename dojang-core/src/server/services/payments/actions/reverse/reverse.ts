@@ -1,9 +1,9 @@
+import { publicId } from "../../../identity";
 import { correction } from "../../../finance";
 import {
   type Context,
   allow,
   z,
-  id,
   name,
   amount,
   stmt,
@@ -11,7 +11,7 @@ import {
 } from "../../../core";
 
 export const paymentsReverseInput = z.strictObject({
-  paymentId: id,
+  paymentId: publicId,
   amount,
   reason: name,
   idempotencyKey: z.string().min(1).max(64),

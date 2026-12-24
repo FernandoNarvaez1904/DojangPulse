@@ -1,18 +1,9 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  name,
-  ulid,
-  amount,
-  stmt,
-  write,
-} from "../../../core";
+import { publicId, resolveId } from "../../../identity";
+import { type Context, allow, z, name, ulid, stmt, write } from "../../../core";
 
 export const requirementsCreateInput = z.strictObject({
   name,
-  rankId: amount,
+  rankId: publicId,
   level: z.number().int().nonnegative(),
   unit: z.enum([
     "days",
@@ -25,9 +16,11 @@ export const requirementsCreateInput = z.strictObject({
 });
 export async function requirementsCreate(
   c: Context,
-  i: z.output<typeof requirementsCreateInput>,
+  input: z.output<typeof requirementsCreateInput>,
 ) {
   allow(c);
+  const i = { ...input, rankId: await resolveId(c, "ranks", input.rankId) };
+
   const key = ulid();
   return write(c, "requirements.create", key, [
     stmt(

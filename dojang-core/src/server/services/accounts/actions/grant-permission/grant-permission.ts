@@ -1,17 +1,9 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  name,
-  stmt,
-  guard,
-  write,
-} from "../../../core";
+import { changePermission, permission } from "../../../../api/policy";
+import { type Context, allow, z, id, name } from "../../../core";
 
 export const accountsGrantPermissionInput = z.strictObject({
   userId: id,
-  permission: z.enum(["promotions.approve", "medical.read", "medical.update"]),
+  permission,
   reason: name,
 });
 export async function accountsGrantPermission(
@@ -19,19 +11,5 @@ export async function accountsGrantPermission(
   i: z.output<typeof accountsGrantPermissionInput>,
 ) {
   allow(c);
-  return write(
-    c,
-    "accounts.grantPermission",
-    i.userId,
-    [
-      stmt(
-        c,
-        "INSERT INTO @permission_grant(user_id,permission) VALUES(?,?)",
-        i.userId,
-        i.permission,
-      ),
-      guard(c),
-    ],
-    i.reason,
-  );
+  return changePermission(c, i, true);
 }

@@ -4,21 +4,16 @@ import { ulid } from "ulid";
 import { z } from "zod";
 import { schoolInput } from "../src/server/services/core.ts";
 const [command, env, arg] = process.argv.slice(2);
-const production = "a5850bca-3e65-46ba-ad1b-088eb0c1ba90";
-if (!["staging", "production"].includes(env))
-  throw Error("Explicit environment required");
-const db =
-  env === "production" ? production : z.uuid().parse(process.env.STAGING_DB_ID);
-if (env === "staging" && db !== "68680efd-1e30-4287-9dea-fa8ed3f33745")
-  throw Error("Invalid staging binding");
+if (
+  env !== "production" ||
+  (process.env.DOJANG_ENV !== undefined && process.env.DOJANG_ENV !== env)
+)
+  throw Error("Explicit production target required");
+const db = "a5850bca-3e65-46ba-ad1b-088eb0c1ba90";
 const run = (...args) =>
   execFileSync("cf", ["d1", ...args], { encoding: "utf8" });
 const identity = JSON.parse(run("get", db));
-if (
-  identity.uuid !== db ||
-  identity.name !==
-    (env === "production" ? "jidokwan-dojang" : "jidokwan-dojang-staging")
-)
+if (identity.uuid !== db || identity.name !== "jidokwan-dojang")
   throw Error("Wrong D1 target");
 if (command === "migrate") {
   console.log(run("migrations", "list", db));

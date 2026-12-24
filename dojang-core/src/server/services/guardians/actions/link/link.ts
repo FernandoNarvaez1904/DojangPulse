@@ -1,11 +1,10 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   name,
   student,
-  amount,
   stmt,
   write,
   person,
@@ -13,16 +12,21 @@ import {
 
 export const guardiansLinkInput = z.strictObject({
   studentId: student,
-  contactId: amount,
+  contactId: publicId,
   relationship: name,
   guardian: z.boolean(),
   emergency: z.boolean(),
 });
 export async function guardiansLink(
   c: Context,
-  i: z.output<typeof guardiansLinkInput>,
+  input: z.output<typeof guardiansLinkInput>,
 ) {
   allow(c);
+  const i = {
+    ...input,
+    contactId: await resolveId(c, "contacts", input.contactId),
+  };
+
   return write(c, "guardians.link", i.studentId, [
     stmt(
       c,

@@ -4,9 +4,57 @@ import { readFileSync, readdirSync } from "node:fs";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { openDatabase } from "../src/server/db/index.ts";
 import { createRouter } from "../src/server/router.ts";
-import { createRouterClient } from "@orpc/server";
+import { management } from "./management.mjs";
+import { operations } from "../src/server/api/policy.ts";
+import { createRouterClient as clientFor } from "@orpc/server";
+import { mailSettings } from "../workers/execution/mail-settings.ts";
+import { target } from "../deployment.ts";
+
+test("Only explicit production builds bind the live school", () => {
+  const original = process.env.DOJANG_ENV;
+  try {
+    delete process.env.DOJANG_ENV;
+    const local = target();
+    assert.equal(local.url, "http://localhost:3000");
+    process.env.DOJANG_ENV = "preview";
+    assert.throws(() => target(), /Invalid target/);
+    process.env.DOJANG_ENV = "production";
+    const live = target();
+    assert.equal(live.url, "https://app.jidokwantkd.com");
+    assert.equal(live.suffix, "");
+    assert.notEqual(live.queue, local.queue);
+    assert.notDeepEqual(live.DB, local.DB);
+    assert.notDeepEqual(live.files, local.files);
+  } finally {
+    if (original === undefined) delete process.env.DOJANG_ENV;
+    else process.env.DOJANG_ENV = original;
+  }
+});
+
+test("Mail settings use a test sender locally and validate overrides", () => {
+  assert.equal(mailSettings("development", {}).from, "portal@example.test");
+  assert.throws(() => mailSettings("production", { EMAIL_FROM: "invalid" }));
+  assert.deepEqual(mailSettings("production", { EMAIL_FROM: "" }), {
+    from: "portal@notify.jidokwantkd.com",
+  });
+});
 
 test("School lifecycle and permission boundaries", async (t) => {
+  const covered = new Set();
+  function createRouterClient(...args) {
+    const client = clientFor(...args),
+      wrapped = {};
+    for (const op of operations) {
+      const [domain, name] = op.split(".");
+      wrapped[domain] ??= {};
+      wrapped[domain][name] = async (input) => {
+        const result = await client[domain][name](input);
+        covered.add(op);
+        return result;
+      };
+    }
+    return wrapped;
+  }
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       cf: false,
@@ -45,7 +93,11 @@ test("School lifecycle and permission boundaries", async (t) => {
             }),
           },
         },
-        { CLASS_QR_SECRET: "X".repeat(32) },
+        {
+          BETTER_AUTH_SECRET: "Y".repeat(32),
+          INVITATION_SECRET: "I".repeat(32),
+          CLASS_QR_SECRET: "X".repeat(32),
+        },
       ),
       { context: { headers: new Headers() } },
     );
@@ -62,15 +114,15 @@ test("School lifecycle and permission boundaries", async (t) => {
       id,
       id + "@test.invalid",
     );
-  const [rank] = await admin.ranks.create({ name: "White" });
+  const rank = await admin.ranks.create({ name: "White" });
   const profile = {
     firstName: "Test",
     lastName: "Student",
     birthDate: "2015-01-01",
     rankId: rank.id,
   };
-  const { student_id: studentId } = await staff.students.create(profile);
-  const { student_id: teacher } = await admin.instructors.create({
+  const { studentId: studentId } = await staff.students.create(profile);
+  const { studentId: teacher } = await admin.instructors.create({
     ...profile,
     firstName: "Coach",
   });
@@ -81,15 +133,38 @@ test("School lifecycle and permission boundaries", async (t) => {
   );
   const group = await admin.groups.create({ name: "Test" });
   await staff.enrollment.create({ studentId, groupId: group.id });
-  const { public_id: classId } = await staff.classes.create({
+  const { id: classId } = await staff.classes.create({
     start: Date.now(),
     end: Date.now() + 3600000,
-    coach: teacher,
+    coachId: teacher,
     groups: [group.id],
   });
   await assert.rejects(api("coach", "stranger").classes.start({ classId }));
   await coach.classes.start({ classId });
   await coach.attendance.openWindow({ classId });
+  const { attendanceStream } = await import("../src/server/api/stream.ts");
+  const openStream = (role, userId = role) =>
+    attendanceStream(
+      new Request(
+        "http://localhost/rpc/v1/attendance/stream?classId=" + classId,
+      ),
+      async () => ({ roles: [role], userId, db }),
+    );
+  await assert.rejects(openStream("coach", "stranger"));
+  await assert.rejects(openStream("guardian"));
+  const stream = await openStream("coach");
+  const reader = stream.body.getReader();
+  const event = async () => {
+    const { value } = await reader.read();
+    const frame = new TextDecoder().decode(value);
+    assert.match(frame, /event: roster/);
+    return JSON.parse(frame.split("data: ")[1]);
+  };
+  const before = await event();
+  assert.equal(before.windowOpen, true);
+  assert.equal(before.items[0].status, null);
+  assert.equal(before.items[0].studentId, studentId);
+
   if (Date.now() % 30000 > 29000) await new Promise((r) => setTimeout(r, 1050));
   const { token } = await coach.attendance.getClassQr({ classId });
   const request = { classToken: token, idempotencyKey: "test" };
@@ -130,7 +205,10 @@ test("School lifecycle and permission boundaries", async (t) => {
       ],
     }),
   );
-  assert.equal((await coach.attendance.getSummary({ classId }))[0].total, 1);
+  assert.equal(
+    (await coach.attendance.getSummary({ classId })).items[0].total,
+    1,
+  );
   await coach.attendance.correct({
     classId,
     studentId,
@@ -139,6 +217,16 @@ test("School lifecycle and permission boundaries", async (t) => {
     reason: "Correction",
   });
   await assert.rejects(coach.attendance.scanStudentId(scan));
+  const after = await event();
+  assert.ok(after.revision > before.revision);
+  assert.equal(after.items[0].status, "excused");
+  await sql(
+    "INSERT INTO @permission_grant(user_id,permission) VALUES('coach','deny:attendance.getRoster')",
+  );
+  assert.equal((await reader.read()).done, true);
+  await assert.rejects(openStream("coach"), { code: "FORBIDDEN" });
+  await sql("DELETE FROM @permission_grant WHERE user_id='coach'");
+  await reader.cancel();
   await coach.attendance.closeWindow({ classId });
   await assert.rejects(student.attendance.selfCheckIn(request));
   await assert.rejects(coach.attendance.getClassQr({ classId }));
@@ -151,10 +239,13 @@ test("School lifecycle and permission boundaries", async (t) => {
       reason: "stale",
     }),
   );
-  assert.equal((await coach.attendance.getRevisions({ classId })).length, 1);
+  assert.equal(
+    (await coach.attendance.getRevisions({ classId })).items.length,
+    1,
+  );
   await coach.attendance.finalize({ classId, markRemainingAbsent: false });
   assert.equal(
-    (await coach.attendance.getRoster({ classId }))[0].status,
+    (await coach.attendance.getRoster({ classId })).items[0].status,
     "excused",
   );
   assert.match(
@@ -179,7 +270,7 @@ test("School lifecycle and permission boundaries", async (t) => {
     phone: "123",
   };
   await admin.settings.initialize({ config });
-  const [member] = await staff.memberships.create({
+  const member = await staff.memberships.create({
     studentId,
     plan: "Monthly",
     fee: 1000,
@@ -187,8 +278,8 @@ test("School lifecycle and permission boundaries", async (t) => {
   });
   const generate = () =>
     admin.fees.generate({ membershipId: member.id, period: "2026-02" });
-  const [fee] = await generate();
-  assert.deepEqual(await generate(), []);
+  const fee = await generate();
+  assert.deepEqual(await generate(), null);
   const requestPayment = {
     feeId: fee.id,
     amount: 700,
@@ -232,7 +323,7 @@ test("School lifecycle and permission boundaries", async (t) => {
   assert.deepEqual(await staff.payments.record(requestPayment), a);
 
   assert.equal(
-    (await admin.billing.getStudentBalance({ studentId }))[0].outstanding,
+    (await admin.billing.getStudentBalance({ studentId })).items[0].outstanding,
     800,
   );
   await assert.rejects(student.billing.getStudentBalance({ studentId }));
@@ -242,14 +333,14 @@ test("School lifecycle and permission boundaries", async (t) => {
     amount: 800,
   });
   assert.equal(
-    (await staff.billing.getStudentBalance({ studentId }))[0].outstanding,
+    (await staff.billing.getStudentBalance({ studentId })).items[0].outstanding,
     0,
   );
   assert.equal(
     (await admin.receipts.get({ studentId, receiptId: a.receiptId })).balance,
     300,
   );
-  const [contact] = await admin.contacts.create({
+  const contact = await admin.contacts.create({
     name: "Guardian",
     phone: "123",
   });
@@ -261,22 +352,22 @@ test("School lifecycle and permission boundaries", async (t) => {
     relationship: "parent",
   });
   await sql(
-    "INSERT INTO @guardian_access SELECT 'guardian',person_id,? FROM @registration WHERE student_id=?",
+    "INSERT INTO @guardian_access SELECT 'guardian',person_id,(SELECT id FROM @contacts WHERE public_id=?) FROM @registration WHERE student_id=?",
     contact.id,
     studentId,
   );
-  assert.equal((await guardian.receipts.list({ studentId })).length, 2);
+  assert.equal((await guardian.receipts.list({ studentId })).items.length, 2);
   assert.equal(
-    (await guardian.me.getAttendance({ studentId }))[0].status,
+    (await guardian.me.getAttendance({ studentId })).items[0].status,
     "excused",
   );
   await admin.guardians.unlink({ studentId, contactId: contact.id });
   await assert.rejects(guardian.receipts.list({ studentId }));
   await staff.memberships.pause({ id: member.id });
-  assert.deepEqual(await generate(), []);
+  assert.deepEqual(await generate(), null);
   await staff.memberships.resume({ id: member.id });
   await admin.settings.update({ config: { ...config, firstMonth: "next" } });
-  const [part] = await staff.memberships.create({
+  const part = await staff.memberships.create({
     studentId,
     plan: "Partial",
     start: "2026-02-15",
@@ -286,16 +377,16 @@ test("School lifecycle and permission boundaries", async (t) => {
   const partial = (period) =>
     admin.fees.generate({ membershipId: part.id, period });
   for (const month of ["2026-01", "2026-02", "2026-03"])
-    assert.deepEqual(await partial(month), []);
+    assert.deepEqual(await partial(month), null);
   await admin.settings.update({
     config: { ...config, firstMonth: "prorated" },
   });
-  assert.equal((await partial("2026-02"))[0].amount_minor, 500);
+  assert.equal((await partial("2026-02")).amountMinor, 500);
   await admin.settings.update({ config });
-  const [next] = await admin.ranks.create({ name: "Yellow" });
+  const next = await admin.ranks.create({ name: "Yellow" });
   await admin.ranks.reorder({ order: [rank.id, next.id] });
   await assert.rejects(admin.ranks.reorder({ order: [rank.id, rank.id] }));
-  const [req] = await admin.requirements.create({
+  const req = await admin.requirements.create({
     rankId: next.id,
     name: "Kicks",
     unit: "level",
@@ -306,9 +397,16 @@ test("School lifecycle and permission boundaries", async (t) => {
     requirementId: req.id,
     level: 2,
   });
+  const eligibility = await student.progress.getEligibility({
+    studentId,
+    to: next.id,
+  });
+  assert.equal(eligibility.from, rank.id);
+  assert.equal(eligibility.requirements[0].id, req.id);
+  assert.equal(eligibility.eligible, true);
   await admin.promotions.complete({
     studentId,
-    coach: teacher,
+    coachId: teacher,
     from: rank.id,
     to: next.id,
     passed: true,
@@ -317,7 +415,7 @@ test("School lifecycle and permission boundaries", async (t) => {
     (await student.students.get({ studentId })).currentRank,
     next.id,
   );
-  const [tour] = await admin.tournaments.create({
+  const tour = await admin.tournaments.create({
     name: "Winter",
     date: "2026-02-01",
   });
@@ -327,7 +425,10 @@ test("School lifecycle and permission boundaries", async (t) => {
     category: "Junior",
     place: 1,
   });
-  assert.equal((await student.me.getCompetitions({ studentId }))[0].place, 1);
+  assert.equal(
+    (await student.me.getCompetitions({ studentId })).items[0].place,
+    1,
+  );
   const { execute } = await import("../workers/execution/index.ts");
   const { accept } = await import("../src/server/services/invitations.ts");
   const { serve } = await import("../src/server/services/files.ts");
@@ -342,6 +443,7 @@ test("School lifecycle and permission boundaries", async (t) => {
   const env = {
     DB: client,
     PRIVATE_FILES: bucket,
+    INVITATION_SECRET: crypto.randomUUID(),
     BETTER_AUTH_SECRET: crypto.randomUUID(),
     BETTER_AUTH_URL: "http://localhost:3000",
     EMAIL: { send: async (msg) => messages.push(msg) },
@@ -368,14 +470,29 @@ test("School lifecycle and permission boundaries", async (t) => {
     ),
     { context: { headers: new Headers() } },
   );
-  const [inv] = await adminClient.accounts.invite({
+  const inv = await adminClient.accounts.invite({
     verified: true,
     email: "new@example.com",
     role: "staff",
   });
-  await execute(env, inv.id);
-  await execute(env, inv.id);
+  const { from } = mailSettings("production", {});
+  const delivery = {
+    ...env,
+    BETTER_AUTH_URL: "https://app.jidokwantkd.com",
+    FROM: from,
+  };
+  assert.equal(messages.length, 0);
+  await assert.rejects(
+    execute({ ...delivery, INVITATION_SECRET: crypto.randomUUID() }, inv.id),
+    /Invitation secret mismatch/,
+  );
+  assert.equal(messages.length, 0);
+  await execute(delivery, inv.id);
+  await execute(delivery, inv.id);
   assert.equal(messages.length, 1);
+  assert.equal(messages[0].from, from);
+  assert.equal(messages[0].to, "new@example.com");
+  assert.ok(messages[0].text.includes(delivery.BETTER_AUTH_URL + "/#invite="));
   const form = {
     token: messages[0].text.split("#invite=")[1],
     password: crypto.randomUUID(),
@@ -412,7 +529,12 @@ test("School lifecycle and permission boundaries", async (t) => {
       "SELECT id FROM @outbox_event WHERE kind='email.password-recovery'",
     )
   ).results;
-  await execute(env, recovery.id);
+  assert.equal(messages.length, 1);
+  await execute(delivery, recovery.id);
+  assert.equal(messages.length, 2);
+  assert.equal(messages[1].from, from);
+  assert.equal(messages[1].to, "new@example.com");
+  assert.ok(messages[1].text.includes(delivery.BETTER_AUTH_URL + "/#reset="));
   const resetToken = messages.at(-1).text.split("#reset=")[1];
   const newPassword = crypto.randomUUID();
   assert.equal(
@@ -429,6 +551,34 @@ test("School lifecycle and permission boundaries", async (t) => {
     .getSetCookie()
     .map((v) => v.split(";")[0])
     .join("; ");
+  for (const operation of [
+    "groups/list",
+    "students/list",
+    "classes/list",
+    "schedules/list",
+    "settings/get",
+    "reports/dashboard",
+    "reports/attendance",
+    "fees/getOutstanding",
+  ]) {
+    const response = await rpc(
+      new Request(env.BETTER_AUTH_URL + "/rpc/v1/" + operation, {
+        method: "POST",
+        headers: {
+          origin: env.BETTER_AUTH_URL,
+          cookie: cookies,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ json: {} }),
+      }),
+    );
+    assert.equal(response.status, 200, operation);
+    const { json } = await response.json();
+    if (operation.endsWith("/list")) {
+      assert.ok(Array.isArray(json.items));
+      assert.ok("nextCursor" in json);
+    }
+  }
   const setup = await authRequest(
     "two-factor/enable",
     { password: newPassword },
@@ -451,7 +601,7 @@ test("School lifecycle and permission boundaries", async (t) => {
   );
   // Account activation must establish a relationship, even for an existing login.
   const pending = async (input) => {
-    const [row] = await adminClient.accounts.invite({
+    const row = await adminClient.accounts.invite({
       verified: true,
       ...input,
     });
@@ -483,9 +633,19 @@ test("School lifecycle and permission boundaries", async (t) => {
     await sql("SELECT id FROM @user WHERE email=?", familyInvite.email)
   ).results;
   const parentApi = api("guardian", parent.id);
-  assert.equal((await parentApi.me.getStudents({})).length, 1);
+  assert.equal((await parentApi.me.getStudents({})).items.length, 1);
+  const superseded = await adminClient.accounts.invite({
+    ...familyInvite,
+    verified: true,
+  });
   await admin.guardians.revokeAccess({ userId: parent.id, studentId });
-  assert.equal((await parentApi.me.getStudents({})).length, 0);
+  assert.equal(
+    (await sql("SELECT state FROM @invitation WHERE id=?", superseded.id))
+      .results[0].state,
+    "revoked",
+  );
+  await assert.rejects(adminClient.accounts.resendInvitation(superseded));
+  assert.equal((await parentApi.me.getStudents({})).items.length, 0);
   const parentLogin = await authRequest("sign-in/email", {
     email: familyInvite.email,
     password: parentPassword,
@@ -497,8 +657,8 @@ test("School lifecycle and permission boundaries", async (t) => {
   const repeat = { token: await pending(familyInvite) };
   await assert.rejects(accept(ctx, repeat, new Headers()));
   await accept(ctx, repeat, new Headers({ cookie }));
-  assert.equal((await parentApi.me.getStudents({})).length, 1);
-  const { student_id: second } = await staff.students.create({
+  assert.equal((await parentApi.me.getStudents({})).items.length, 1);
+  const { studentId: second } = await staff.students.create({
     ...profile,
     firstName: "Second",
   });
@@ -517,7 +677,8 @@ test("School lifecycle and permission boundaries", async (t) => {
   ).results;
   assert.ok(secondRow.user_id);
   assert.equal(
-    (await api("student", secondRow.user_id).me.getStudents({}))[0].student_id,
+    (await api("student", secondRow.user_id).me.getStudents({})).items[0]
+      .studentId,
     second,
   );
   await assert.rejects(
@@ -552,8 +713,8 @@ test("School lifecycle and permission boundaries", async (t) => {
       revision: 3,
     }),
   );
-  const [schedule] = await admin.schedules.create({
-    coach: teacher,
+  const schedule = await admin.schedules.create({
+    coachId: teacher,
     groupId: group.id,
     minute: 30,
     weekday: 2,
@@ -563,8 +724,65 @@ test("School lifecycle and permission boundaries", async (t) => {
   await admin.schedules.generate({ id: schedule.id });
   await admin.schedules.generate({ id: schedule.id });
   assert.ok(
-    (await sql("SELECT * FROM @classSession WHERE schedule_id=?", schedule.id))
-      .results.length >= 4,
+    (
+      await sql(
+        "SELECT * FROM @classSession WHERE schedule_id=(SELECT id FROM @schedule WHERE public_id=?)",
+        schedule.id,
+      )
+    ).results.length >= 4,
+  );
+  // Exercise public references on both direct and nested responses.
+  assert.equal((await coach.classes.get({ classId })).coachId, teacher);
+  assert.equal(
+    (await admin.schedules.get({ id: schedule.id })).groupId,
+    group.id,
+  );
+  assert.equal((await admin.ranks.get({ id: rank.id })).nextRankId, next.id);
+  assert.equal((await admin.requirements.get({ id: req.id })).rankId, next.id);
+  assert.equal(
+    (await staff.memberships.get({ id: member.id })).studentId,
+    studentId,
+  );
+  assert.equal((await staff.fees.get({ id: fee.id })).membershipId, member.id);
+  assert.equal((await staff.payments.get({ id: a.paymentId })).feeId, fee.id);
+  assert.equal((await staff.contacts.get({ id: contact.id })).name, "Guardian");
+  assert.equal(
+    (await staff.enrollment.getHistory({ studentId })).items[0].groupId,
+    group.id,
+  );
+  assert.equal(
+    (await staff.competitions.getResults({ id: tour.id })).items[0]
+      .tournamentId,
+    tour.id,
+  );
+  assert.equal(
+    (await staff.progress.getHistory({ studentId })).items[0].requirementId,
+    req.id,
+  );
+  assert.equal(
+    (await staff.promotions.list({ studentId })).items[0].coachId,
+    teacher,
+  );
+  assert.equal(
+    (await student.me.getPromotions({ studentId })).items[0].fromRank,
+    rank.id,
+  );
+  assert.equal(
+    (await student.me.getProgress({ studentId })).items[0].requirementId,
+    req.id,
+  );
+  assert.equal(
+    (await staff.billing.getStatement({ studentId })).items[0].membershipId,
+    member.id,
+  );
+  const versions = await admin.audit.getVersions({
+    kind: "ranks",
+    subject: rank.id,
+  });
+  assert.ok(versions.items.some((row) => row.snapshot.nextRankId === next.id));
+  assert.ok(versions.items.every((row) => row.subject === rank.id));
+  assert.ok(
+    (await admin.audit.list({})).items.every((row) => !("recordId" in row)),
   );
   const jobs = [];
   await scheduler.scheduled(
@@ -582,22 +800,24 @@ test("School lifecycle and permission boundaries", async (t) => {
   );
   assert.equal(receipt.status, 200);
   const later = Date.now() + 7 * 86400000 + 6 * 3600000;
-  const { public_id: bulkClass } = await staff.classes.create({
-    coach: teacher,
+  const { id: bulkClass } = await staff.classes.create({
+    coachId: teacher,
     groups: [group.id],
     start: later,
     end: later + 3600000,
   });
   await sql(
-    "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<49) INSERT INTO @persons(firstName,lastName,birthDate,currentRank) SELECT 'Bulk',x,'2010-01-01',? FROM n",
+    "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<49) INSERT INTO @persons(firstName,lastName,birthDate,currentRank) SELECT 'Bulk',x,'2010-01-01',(SELECT id FROM @ranks WHERE public_id=?) FROM n",
     rank.id,
   );
   await sql(
-    "INSERT INTO @personGroup(personId,groupId) SELECT id,? FROM @persons WHERE firstName='Bulk'",
+    "INSERT INTO @personGroup(personId,groupId) SELECT id,(SELECT id FROM @groups WHERE public_id=?) FROM @persons WHERE firstName='Bulk'",
     group.id,
   );
   await coach.classes.start({ classId: bulkClass });
-  const roster = await coach.attendance.getRoster({ classId: bulkClass });
+  const { items: roster } = await coach.attendance.getRoster({
+    classId: bulkClass,
+  });
   assert.equal(roster.length, 50);
   await assert.rejects(
     coach.attendance.finalize({
@@ -605,8 +825,8 @@ test("School lifecycle and permission boundaries", async (t) => {
       markRemainingAbsent: false,
     }),
   );
-  const marks = roster.map(({ student_id }) => ({
-    studentId: student_id,
+  const marks = roster.map(({ studentId }) => ({
+    studentId,
     status: "present",
   }));
   assert.equal(
@@ -629,6 +849,34 @@ test("School lifecycle and permission boundaries", async (t) => {
     true,
   );
   assert.equal((await sql("SELECT * FROM @audit_context")).results.length, 0);
+  assert.equal((await sql("PRAGMA foreign_key_check")).results.length, 0);
+  await management({
+    admin,
+    staff,
+    student,
+    coach,
+    api,
+    sql,
+    studentId,
+    teacher,
+    group,
+    rank,
+    next,
+    profile,
+    member,
+    part,
+    schedule,
+    contact,
+    req,
+    tour,
+    classId,
+    parentApi,
+  });
+  assert.deepEqual(
+    operations.filter((op) => !covered.has(op)),
+    [],
+    "Each school operation must succeed at least once",
+  );
   assert.equal((await sql("PRAGMA foreign_key_check")).results.length, 0);
   const original = global.fetch;
   try {

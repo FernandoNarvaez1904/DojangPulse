@@ -1,10 +1,9 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   student,
-  amount,
   stmt,
   guard,
   write,
@@ -13,13 +12,15 @@ import {
 
 export const enrollmentCreateInput = z.strictObject({
   studentId: student,
-  groupId: amount,
+  groupId: publicId,
 });
 export async function enrollmentCreate(
   c: Context,
-  i: z.output<typeof enrollmentCreateInput>,
+  input: z.output<typeof enrollmentCreateInput>,
 ) {
   allow(c, "staff");
+  const i = { ...input, groupId: await resolveId(c, "groups", input.groupId) };
+
   const p = await person(c, i.studentId);
   return write(c, "enrollment.create", i.studentId, [
     stmt(

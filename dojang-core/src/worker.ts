@@ -36,6 +36,7 @@ const app = {
     if (!config.success) return unavailable();
     const db = openDatabase(bindings.DB);
     try {
+      const ratePath = path.replace(/^\/rpc\/v1\//, "/rpc/");
       if (
         request.method === "POST" &&
         [
@@ -45,11 +46,13 @@ const app = {
           "/auth/reset-password",
           "/auth/two-factor/verify-totp",
           "/rpc/attendance/selfCheckIn",
-        ].includes(path)
+        ].includes(ratePath)
       ) {
         const ip = request.headers.get("CF-Connecting-IP") ?? "local";
         const { digest } = await import("./server/services/core");
-        const bucket = await digest(ip + path + Math.floor(Date.now() / 60000));
+        const bucket = await digest(
+          ip + ratePath + Math.floor(Date.now() / 60000),
+        );
         const row = await bindings.DB.prepare(
           `INSERT INTO "dojang-core_rate_limit" VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET total=total+1 RETURNING total`,
         )

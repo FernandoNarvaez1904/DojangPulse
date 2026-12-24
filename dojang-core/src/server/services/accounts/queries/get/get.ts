@@ -1,4 +1,4 @@
-import { type Context, allow, z, id, name, one } from "../../../core";
+import { type Context, allow, z, id, one } from "../../../core";
 
 export const accountsGetInput = z.strictObject({ id });
 export async function accountsGet(

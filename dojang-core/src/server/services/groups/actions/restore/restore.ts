@@ -1,24 +1,18 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  amount,
-  stmt,
-  guard,
-  write,
-} from "../../../core";
+import { publicId, resolveId } from "../../../identity";
+import { type Context, allow, z, stmt, guard, write } from "../../../core";
 
-export const groupsRestoreInput = z.strictObject({ id: amount });
+export const groupsRestoreInput = z.strictObject({ id: publicId });
 export async function groupsRestore(
   c: Context,
-  i: z.output<typeof groupsRestoreInput>,
+  input: z.output<typeof groupsRestoreInput>,
 ) {
   allow(c, "staff");
-  return write(c, "groups.restore", String(i.id), [
+  const i = { ...input, id: await resolveId(c, "groups", input.id) };
+
+  return write(c, "groups.restore", input.id, [
     stmt(
       c,
-      "UPDATE @groups SET archived_at=? WHERE id=? AND archived_at IS NOT NULL",
+      "UPDATE @groups SET revision=revision+1,archived_at=? WHERE id=? AND archived_at IS NOT NULL",
       null,
       i.id,
     ),

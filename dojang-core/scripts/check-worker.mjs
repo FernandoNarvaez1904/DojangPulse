@@ -19,6 +19,7 @@ const mf = new Miniflare(
     r2Persist: false,
     bindings: {
       BETTER_AUTH_URL: "http://localhost:3000",
+      INVITATION_SECRET: crypto.randomUUID(),
       BETTER_AUTH_SECRET: crypto.randomUUID(),
       CLASS_QR_SECRET: crypto.randomUUID(),
       BUILD_SHA: "smoke",
@@ -46,6 +47,24 @@ try {
     const text = await res.text();
     assert.equal(res.status, 200, path + text.slice(0, 100));
     if (path === "/") assert.match(text, /type="password"/);
+  }
+  for (const path of [
+    "docs",
+    "openapi.json",
+    "attendance/stream?classId=" + "a".repeat(32),
+    "groups/list",
+  ]) {
+    const response = await mf.dispatchFetch(
+      "http://localhost:3000/rpc/v1/" + path,
+      path === "groups/list"
+        ? {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: '{"json":{}}',
+          }
+        : {},
+    );
+    assert.equal(response.status, 401, path);
   }
   console.log("Built Worker smoke checks passed");
 } finally {

@@ -1,13 +1,4 @@
-import {
-  type Context,
-  z,
-  id,
-  name,
-  student,
-  page,
-  rows,
-  linked,
-} from "../../../core";
+import { type Context, z, student, page, rows, linked } from "../../../core";
 
 export const meGetCompetitionsInput = z.strictObject({
   studentId: student,
@@ -19,9 +10,9 @@ export async function meGetCompetitions(
 ) {
   return rows(
     c,
-    "SELECT a.id,name,date,category,place FROM @competitionResult a JOIN @tournament t ON t.id=a.tournament_id WHERE a.person_id=? AND a.id>? ORDER BY a.id LIMIT ?",
+    "SELECT a.id,a.public_id,t.public_id as tournamentId,name,date,category,place FROM @competitionResult a JOIN @tournament t ON t.id=a.tournament_id WHERE a.person_id=? AND a.id>? ORDER BY a.id LIMIT ?",
     await linked(c, i.studentId),
-    i.after,
-    i.limit,
+    c.position ?? 0,
+    i.limit + 1,
   );
 }

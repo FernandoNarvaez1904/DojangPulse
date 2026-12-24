@@ -1,8 +1,8 @@
+import { publicId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   ulid,
   stmt,
   guard,
@@ -10,7 +10,7 @@ import {
   lesson,
 } from "../../../core";
 
-export const attendanceOpenWindowInput = z.strictObject({ classId: id });
+export const attendanceOpenWindowInput = z.strictObject({ classId: publicId });
 export async function attendanceOpenWindow(
   c: Context,
   i: z.output<typeof attendanceOpenWindowInput>,
@@ -20,7 +20,7 @@ export async function attendanceOpenWindow(
   return write(c, "attendance.openWindow", i.classId, [
     stmt(
       c,
-      "UPDATE @classSession SET window_id=? WHERE public_id=? AND state ='active'",
+      "UPDATE @classSession SET revision=revision+1,window_id=? WHERE public_id=? AND state ='active'",
       ulid(),
       i.classId,
     ),

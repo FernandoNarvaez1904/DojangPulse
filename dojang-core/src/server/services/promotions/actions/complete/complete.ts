@@ -1,3 +1,4 @@
+import { publicId, resolveId } from "../../../identity";
 import { assigned, eligibility } from "../../../academic";
 import {
   type Context,
@@ -5,11 +6,9 @@ import {
   fail,
   allow,
   z,
-  id,
   name,
   student,
   ulid,
-  amount,
   stmt,
   guard,
   write,
@@ -18,24 +17,30 @@ import {
 
 export const promotionsCompleteInput = z.strictObject({
   studentId: student,
-  coach: student,
-  from: amount,
-  to: amount,
+  coachId: student,
+  from: publicId,
+  to: publicId,
   passed: z.boolean(),
   observations: name.optional(),
 });
 export async function promotionsComplete(
   c: Context,
-  i: z.output<typeof promotionsCompleteInput>,
+  input: z.output<typeof promotionsCompleteInput>,
 ) {
   allow(c, "coach");
+  const i = {
+    ...input,
+    from: await resolveId(c, "ranks", input.from),
+    to: await resolveId(c, "ranks", input.to),
+  };
+
   const p = await person(c, i.studentId);
   await assigned(c, p);
   if (!c.roles.includes("admin")) {
     await one(
       c,
       "SELECT 1 FROM @persons WHERE id=? AND user_id=?",
-      await person(c, i.coach),
+      await person(c, i.coachId),
       c.userId,
     );
     await one(
@@ -52,7 +57,7 @@ export async function promotionsComplete(
       c,
       "INSERT INTO @rankPromotion(public_id,studentId,coachId,fromRank,toRank,success,observations) SELECT ?,id,?,?,?,?,? FROM @persons WHERE id=? AND currentRank=?",
       ulid(),
-      await person(c, i.coach),
+      await person(c, i.coachId),
       i.from,
       i.to,
       Number(i.passed),

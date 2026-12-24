@@ -1,8 +1,8 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   z,
   student,
-  amount,
   person,
   linked,
   office,
@@ -10,12 +10,13 @@ import {
 import { assigned, eligibility } from "../../../academic";
 export const progressGetEligibilityInput = z.strictObject({
   studentId: student,
-  to: amount,
+  to: publicId,
 });
 export async function progressGetEligibility(
   c: Context,
-  i: z.output<typeof progressGetEligibilityInput>,
+  input: z.output<typeof progressGetEligibilityInput>,
 ) {
+  const i = { ...input, to: await resolveId(c, "ranks", input.to) };
   const p = await person(c, i.studentId);
   if (c.roles.includes("coach") && !office(c)) await assigned(c, p);
   else await linked(c, i.studentId);

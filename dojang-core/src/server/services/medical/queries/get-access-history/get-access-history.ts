@@ -1,4 +1,4 @@
-import { type Context, allow, z, id, student, page, rows } from "../../../core";
+import { type Context, allow, z, student, page, rows } from "../../../core";
 
 export const medicalGetAccessHistoryInput = z.strictObject({
   studentId: student,
@@ -13,7 +13,7 @@ export async function medicalGetAccessHistory(
     c,
     "SELECT * FROM @audit_event WHERE subject=? AND action LIKE 'medical.%' AND id>? ORDER BY id LIMIT ?",
     i.studentId,
-    i.after,
-    i.limit,
+    c.position ?? 0,
+    i.limit + 1,
   );
 }

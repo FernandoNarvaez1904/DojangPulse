@@ -1,7 +1,8 @@
-import { type Context, allow, z, id, student, lesson } from "../../../core";
+import { publicId } from "../../../identity";
+import { type Context, allow, z, student, lesson } from "../../../core";
 import { record } from "../../../checkin";
 export const attendanceRecordInput = z.strictObject({
-  classId: id,
+  classId: publicId,
   studentId: student,
   status: z.enum(["present", "absent", "excused"]),
 });

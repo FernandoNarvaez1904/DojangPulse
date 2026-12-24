@@ -4,7 +4,6 @@ import {
   z,
   id,
   name,
-  student,
   stmt,
   guard,
   write,
@@ -35,6 +34,24 @@ export async function accountsRevokeRole(
         i.role,
       ),
       guard(c),
+      ...(i.role === "staff"
+        ? [
+            stmt(
+              c,
+              "DELETE FROM @permission_grant WHERE user_id=? AND permission IN ('medical.read','medical.update')",
+              i.id,
+            ),
+          ]
+        : []),
+      ...(i.role === "coach"
+        ? [
+            stmt(
+              c,
+              "DELETE FROM @permission_grant WHERE user_id=? AND permission='promotions.approve'",
+              i.id,
+            ),
+          ]
+        : []),
       ...(i.role === "guardian"
         ? [stmt(c, "DELETE FROM @guardian_access WHERE user_id=?", i.id)]
         : []),

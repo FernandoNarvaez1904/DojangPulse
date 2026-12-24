@@ -1,8 +1,8 @@
+import { publicId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   name,
   stmt,
   guard,
@@ -11,7 +11,7 @@ import {
 } from "../../../core";
 
 export const promotionsCorrectInput = z.strictObject({
-  promotionId: id,
+  promotionId: publicId,
   reason: name,
 });
 export async function promotionsCorrect(

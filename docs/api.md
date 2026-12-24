@@ -1,11 +1,83 @@
-# Backend operations
+# Dojang Core API v1
 
-POST /rpc/{domain}/{operation} with an oRPC JSON envelope such as `{"json":{"limit":25}}`.
-The linked operation folders contain the exact Zod input contracts. Authenticate with
-the same-origin Better Auth session. Roles alone do not grant access to linked
-student data. Administrator MFA is mandatory. Failure responses use the oRPC
-error code. Use a new idempotency key for each distinct payment, reversal or
-fee adjustment and reuse the same key for retries.
+Use `POST /rpc/v1/{domain}/{operation}` with the current Better Auth session,
+a same-origin request and `Content-Type: application/json`. The API serves one
+school. Actor identity comes from the session. The server validates both
+the input and the response against Zod schemas.
+
+Administrators with MFA can open `GET /rpc/v1/docs` and download
+`GET /rpc/v1/openapi.json`. The interactive console sends real requests to
+the current installation. Use disposable Miniflare D1 for experiments. The OpenAPI 3.1
+document covers the school procedures and attendance stream. Better Auth,
+invitation acceptance and private files have their own HTTP contracts.
+
+## Client migration
+
+The old `/rpc` prefix is an alias for v1. Both paths use the new contracts.
+Move callers to the versioned URL. Future incompatible changes require a new
+major path. Browser clients may import the `SchoolClient` type with
+`import type`. Keep runtime server imports out of browser bundles.
+
+- Send public strings for all entity references, including arrays of groups
+  and ordered ranks. The server accepts ULIDs and the 32-character lowercase
+  hex IDs assigned to older records. Numeric database keys are private.
+- Use the permanent `JDK-XXXXXXXX` code for `studentId` and `coachId`.
+  Instructor inputs previously called `coach` now use `coachId`.
+  Student archive and restore take `studentId`. Account IDs come from Better Auth.
+- Read camelCase properties. Single-record operations return one object.
+  Simple commands return `{"ok":true}`. Fee generation returns the new fee
+  or `null` when no charge is created. Consult the operation schema for
+  revision, count, payment and check-in results.
+- Collections return `{items, nextCursor}`. Paginated queries accept `limit`
+  from 1 to 100, default 25. Replace numeric `after` with the previous
+  `nextCursor` as `cursor`. Keep the same account, operation and filters.
+  A null cursor ends the list. Complete rosters always use a null cursor.
+  A rejected cursor requires restarting the query from the first page.
+- For `audit.getVersions`, pass a public `subject` and a `kind` of
+  `ranks`, `rankRequirement`, `membership` or `schedule`. Snapshots are
+  typed objects. Older events without usable public subjects may return null.
+- Monetary values are integers in the school's minor units. Instants use Unix
+  milliseconds. Dates and monthly periods use `YYYY-MM-DD` and `YYYY-MM`.
+  Use a new idempotency key for each distinct payment, reversal or fee
+  adjustment and reuse it for retries of that request.
+- Use oRPC error codes. Invalid input returns 400, missing authentication
+  401, denied access 403, unavailable records 404 and conflicts 409.
+
+For example, send this body to `POST /rpc/v1/groups/list`.
+
+```json
+{"json":{"limit":25}}
+```
+
+A response with a single group looks like this.
+
+```json
+{"json":{"items":[{"id":"01JDKG5X1KTSY4CAQ2YEAX61SD","name":"Junior"}],"nextCursor":null}}
+```
+
+## Access
+
+`me.getPermissions` returns roles, explicit grants and effective operation
+names. Access to a particular student or class still requires the applicable
+relationship. Administrators with MFA can use `accounts.revokePermission`
+and `accounts.grantPermission` with `userId`, `permission` and `reason`.
+Use an operation name such as `groups.list` to restrict or restore a role's
+default access. An exception cannot expand the target role or restrict an
+administrator. Staff need explicit `medical.read` and `medical.update` grants.
+Coaches need `promotions.approve` for promotion decisions. Removing the
+corresponding role clears those grants. Self check-in requires a student login.
+
+## Attendance and files
+
+Authorized staff and assigned coaches can subscribe with EventSource to
+`GET /rpc/v1/attendance/stream?classId={publicId}`. Listen for `roster`
+events. Replace the displayed roster with the event's `items` and use
+`state`, `windowOpen` and `revision` for the class. Each connection starts
+with a full snapshot. The Worker checks the session, permission, assignment
+and D1 revision every three seconds. It sends snapshots on change and ends
+the connection after about 20 seconds. EventSource reconnects automatically.
+Close the stream when leaving a class. Use `attendance.getRoster` for a
+one-time read.
 
 GET /files/card/{studentId} returns a printable PDF. GET /files/photo/{studentId}
 returns a private photo. Authorized staff can PUT JPEG bytes or DELETE at the
@@ -16,22 +88,67 @@ The class QR endpoint issues a signed token and a URL containing that token
 in the fragment. Refresh at expiresAt. Students authenticate before confirming
 their own check-in. Coach scanners send the plain ID printed on the card.
 
+## Management workflows
+
+The v1 baseline covers 152 school operations in 27 domains plus the roster
+stream. Run `pnpm api:check` to compare the OpenAPI paths, schemas, role
+rules and permission dependencies with the reviewed fingerprints in
+`tests/contracts-v1.json`. After reviewing an intentional compatible change,
+run `pnpm api:snapshot` and review the affected paths. Changes to SQL behavior
+also require integration tests. Each registered procedure must have a successful
+call in the disposable D1 lifecycle suite.
+
+| Workflow | Contract |
+|---|---|
+| Coach classes | `me.getClasses` uses the coach's session to find primary and assistant assignments. `classes.getAssignments` returns groups and instructors with the primary flag. |
+| Student record | `students.getProfile` combines the record, rank name, groups, linked contacts and memberships for authorized office staff. Family accounts keep using the linked student queries. |
+| Family access | `guardians.listForStudent` returns contacts including emergency contacts. `guardians.update` changes the relationship and flags. Removing guardian status revokes access and pending invitations. Setting it requires a separate private invitation for login access. |
+| Invitations | Admins can call `accounts.listInvitations` by state or email search. `accounts.resendInvitation` replaces an eligible pending or expired invitation and invalidates the previous token. |
+| Bulk work | `students.importBulk` takes up to 50 student objects and an idempotency key, returning JDK codes in input order. `enrollment.createBulk` takes one group and up to 50 distinct student IDs. Each batch is atomic. |
+| Monthly billing | `fees.generateBulk` accepts one period and up to 50 distinct membership IDs. It reports generated and skipped counts, including charges that already exist. |
+| Receivables | `fees.get`, `fees.getOutstanding` and `billing.getStatement` return an overdue flag. A positive balance becomes overdue on the first school-local date after the due date plus grace days. Listing queries accept `overdueOnly`. |
+| Transactions | Office staff can filter `billing.getTransactions` by student, kind and posting date. Payments are positive, reversals negative, and fee adjustments carry their original signed change to the charge. |
+| Attendance | `reports.attendance` uses completed classes and optionally filters by group, student and class date. Percentage is 100 times present divided by present plus absent. Excused marks are counted separately. The percentage is null when every mark is excused. |
+| School overview | `reports.dashboard` counts unarchived students and upcoming scheduled classes. It reports current outstanding and overdue balances and net payments posted in the requested school-local month, grouped by currency. |
+| Jobs | `audit.getJobHealth` shows pending counts, exhausted attempts and the oldest pending time per job type to admins. It excludes payloads. |
+
+Combined views respect the permissions of their component queries. Use
+`me.getPermissions` for the current list of available operations. Record-level
+checks still apply.
+
+For directory lists, use `archived: true` to retrieve archived entries.
+The default selects active entries. Directory queries support `search`,
+`sortBy` (created or name), `sort` (asc or desc) and cursor pagination.
+Date filters use inclusive `startDate` and `endDate` in the school timezone.
+Schedules and memberships match periods overlapping the range. The OpenAPI
+schema lists supported filters for each operation.
+
+Send the latest `revision` from the read response when updating a student,
+group, contact, rank, requirement or tournament, rescheduling a class,
+changing membership terms or correcting attendance. Reload the current
+record after a conflict before retrying an edit. Service errors include
+`data.requestId` for log correlation and `data.reason` for client handling.
+Conflict reasons include `STATE_CONFLICT`, `DUPLICATE_RECORD`,
+`CLASS_CONFLICT`, `OVERPAYMENT`, `PROMOTION_CONFLICT`,
+`INACTIVE_INSTRUCTOR`, `PROTECTED_RECORD` and `LAST_ADMIN`. Session and
+input validation errors may have only the standard oRPC code.
+
 | Domain | Queries | Actions |
 |---|---|---|
-| [accounts](../dojang-core/src/server/services/accounts) | get, list | grantPermission, invite, restore, revokeInvitation, revokePermission, revokeRole, revokeSessions, suspend |
+| [accounts](../dojang-core/src/server/services/accounts) | get, list, listInvitations | grantPermission, invite, resendInvitation, restore, revokeInvitation, revokePermission, revokeRole, revokeSessions, suspend |
 | [attendance](../dojang-core/src/server/services/attendance) | getClassQr, getRevisions, getRoster, getSummary | closeWindow, correct, finalize, openWindow, record, recordBulk, scanStudentId, selfCheckIn |
-| [audit](../dojang-core/src/server/services/audit) | getOperation, getUserActivity, getVersions, list | — |
-| [billing](../dojang-core/src/server/services/billing) | getStatement, getStudentBalance, getSummary | — |
-| [classes](../dojang-core/src/server/services/classes) | get, list | assignGroup, assignInstructor, cancel, create, removeGroup, removeInstructor, reschedule, start |
+| [audit](../dojang-core/src/server/services/audit) | getJobHealth, getOperation, getUserActivity, getVersions, list | — |
+| [billing](../dojang-core/src/server/services/billing) | getStatement, getStudentBalance, getSummary, getTransactions | — |
+| [classes](../dojang-core/src/server/services/classes) | get, getAssignments, list | assignGroup, assignInstructor, cancel, create, removeGroup, removeInstructor, reschedule, start |
 | [competitions](../dojang-core/src/server/services/competitions) | getResults | recordResult |
 | [contacts](../dojang-core/src/server/services/contacts) | get, list | archive, create, restore, update |
-| [enrollment](../dojang-core/src/server/services/enrollment) | getHistory | create, remove, transfer |
-| [fees](../dojang-core/src/server/services/fees) | get, getOutstanding | adjust, generate |
+| [enrollment](../dojang-core/src/server/services/enrollment) | getHistory | create, createBulk, remove, transfer |
+| [fees](../dojang-core/src/server/services/fees) | get, getOutstanding | adjust, generate, generateBulk |
 | [groups](../dojang-core/src/server/services/groups) | get, getRoster, list | archive, create, restore, update |
-| [guardians](../dojang-core/src/server/services/guardians) | getStudents | link, revokeAccess, unlink |
+| [guardians](../dojang-core/src/server/services/guardians) | getStudents, listForStudent | link, revokeAccess, unlink, update |
 | [identification](../dojang-core/src/server/services/identification) | getStudentCard | — |
 | [instructors](../dojang-core/src/server/services/instructors) | getSchedule, list | activate, create, deactivate |
-| [me](../dojang-core/src/server/services/me) | getAttendance, getCompetitions, getPermissions, getProfile, getProgress, getPromotions, getSchedule, getStudents | — |
+| [me](../dojang-core/src/server/services/me) | getAttendance, getClasses, getCompetitions, getPermissions, getProfile, getProgress, getPromotions, getSchedule, getStudents | — |
 | [medical](../dojang-core/src/server/services/medical) | get, getAccessHistory, getEmergencySummary | update |
 | [memberships](../dojang-core/src/server/services/memberships) | get, getHistory, list | create, end, pause, resume, updateTerms |
 | [payments](../dojang-core/src/server/services/payments) | get, list | record, reverse |
@@ -39,8 +156,9 @@ their own check-in. Coach scanners send the plain ID printed on the card.
 | [promotions](../dojang-core/src/server/services/promotions) | list | complete, correct |
 | [ranks](../dojang-core/src/server/services/ranks) | get, list | archive, create, reorder, restore, update |
 | [receipts](../dojang-core/src/server/services/receipts) | get, list | — |
+| [reports](../dojang-core/src/server/services/reports) | attendance, dashboard | — |
 | [requirements](../dojang-core/src/server/services/requirements) | get, list | archive, create, restore, update |
 | [schedules](../dojang-core/src/server/services/schedules) | get, list | archive, create, generate, restore |
 | [settings](../dojang-core/src/server/services/settings) | get | initialize, update |
-| [students](../dojang-core/src/server/services/students) | get, list | archive, create, restore, update |
+| [students](../dojang-core/src/server/services/students) | get, getProfile, list | archive, create, importBulk, restore, update |
 | [tournaments](../dojang-core/src/server/services/tournaments) | get, list | archive, create, restore, update |

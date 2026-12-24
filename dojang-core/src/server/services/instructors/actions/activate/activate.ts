@@ -2,7 +2,6 @@ import {
   type Context,
   allow,
   z,
-  id,
   student,
   stmt,
   guard,

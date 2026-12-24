@@ -1,8 +1,9 @@
-import { type Context, z, id, student, one, linked } from "../../../core";
+import { publicId } from "../../../identity";
+import { type Context, z, student, one, linked } from "../../../core";
 
 export const receiptsGetInput = z.strictObject({
   studentId: student,
-  receiptId: id,
+  receiptId: publicId,
 });
 export async function receiptsGet(
   c: Context,
@@ -15,5 +16,5 @@ export async function receiptsGet(
     i.receiptId,
   );
   const { actor, ...snapshot } = JSON.parse(String(row.snapshot));
-  return { number: row.id, ...snapshot };
+  return { ...snapshot, number: snapshot.prefix + "-" + String(row.id) };
 }

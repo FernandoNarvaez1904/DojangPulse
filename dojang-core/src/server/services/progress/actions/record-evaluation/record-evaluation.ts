@@ -1,10 +1,10 @@
-import { assigned, eligibility } from "../../../academic";
+import { publicId, resolveId } from "../../../identity";
+import { assigned } from "../../../academic";
 import {
   type Context,
   allow,
   z,
   student,
-  amount,
   stmt,
   write,
   person,
@@ -12,14 +12,19 @@ import {
 
 export const progressRecordEvaluationInput = z.strictObject({
   studentId: student,
-  requirementId: amount,
+  requirementId: publicId,
   level: z.number().int().nonnegative(),
 });
 export async function progressRecordEvaluation(
   c: Context,
-  i: z.output<typeof progressRecordEvaluationInput>,
+  input: z.output<typeof progressRecordEvaluationInput>,
 ) {
   allow(c, "coach");
+  const i = {
+    ...input,
+    requirementId: await resolveId(c, "rankRequirement", input.requirementId),
+  };
+
   const p = await person(c, i.studentId);
   await assigned(c, p);
   return write(c, "progress.recordEvaluation", i.studentId, [

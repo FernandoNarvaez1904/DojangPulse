@@ -1,3 +1,10 @@
+import {
+  getTableConfig,
+  SQLiteTable,
+  getViewConfig,
+} from "drizzle-orm/sqlite-core";
+import { is } from "drizzle-orm";
+import * as schema from "../src/server/db/schema.ts";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -9,6 +16,7 @@ import { openDatabase } from "../src/server/db/index.ts";
 const origin = "http://localhost:3000";
 const config = {
   BETTER_AUTH_URL: origin,
+  INVITATION_SECRET: randomBytes(32).toString("hex"),
   BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
 };
 
@@ -31,6 +39,40 @@ test("D1 constraints and single-school permissions", async (t) => {
       .split("--> statement-breakpoint")
       .filter((s) => s.trim());
     await client.batch(statements.map((s) => client.prepare(s)));
+  }
+  const tables = Object.values(schema)
+    .filter((v) => is(v, SQLiteTable))
+    .map(getTableConfig);
+  const actual = await client
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'dojang-core_%' ORDER BY name",
+    )
+    .all();
+  assert.deepEqual(
+    tables.map((t) => t.name).sort(),
+    actual.results.map((r) => r.name),
+  );
+  const view = getViewConfig(schema.balance);
+  const balanceColumns = await client
+    .prepare('PRAGMA table_info("' + view.name + '")')
+    .all();
+  assert.deepEqual(
+    balanceColumns.results.map((c) => c.name).sort(),
+    Object.values(view.selectedFields)
+      .map((c) => c.name)
+      .sort(),
+  );
+  for (const table of tables) {
+    const columns = await client
+      .prepare('PRAGMA table_info("' + table.name + '")')
+      .all();
+    assert.deepEqual(
+      table.columns
+        .map((c) => c.name + ":" + c.getSQLType().toLowerCase())
+        .sort(),
+      columns.results.map((c) => c.name + ":" + c.type.toLowerCase()).sort(),
+      table.name,
+    );
   }
   const db = openDatabase(client);
   const sql = async (parts, ...values) =>
@@ -61,6 +103,10 @@ test("D1 constraints and single-school permissions", async (t) => {
         .join("; ");
     return result;
   }
+  const docs = (name) =>
+    fetch(base + "/rpc/v1/" + name, { headers: { cookie } });
+  assert.equal((await docs("docs")).status, 401);
+  assert.equal((await docs("openapi.json")).status, 401);
   const creds = {
     email: "teacher@example.com",
     password: randomBytes(20).toString("hex"),
@@ -93,7 +139,37 @@ test("D1 constraints and single-school permissions", async (t) => {
     0,
   );
   await rpc("groups/list", {}, 403);
+  assert.equal((await docs("docs")).status, 403);
+  await sql`update "dojang-core_user" set role='admin',two_factor_enabled=0 where id=${user.id}`;
+  assert.equal((await docs("openapi.json")).status, 403);
   await setRole("admin");
+  const spec = await (await docs("openapi.json")).json();
+  assert.equal(spec.openapi, "3.1.0");
+  assert.match(await (await docs("docs")).text(), /Send POST request/);
+  const { operations } = await import("../src/server/api/policy.ts");
+  const paths = Object.entries(spec.paths).filter(([, v]) => v.post);
+  assert.deepEqual(
+    paths.map(([, v]) => v.post.operationId).sort(),
+    [...operations].sort(),
+  );
+  for (const [path, { post }] of paths) {
+    assert.equal(path, "/rpc/v1/" + post.operationId.replace(".", "/"));
+    assert.ok(
+      post.requestBody.content["application/json"].schema.properties.json,
+    );
+    assert.ok(
+      post.responses["200"].content["application/json"].schema.properties.json,
+    );
+  }
+  await rpc("v1/groups/get", { id: 1 }, 400);
+  await rpc("v1/students/list", { after: 1 }, 400);
+  await rpc("v1/attendance/getRoster", { classId: "123" }, 400);
+  assert.equal((await docs("attendance/stream?classId=1")).status, 400);
+  await rpc("v1/groups/list", { cursor: "invalid" }, 400);
+  assert.deepEqual((await rpc("v1/groups/list")).json, {
+    items: [],
+    nextCursor: null,
+  });
   assert.equal(
     (
       await fetch(base + "/auth/admin/create-user", {
@@ -115,11 +191,124 @@ test("D1 constraints and single-school permissions", async (t) => {
   assert.equal(event.actor_id, user.id);
   await assert.rejects(setRole("staff"), /last admin/);
   await sql`INSERT INTO "dojang-core_user"(id,name,email,role) VALUES('second','Admin','admin2@example.com','admin')`;
+  const permission = {
+    userId: user.id,
+    permission: "groups.list",
+    reason: "Training",
+  };
   await setRole("staff");
-  const [group] = (await rpc("groups/list")).json;
+  const [publicGroup] = (await rpc("groups/list")).json.items;
+  const [group] =
+    await sql`select id,name from "dojang-core_groups" where public_id=${publicGroup.id}`;
+  assert.equal(publicGroup.name, group.name);
+  assert.equal(typeof publicGroup.id, "string");
   assert.equal(event.record_id, group.id);
   assert.equal(group.name, "Junior");
   await rpc("groups/create", { name: "Senior" }, 403);
+  await rpc("v1/accounts/revokePermission", permission, 403);
+  const adminSession = await import("../src/server/router.ts");
+  const { createRouterClient } = await import("@orpc/server");
+  const admin = createRouterClient(
+    adminSession.createRouter(
+      db,
+      {
+        api: {
+          getSession: async () => ({
+            user: { id: "second", role: "admin", twoFactorEnabled: true },
+          }),
+        },
+      },
+      config,
+    ),
+    { context: { headers: new Headers() } },
+  );
+  await admin.accounts.revokePermission(permission);
+  assert.equal(
+    (
+      await sql`select permission from "dojang-core_permission_grant" where user_id=${user.id}`
+    )[0].permission,
+    "deny:groups.list",
+  );
+  await rpc("v1/groups/list", {}, 403);
+  await rpc("groups/list", {}, 403);
+  assert.ok(
+    !(await rpc("v1/me/getPermissions")).json.operations.includes(
+      "groups.list",
+    ),
+  );
+  await admin.accounts.grantPermission(permission);
+  await rpc("v1/groups/list");
+  assert.ok(
+    (await rpc("v1/me/getPermissions")).json.operations.includes("groups.list"),
+  );
+  await assert.rejects(
+    admin.accounts.grantPermission({
+      ...permission,
+      permission: "promotions.approve",
+    }),
+  );
+  await assert.rejects(
+    admin.accounts.revokePermission({ ...permission, userId: "second" }),
+  );
+  await rpc("v1/medical/get", { studentId: "JDK-7K3M9X2Q" }, 403);
+  await admin.accounts.grantPermission({
+    ...permission,
+    permission: "medical.read",
+  });
+  assert.ok(
+    (await rpc("v1/me/getPermissions")).json.operations.includes("medical.get"),
+  );
+  await admin.accounts.revokePermission({
+    ...permission,
+    permission: "medical.read",
+  });
+  await rpc("v1/medical/get", { studentId: "JDK-7K3M9X2Q" }, 403);
+  await sql`insert into "dojang-core_groups"(name) values('Extra')`;
+  const firstPage = (await rpc("v1/groups/list", { limit: 1 })).json;
+  assert.deepEqual(firstPage.items, [publicGroup]);
+  const cursor = firstPage.nextCursor;
+  assert.ok(cursor && !/^\d+$/.test(cursor));
+  const lastPage = (await rpc("v1/groups/list", { cursor })).json;
+  assert.equal(lastPage.items[0].name, "Extra");
+  assert.equal(lastPage.nextCursor, null);
+  await rpc("v1/ranks/list", { cursor }, 400);
+  await assert.rejects(admin.groups.list({ cursor }), { code: "BAD_REQUEST" });
+  await rpc("v1/groups/list", { cursor: cursor.slice(2) }, 400);
+  await sql`insert into "dojang-core_user"(id,name,email,role) values('temporary','Demo','temporary@example.test','staff,coach')`;
+  for (const grant of [
+    "medical.read",
+    "medical.update",
+    "promotions.approve",
+  ]) {
+    await admin.accounts.grantPermission({
+      ...permission,
+      userId: "temporary",
+      permission: grant,
+    });
+  }
+  await admin.accounts.revokeRole({
+    id: "temporary",
+    role: "coach",
+    reason: "Assignment ended",
+  });
+  assert.equal(
+    (
+      await sql`select count(*) n from "dojang-core_permission_grant" where user_id='temporary'`
+    )[0].n,
+    2,
+  );
+  await admin.accounts.revokeRole({
+    id: "temporary",
+    role: "staff",
+    reason: "Assignment ended",
+  });
+  assert.equal(
+    (
+      await sql`select count(*) n from "dojang-core_permission_grant" where user_id='temporary'`
+    )[0].n,
+    0,
+  );
+
   await setRole("user");
   await rpc("groups/list", {}, 403);
   cookie = "";

@@ -1,4 +1,4 @@
-import { type Context, z, id, student, one, linked } from "../../../core";
+import { type Context, z, student, one, linked } from "../../../core";
 
 export const identificationGetStudentCardInput = z.strictObject({
   studentId: student,

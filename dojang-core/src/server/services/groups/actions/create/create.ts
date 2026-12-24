@@ -1,4 +1,4 @@
-import { type Context, allow, z, id, name, ulid, stmt } from "../../../core";
+import { type Context, allow, z, name, ulid, stmt } from "../../../core";
 import type { Row } from "../../../core";
 export const groupsCreateInput = z.strictObject({ name });
 export async function groupsCreate(
@@ -10,7 +10,7 @@ export async function groupsCreate(
   const [r] = await c.db.$client.batch<Row>([
     stmt(
       c,
-      "INSERT INTO @groups(name,public_id) VALUES(?,?) RETURNING id,name",
+      "INSERT INTO @groups(name,public_id) VALUES(?,?) RETURNING id,public_id,name",
       i.name,
       key,
     ),

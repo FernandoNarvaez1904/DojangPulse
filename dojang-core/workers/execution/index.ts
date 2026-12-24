@@ -16,7 +16,7 @@ interface Env {
   PRIVATE_FILES: R2Bucket;
   EMAIL: SendEmail;
   FROM: string;
-  BETTER_AUTH_SECRET: string;
+  INVITATION_SECRET: string;
   BETTER_AUTH_URL: string;
 }
 export async function execute(env: Env, key: string) {
@@ -90,8 +90,10 @@ export async function execute(env: Env, key: string) {
         await env.EMAIL.send({
           from: env.FROM,
           to: v.email,
-          subject: "Restablecer contraseña",
+          subject: "Restablece tu contraseña de Ji Do Kwan",
           text:
+            "Si no solicitaste cambiar tu contraseña, ignora este mensaje. " +
+            "Para elegir una nueva contraseña, abre este enlace privado.\n\n" +
             env.BETTER_AUTH_URL +
             "/#reset=" +
             encodeURIComponent(v.identifier.slice(15)),
@@ -106,7 +108,7 @@ export async function execute(env: Env, key: string) {
         Date.now(),
       ).first<{ email: string; token_hash: string }>();
       if (!inv) break;
-      const token = await inviteToken(env.BETTER_AUTH_SECRET, id);
+      const token = await inviteToken(env.INVITATION_SECRET, id);
       if (inv.token_hash === "bootstrap-" + id) {
         const res = await stmt(
           c,
@@ -121,9 +123,13 @@ export async function execute(env: Env, key: string) {
       await env.EMAIL.send({
         from: env.FROM,
         to: inv.email,
-        subject: "Invitación al portal",
+        subject: "Invitación al portal de Ji Do Kwan",
         text:
-          "Activa tu acceso en " + env.BETTER_AUTH_URL + "/#invite=" + token,
+          "Te invitamos al portal de Ji Do Kwan. Para activar tu cuenta, " +
+          "abre este enlace privado y no lo compartas.\n\n" +
+          env.BETTER_AUTH_URL +
+          "/#invite=" +
+          token,
       });
       break;
     }

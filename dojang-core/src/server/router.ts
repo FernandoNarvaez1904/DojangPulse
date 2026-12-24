@@ -1,3 +1,65 @@
+import {
+  feesGenerateBulk,
+  feesGenerateBulkInput,
+} from "./services/fees/actions/generate-bulk/generate-bulk";
+import {
+  enrollmentCreateBulk,
+  enrollmentCreateBulkInput,
+} from "./services/enrollment/actions/create-bulk/create-bulk";
+import {
+  studentsImportBulk,
+  studentsImportBulkInput,
+} from "./services/students/actions/import-bulk/import-bulk";
+import {
+  reportsDashboard,
+  reportsDashboardInput,
+} from "./services/reports/queries/dashboard/dashboard";
+import {
+  reportsAttendance,
+  reportsAttendanceInput,
+} from "./services/reports/queries/attendance/attendance";
+import {
+  billingGetTransactions,
+  billingGetTransactionsInput,
+} from "./services/billing/queries/get-transactions/get-transactions";
+import {
+  auditGetJobHealth,
+  auditGetJobHealthInput,
+} from "./services/audit/queries/get-job-health/get-job-health";
+import {
+  accountsResendInvitation,
+  accountsResendInvitationInput,
+} from "./services/accounts/actions/resend-invitation/resend-invitation";
+import {
+  accountsListInvitations,
+  accountsListInvitationsInput,
+} from "./services/accounts/queries/list-invitations/list-invitations";
+import {
+  guardiansUpdate,
+  guardiansUpdateInput,
+} from "./services/guardians/actions/update/update";
+import {
+  studentsGetProfile,
+  studentsGetProfileInput,
+} from "./services/students/queries/get-profile/get-profile";
+import {
+  guardiansListForStudent,
+  guardiansListForStudentInput,
+} from "./services/guardians/queries/list-for-student/list-for-student";
+import {
+  classesGetAssignments,
+  classesGetAssignmentsInput,
+} from "./services/classes/queries/get-assignments/get-assignments";
+import {
+  meGetClasses,
+  meGetClassesInput,
+} from "./services/me/queries/get-classes/get-classes";
+import type { InferSchemaInput } from "@orpc/server";
+import * as dto from "./api/dto";
+import { authorize, type Operation } from "./api/policy";
+import { authenticate } from "./api/session";
+import { position, project } from "./api/project";
+export type Contracts = Map<Operation, { input: z.ZodType; output: z.ZodType }>;
 import { executeService } from "./services/result";
 import {
   classesReschedule,
@@ -544,278 +606,922 @@ import {
   meGetPermissionsInput,
 } from "./services/me/queries/get-permissions/get-permissions";
 export const health = () => ({ status: "ok" });
-export function createRouter(db: Database, auth: Auth, config: RuntimeConfig) {
-  function bind<S extends z.ZodType, R>(
+export function createRouter(
+  db: Database,
+  auth: Auth,
+  config: RuntimeConfig,
+  contracts?: Contracts,
+) {
+  function bind<S extends z.ZodType, R, O extends z.ZodType>(
+    op: Operation,
     schema: S,
     run: (c: Context, i: z.output<S>) => Promise<R>,
+    output: O,
   ) {
-    return procedure.input(schema).handler(async ({ context, input, path }) => {
-      const session = await auth.api.getSession({ headers: context.headers });
-      if (!session) throw new ORPCError("UNAUTHORIZED");
-      if (
-        session.user.banned ||
-        (session.user.role?.split(",").includes("admin") &&
-          !session.user.twoFactorEnabled)
-      )
-        throw new ORPCError("FORBIDDEN");
-      const requestId = crypto.randomUUID(),
-        start = Date.now();
-      try {
-        const result = await executeService(() =>
-          run(
-            {
-              db,
-              config,
-              userId: session.user.id,
-              roles: session.user.role?.split(",") ?? [],
-              requestId,
-            },
-            input as z.output<S>,
-          ),
-        );
-        if (!result.success)
-          throw new ORPCError(result.code, { message: result.message });
-        return result.data;
-      } catch (e) {
-        if (e instanceof ORPCError) throw e;
-        console.error({
-          requestId,
-          path,
-          error: e instanceof Error ? e.name : "unknown",
-        });
-        throw new ORPCError("INTERNAL_SERVER_ERROR");
-      } finally {
-        console.info({ requestId, path, durationMs: Date.now() - start });
-      }
-    });
+    contracts?.set(op, { input: schema, output });
+    return procedure
+      .input(schema)
+      .output(output)
+      .handler(async ({ context, input, path }) => {
+        const c = await authenticate(auth, context.headers, db, config);
+        const { requestId } = c,
+          start = Date.now();
+        try {
+          await authorize(c, op);
+          const args = input as Record<string, unknown>;
+          c.position = await position(c, op, args);
+          const result = await executeService(() =>
+            run(c, input as z.output<S>),
+          );
+          if (!result.success)
+            throw new ORPCError(result.code, {
+              message: result.message,
+              data: { reason: result.reason, requestId },
+            });
+          return (await project(
+            c,
+            op,
+            args,
+            output,
+            result.data,
+          )) as InferSchemaInput<O>;
+        } catch (e) {
+          if (e instanceof ORPCError) throw e;
+          console.error({
+            requestId,
+            path,
+            error: e instanceof Error ? e.name : "unknown",
+          });
+          throw new ORPCError("INTERNAL_SERVER_ERROR");
+        } finally {
+          console.info({ requestId, path, durationMs: Date.now() - start });
+        }
+      });
   }
   return {
     health: procedure.handler(health),
+    reports: {
+      dashboard: bind(
+        "reports.dashboard",
+        reportsDashboardInput,
+        reportsDashboard,
+        dto.dashboard,
+      ),
+
+      attendance: bind(
+        "reports.attendance",
+        reportsAttendanceInput,
+        reportsAttendance,
+        dto.list(dto.attendanceReport),
+      ),
+    },
     groups: {
-      list: bind(groupsListInput, groupsList),
-      create: bind(groupsCreateInput, groupsCreate),
-      archive: bind(groupsArchiveInput, groupsArchive),
-      restore: bind(groupsRestoreInput, groupsRestore),
-      getRoster: bind(groupsGetRosterInput, groupsGetRoster),
-      update: bind(groupsUpdateInput, groupsUpdate),
-      get: bind(groupsGetInput, groupsGet),
+      list: bind(
+        "groups.list",
+        groupsListInput,
+        groupsList,
+        dto.list(dto.groupRecord),
+      ),
+      create: bind("groups.create", groupsCreateInput, groupsCreate, dto.group),
+      archive: bind(
+        "groups.archive",
+        groupsArchiveInput,
+        groupsArchive,
+        dto.ack,
+      ),
+      restore: bind(
+        "groups.restore",
+        groupsRestoreInput,
+        groupsRestore,
+        dto.ack,
+      ),
+      getRoster: bind(
+        "groups.getRoster",
+        groupsGetRosterInput,
+        groupsGetRoster,
+        dto.list(dto.studentName),
+      ),
+      update: bind("groups.update", groupsUpdateInput, groupsUpdate, dto.ack),
+      get: bind("groups.get", groupsGetInput, groupsGet, dto.groupRecord),
     },
     settings: {
-      get: bind(settingsGetInput, settingsGet),
-      initialize: bind(settingsInitializeInput, settingsInitialize),
-      update: bind(settingsUpdateInput, settingsUpdate),
+      get: bind("settings.get", settingsGetInput, settingsGet, dto.settings),
+      initialize: bind(
+        "settings.initialize",
+        settingsInitializeInput,
+        settingsInitialize,
+        dto.ack,
+      ),
+      update: bind(
+        "settings.update",
+        settingsUpdateInput,
+        settingsUpdate,
+        dto.ack,
+      ),
     },
     audit: {
-      getOperation: bind(auditGetOperationInput, auditGetOperation),
-      list: bind(auditListInput, auditList),
-      getVersions: bind(auditGetVersionsInput, auditGetVersions),
-      getUserActivity: bind(auditGetUserActivityInput, auditGetUserActivity),
+      getJobHealth: bind(
+        "audit.getJobHealth",
+        auditGetJobHealthInput,
+        auditGetJobHealth,
+        dto.list(dto.jobs),
+      ),
+
+      getOperation: bind(
+        "audit.getOperation",
+        auditGetOperationInput,
+        auditGetOperation,
+        dto.list(dto.event),
+      ),
+      list: bind("audit.list", auditListInput, auditList, dto.list(dto.event)),
+      getVersions: bind(
+        "audit.getVersions",
+        auditGetVersionsInput,
+        auditGetVersions,
+        dto.list(dto.version),
+      ),
+      getUserActivity: bind(
+        "audit.getUserActivity",
+        auditGetUserActivityInput,
+        auditGetUserActivity,
+        dto.list(dto.event),
+      ),
     },
     ranks: {
-      update: bind(ranksUpdateInput, ranksUpdate),
-      create: bind(ranksCreateInput, ranksCreate),
-      list: bind(ranksListInput, ranksList),
-      archive: bind(ranksArchiveInput, ranksArchive),
-      restore: bind(ranksRestoreInput, ranksRestore),
-      reorder: bind(ranksReorderInput, ranksReorder),
-      get: bind(ranksGetInput, ranksGet),
+      update: bind("ranks.update", ranksUpdateInput, ranksUpdate, dto.ack),
+      create: bind("ranks.create", ranksCreateInput, ranksCreate, dto.created),
+      list: bind("ranks.list", ranksListInput, ranksList, dto.list(dto.rank)),
+      archive: bind("ranks.archive", ranksArchiveInput, ranksArchive, dto.ack),
+      restore: bind("ranks.restore", ranksRestoreInput, ranksRestore, dto.ack),
+      reorder: bind("ranks.reorder", ranksReorderInput, ranksReorder, dto.ack),
+      get: bind("ranks.get", ranksGetInput, ranksGet, dto.rank),
     },
     requirements: {
-      update: bind(requirementsUpdateInput, requirementsUpdate),
-      create: bind(requirementsCreateInput, requirementsCreate),
-      list: bind(requirementsListInput, requirementsList),
-      archive: bind(requirementsArchiveInput, requirementsArchive),
-      restore: bind(requirementsRestoreInput, requirementsRestore),
-      get: bind(requirementsGetInput, requirementsGet),
+      update: bind(
+        "requirements.update",
+        requirementsUpdateInput,
+        requirementsUpdate,
+        dto.ack,
+      ),
+      create: bind(
+        "requirements.create",
+        requirementsCreateInput,
+        requirementsCreate,
+        dto.created,
+      ),
+      list: bind(
+        "requirements.list",
+        requirementsListInput,
+        requirementsList,
+        dto.list(dto.requirement),
+      ),
+      archive: bind(
+        "requirements.archive",
+        requirementsArchiveInput,
+        requirementsArchive,
+        dto.ack,
+      ),
+      restore: bind(
+        "requirements.restore",
+        requirementsRestoreInput,
+        requirementsRestore,
+        dto.ack,
+      ),
+      get: bind(
+        "requirements.get",
+        requirementsGetInput,
+        requirementsGet,
+        dto.requirement,
+      ),
     },
     students: {
-      create: bind(studentsCreateInput, studentsCreate),
-      list: bind(studentsListInput, studentsList),
-      get: bind(studentsGetInput, studentsGet),
-      update: bind(studentsUpdateInput, studentsUpdate),
-      archive: bind(studentsArchiveInput, studentsArchive),
-      restore: bind(studentsRestoreInput, studentsRestore),
+      importBulk: bind(
+        "students.importBulk",
+        studentsImportBulkInput,
+        studentsImportBulk,
+        dto.imported,
+      ),
+
+      getProfile: bind(
+        "students.getProfile",
+        studentsGetProfileInput,
+        studentsGetProfile,
+        dto.studentProfile,
+      ),
+
+      create: bind(
+        "students.create",
+        studentsCreateInput,
+        studentsCreate,
+        dto.person,
+      ),
+      list: bind(
+        "students.list",
+        studentsListInput,
+        studentsList,
+        dto.list(dto.summary),
+      ),
+      get: bind("students.get", studentsGetInput, studentsGet, dto.details),
+      update: bind(
+        "students.update",
+        studentsUpdateInput,
+        studentsUpdate,
+        dto.revision,
+      ),
+      archive: bind(
+        "students.archive",
+        studentsArchiveInput,
+        studentsArchive,
+        dto.ack,
+      ),
+      restore: bind(
+        "students.restore",
+        studentsRestoreInput,
+        studentsRestore,
+        dto.ack,
+      ),
     },
     instructors: {
-      deactivate: bind(instructorsDeactivateInput, instructorsDeactivate),
-      activate: bind(instructorsActivateInput, instructorsActivate),
-      create: bind(instructorsCreateInput, instructorsCreate),
-      list: bind(instructorsListInput, instructorsList),
-      getSchedule: bind(instructorsGetScheduleInput, instructorsGetSchedule),
+      deactivate: bind(
+        "instructors.deactivate",
+        instructorsDeactivateInput,
+        instructorsDeactivate,
+        dto.ack,
+      ),
+      activate: bind(
+        "instructors.activate",
+        instructorsActivateInput,
+        instructorsActivate,
+        dto.ack,
+      ),
+      create: bind(
+        "instructors.create",
+        instructorsCreateInput,
+        instructorsCreate,
+        dto.person,
+      ),
+      list: bind(
+        "instructors.list",
+        instructorsListInput,
+        instructorsList,
+        dto.list(dto.summary),
+      ),
+      getSchedule: bind(
+        "instructors.getSchedule",
+        instructorsGetScheduleInput,
+        instructorsGetSchedule,
+        dto.list(dto.session),
+      ),
     },
     contacts: {
-      update: bind(contactsUpdateInput, contactsUpdate),
-      archive: bind(contactsArchiveInput, contactsArchive),
-      restore: bind(contactsRestoreInput, contactsRestore),
-      create: bind(contactsCreateInput, contactsCreate),
-      list: bind(contactsListInput, contactsList),
-      get: bind(contactsGetInput, contactsGet),
+      update: bind(
+        "contacts.update",
+        contactsUpdateInput,
+        contactsUpdate,
+        dto.ack,
+      ),
+      archive: bind(
+        "contacts.archive",
+        contactsArchiveInput,
+        contactsArchive,
+        dto.ack,
+      ),
+      restore: bind(
+        "contacts.restore",
+        contactsRestoreInput,
+        contactsRestore,
+        dto.ack,
+      ),
+      create: bind(
+        "contacts.create",
+        contactsCreateInput,
+        contactsCreate,
+        dto.created,
+      ),
+      list: bind(
+        "contacts.list",
+        contactsListInput,
+        contactsList,
+        dto.list(dto.contact),
+      ),
+      get: bind("contacts.get", contactsGetInput, contactsGet, dto.contact),
     },
     tournaments: {
-      update: bind(tournamentsUpdateInput, tournamentsUpdate),
-      archive: bind(tournamentsArchiveInput, tournamentsArchive),
-      restore: bind(tournamentsRestoreInput, tournamentsRestore),
-      create: bind(tournamentsCreateInput, tournamentsCreate),
-      list: bind(tournamentsListInput, tournamentsList),
-      get: bind(tournamentsGetInput, tournamentsGet),
+      update: bind(
+        "tournaments.update",
+        tournamentsUpdateInput,
+        tournamentsUpdate,
+        dto.ack,
+      ),
+      archive: bind(
+        "tournaments.archive",
+        tournamentsArchiveInput,
+        tournamentsArchive,
+        dto.ack,
+      ),
+      restore: bind(
+        "tournaments.restore",
+        tournamentsRestoreInput,
+        tournamentsRestore,
+        dto.ack,
+      ),
+      create: bind(
+        "tournaments.create",
+        tournamentsCreateInput,
+        tournamentsCreate,
+        dto.created,
+      ),
+      list: bind(
+        "tournaments.list",
+        tournamentsListInput,
+        tournamentsList,
+        dto.list(dto.tournament),
+      ),
+      get: bind(
+        "tournaments.get",
+        tournamentsGetInput,
+        tournamentsGet,
+        dto.tournament,
+      ),
     },
     schedules: {
-      archive: bind(schedulesArchiveInput, schedulesArchive),
-      restore: bind(schedulesRestoreInput, schedulesRestore),
-      create: bind(schedulesCreateInput, schedulesCreate),
-      list: bind(schedulesListInput, schedulesList),
-      generate: bind(schedulesGenerateInput, schedulesGenerate),
-      get: bind(schedulesGetInput, schedulesGet),
+      archive: bind(
+        "schedules.archive",
+        schedulesArchiveInput,
+        schedulesArchive,
+        dto.ack,
+      ),
+      restore: bind(
+        "schedules.restore",
+        schedulesRestoreInput,
+        schedulesRestore,
+        dto.ack,
+      ),
+      create: bind(
+        "schedules.create",
+        schedulesCreateInput,
+        schedulesCreate,
+        dto.created,
+      ),
+      list: bind(
+        "schedules.list",
+        schedulesListInput,
+        schedulesList,
+        dto.list(dto.schedule),
+      ),
+      generate: bind(
+        "schedules.generate",
+        schedulesGenerateInput,
+        schedulesGenerate,
+        dto.ack,
+      ),
+      get: bind("schedules.get", schedulesGetInput, schedulesGet, dto.schedule),
     },
     guardians: {
-      link: bind(guardiansLinkInput, guardiansLink),
-      unlink: bind(guardiansUnlinkInput, guardiansUnlink),
-      revokeAccess: bind(guardiansRevokeAccessInput, guardiansRevokeAccess),
-      getStudents: bind(guardiansGetStudentsInput, guardiansGetStudents),
+      update: bind(
+        "guardians.update",
+        guardiansUpdateInput,
+        guardiansUpdate,
+        dto.ack,
+      ),
+
+      listForStudent: bind(
+        "guardians.listForStudent",
+        guardiansListForStudentInput,
+        guardiansListForStudent,
+        dto.list(dto.guardianContact),
+      ),
+
+      link: bind("guardians.link", guardiansLinkInput, guardiansLink, dto.ack),
+      unlink: bind(
+        "guardians.unlink",
+        guardiansUnlinkInput,
+        guardiansUnlink,
+        dto.ack,
+      ),
+      revokeAccess: bind(
+        "guardians.revokeAccess",
+        guardiansRevokeAccessInput,
+        guardiansRevokeAccess,
+        dto.ack,
+      ),
+      getStudents: bind(
+        "guardians.getStudents",
+        guardiansGetStudentsInput,
+        guardiansGetStudents,
+        dto.list(dto.guardian),
+      ),
     },
     medical: {
       getAccessHistory: bind(
+        "medical.getAccessHistory",
         medicalGetAccessHistoryInput,
         medicalGetAccessHistory,
+        dto.list(dto.event),
       ),
-      update: bind(medicalUpdateInput, medicalUpdate),
-      get: bind(medicalGetInput, medicalGet),
+      update: bind(
+        "medical.update",
+        medicalUpdateInput,
+        medicalUpdate,
+        dto.ack,
+      ),
+      get: bind("medical.get", medicalGetInput, medicalGet, dto.medical),
       getEmergencySummary: bind(
+        "medical.getEmergencySummary",
         medicalGetEmergencySummaryInput,
         medicalGetEmergencySummary,
+        dto.list(dto.emergency),
       ),
     },
     enrollment: {
-      create: bind(enrollmentCreateInput, enrollmentCreate),
-      remove: bind(enrollmentRemoveInput, enrollmentRemove),
-      transfer: bind(enrollmentTransferInput, enrollmentTransfer),
-      getHistory: bind(enrollmentGetHistoryInput, enrollmentGetHistory),
+      createBulk: bind(
+        "enrollment.createBulk",
+        enrollmentCreateBulkInput,
+        enrollmentCreateBulk,
+        dto.bulk,
+      ),
+
+      create: bind(
+        "enrollment.create",
+        enrollmentCreateInput,
+        enrollmentCreate,
+        dto.ack,
+      ),
+      remove: bind(
+        "enrollment.remove",
+        enrollmentRemoveInput,
+        enrollmentRemove,
+        dto.ack,
+      ),
+      transfer: bind(
+        "enrollment.transfer",
+        enrollmentTransferInput,
+        enrollmentTransfer,
+        dto.ack,
+      ),
+      getHistory: bind(
+        "enrollment.getHistory",
+        enrollmentGetHistoryInput,
+        enrollmentGetHistory,
+        dto.list(dto.enrollment),
+      ),
     },
     classes: {
-      reschedule: bind(classesRescheduleInput, classesReschedule),
-      create: bind(classesCreateInput, classesCreate),
-      get: bind(classesGetInput, classesGet),
-      list: bind(classesListInput, classesList),
+      getAssignments: bind(
+        "classes.getAssignments",
+        classesGetAssignmentsInput,
+        classesGetAssignments,
+        dto.assignments,
+      ),
+
+      reschedule: bind(
+        "classes.reschedule",
+        classesRescheduleInput,
+        classesReschedule,
+        dto.ack,
+      ),
+      create: bind(
+        "classes.create",
+        classesCreateInput,
+        classesCreate,
+        dto.created,
+      ),
+      get: bind("classes.get", classesGetInput, classesGet, dto.lesson),
+      list: bind(
+        "classes.list",
+        classesListInput,
+        classesList,
+        dto.list(dto.session),
+      ),
       assignInstructor: bind(
+        "classes.assignInstructor",
         classesAssignInstructorInput,
         classesAssignInstructor,
+        dto.ack,
       ),
-      start: bind(classesStartInput, classesStart),
-      cancel: bind(classesCancelInput, classesCancel),
+      start: bind("classes.start", classesStartInput, classesStart, dto.ack),
+      cancel: bind(
+        "classes.cancel",
+        classesCancelInput,
+        classesCancel,
+        dto.ack,
+      ),
       removeInstructor: bind(
+        "classes.removeInstructor",
         classesRemoveInstructorInput,
         classesRemoveInstructor,
+        dto.ack,
       ),
-      assignGroup: bind(classesAssignGroupInput, classesAssignGroup),
-      removeGroup: bind(classesRemoveGroupInput, classesRemoveGroup),
+      assignGroup: bind(
+        "classes.assignGroup",
+        classesAssignGroupInput,
+        classesAssignGroup,
+        dto.ack,
+      ),
+      removeGroup: bind(
+        "classes.removeGroup",
+        classesRemoveGroupInput,
+        classesRemoveGroup,
+        dto.ack,
+      ),
     },
     attendance: {
-      openWindow: bind(attendanceOpenWindowInput, attendanceOpenWindow),
-      closeWindow: bind(attendanceCloseWindowInput, attendanceCloseWindow),
-      finalize: bind(attendanceFinalizeInput, attendanceFinalize),
-      getRoster: bind(attendanceGetRosterInput, attendanceGetRoster),
-      record: bind(attendanceRecordInput, attendanceRecord),
-      recordBulk: bind(attendanceRecordBulkInput, attendanceRecordBulk),
+      openWindow: bind(
+        "attendance.openWindow",
+        attendanceOpenWindowInput,
+        attendanceOpenWindow,
+        dto.ack,
+      ),
+      closeWindow: bind(
+        "attendance.closeWindow",
+        attendanceCloseWindowInput,
+        attendanceCloseWindow,
+        dto.ack,
+      ),
+      finalize: bind(
+        "attendance.finalize",
+        attendanceFinalizeInput,
+        attendanceFinalize,
+        dto.ack,
+      ),
+      getRoster: bind(
+        "attendance.getRoster",
+        attendanceGetRosterInput,
+        attendanceGetRoster,
+        dto.list(dto.roster),
+      ),
+      record: bind(
+        "attendance.record",
+        attendanceRecordInput,
+        attendanceRecord,
+        dto.mark,
+      ),
+      recordBulk: bind(
+        "attendance.recordBulk",
+        attendanceRecordBulkInput,
+        attendanceRecordBulk,
+        dto.bulk,
+      ),
       scanStudentId: bind(
+        "attendance.scanStudentId",
         attendanceScanStudentIdInput,
         attendanceScanStudentId,
+        dto.mark,
       ),
-      correct: bind(attendanceCorrectInput, attendanceCorrect),
-      getClassQr: bind(attendanceGetClassQrInput, attendanceGetClassQr),
-      selfCheckIn: bind(attendanceSelfCheckInInput, attendanceSelfCheckIn),
-      getSummary: bind(attendanceGetSummaryInput, attendanceGetSummary),
-      getRevisions: bind(attendanceGetRevisionsInput, attendanceGetRevisions),
+      correct: bind(
+        "attendance.correct",
+        attendanceCorrectInput,
+        attendanceCorrect,
+        dto.revision,
+      ),
+      getClassQr: bind(
+        "attendance.getClassQr",
+        attendanceGetClassQrInput,
+        attendanceGetClassQr,
+        dto.classQr,
+      ),
+      selfCheckIn: bind(
+        "attendance.selfCheckIn",
+        attendanceSelfCheckInInput,
+        attendanceSelfCheckIn,
+        dto.mark,
+      ),
+      getSummary: bind(
+        "attendance.getSummary",
+        attendanceGetSummaryInput,
+        attendanceGetSummary,
+        dto.list(dto.attendanceSummary),
+      ),
+      getRevisions: bind(
+        "attendance.getRevisions",
+        attendanceGetRevisionsInput,
+        attendanceGetRevisions,
+        dto.list(dto.change),
+      ),
     },
     identification: {
       getStudentCard: bind(
+        "identification.getStudentCard",
         identificationGetStudentCardInput,
         identificationGetStudentCard,
+        dto.card,
       ),
     },
     memberships: {
-      updateTerms: bind(membershipsUpdateTermsInput, membershipsUpdateTerms),
-      getHistory: bind(membershipsGetHistoryInput, membershipsGetHistory),
-      create: bind(membershipsCreateInput, membershipsCreate),
-      pause: bind(membershipsPauseInput, membershipsPause),
-      resume: bind(membershipsResumeInput, membershipsResume),
-      end: bind(membershipsEndInput, membershipsEnd),
-      list: bind(membershipsListInput, membershipsList),
-      get: bind(membershipsGetInput, membershipsGet),
+      updateTerms: bind(
+        "memberships.updateTerms",
+        membershipsUpdateTermsInput,
+        membershipsUpdateTerms,
+        dto.ack,
+      ),
+      getHistory: bind(
+        "memberships.getHistory",
+        membershipsGetHistoryInput,
+        membershipsGetHistory,
+        dto.list(dto.term),
+      ),
+      create: bind(
+        "memberships.create",
+        membershipsCreateInput,
+        membershipsCreate,
+        dto.created,
+      ),
+      pause: bind(
+        "memberships.pause",
+        membershipsPauseInput,
+        membershipsPause,
+        dto.ack,
+      ),
+      resume: bind(
+        "memberships.resume",
+        membershipsResumeInput,
+        membershipsResume,
+        dto.ack,
+      ),
+      end: bind(
+        "memberships.end",
+        membershipsEndInput,
+        membershipsEnd,
+        dto.ack,
+      ),
+      list: bind(
+        "memberships.list",
+        membershipsListInput,
+        membershipsList,
+        dto.list(dto.membership),
+      ),
+      get: bind(
+        "memberships.get",
+        membershipsGetInput,
+        membershipsGet,
+        dto.membership,
+      ),
     },
     fees: {
-      generate: bind(feesGenerateInput, feesGenerate),
-      adjust: bind(feesAdjustInput, feesAdjust),
-      get: bind(feesGetInput, feesGet),
-      getOutstanding: bind(feesGetOutstandingInput, feesGetOutstanding),
+      generateBulk: bind(
+        "fees.generateBulk",
+        feesGenerateBulkInput,
+        feesGenerateBulk,
+        dto.billingBatch,
+      ),
+
+      generate: bind(
+        "fees.generate",
+        feesGenerateInput,
+        feesGenerate,
+        dto.generated,
+      ),
+      adjust: bind("fees.adjust", feesAdjustInput, feesAdjust, dto.recorded),
+      get: bind("fees.get", feesGetInput, feesGet, dto.fee),
+      getOutstanding: bind(
+        "fees.getOutstanding",
+        feesGetOutstandingInput,
+        feesGetOutstanding,
+        dto.list(dto.outstanding),
+      ),
     },
     payments: {
-      record: bind(paymentsRecordInput, paymentsRecord),
-      reverse: bind(paymentsReverseInput, paymentsReverse),
-      get: bind(paymentsGetInput, paymentsGet),
-      list: bind(paymentsListInput, paymentsList),
+      record: bind(
+        "payments.record",
+        paymentsRecordInput,
+        paymentsRecord,
+        dto.posted,
+      ),
+      reverse: bind(
+        "payments.reverse",
+        paymentsReverseInput,
+        paymentsReverse,
+        dto.recorded,
+      ),
+      get: bind("payments.get", paymentsGetInput, paymentsGet, dto.payment),
+      list: bind(
+        "payments.list",
+        paymentsListInput,
+        paymentsList,
+        dto.list(dto.paymentRow),
+      ),
     },
     billing: {
-      getStatement: bind(billingGetStatementInput, billingGetStatement),
+      getTransactions: bind(
+        "billing.getTransactions",
+        billingGetTransactionsInput,
+        billingGetTransactions,
+        dto.list(dto.ledger),
+      ),
+
+      getStatement: bind(
+        "billing.getStatement",
+        billingGetStatementInput,
+        billingGetStatement,
+        dto.list(dto.statement),
+      ),
       getStudentBalance: bind(
+        "billing.getStudentBalance",
         billingGetStudentBalanceInput,
         billingGetStudentBalance,
+        dto.list(dto.balance),
       ),
-      getSummary: bind(billingGetSummaryInput, billingGetSummary),
+      getSummary: bind(
+        "billing.getSummary",
+        billingGetSummaryInput,
+        billingGetSummary,
+        dto.list(dto.billing),
+      ),
     },
     receipts: {
-      list: bind(receiptsListInput, receiptsList),
-      get: bind(receiptsGetInput, receiptsGet),
+      list: bind(
+        "receipts.list",
+        receiptsListInput,
+        receiptsList,
+        dto.list(dto.receiptRow),
+      ),
+      get: bind("receipts.get", receiptsGetInput, receiptsGet, dto.receipt),
     },
     competitions: {
       recordResult: bind(
+        "competitions.recordResult",
         competitionsRecordResultInput,
         competitionsRecordResult,
+        dto.created,
       ),
-      getResults: bind(competitionsGetResultsInput, competitionsGetResults),
+      getResults: bind(
+        "competitions.getResults",
+        competitionsGetResultsInput,
+        competitionsGetResults,
+        dto.list(dto.competition),
+      ),
     },
     progress: {
-      getHistory: bind(progressGetHistoryInput, progressGetHistory),
+      getHistory: bind(
+        "progress.getHistory",
+        progressGetHistoryInput,
+        progressGetHistory,
+        dto.list(dto.progressHistory),
+      ),
       recordEvaluation: bind(
+        "progress.recordEvaluation",
         progressRecordEvaluationInput,
         progressRecordEvaluation,
+        dto.evaluation,
       ),
-      getEligibility: bind(progressGetEligibilityInput, progressGetEligibility),
+      getEligibility: bind(
+        "progress.getEligibility",
+        progressGetEligibilityInput,
+        progressGetEligibility,
+        dto.eligibility,
+      ),
     },
     promotions: {
-      correct: bind(promotionsCorrectInput, promotionsCorrect),
-      list: bind(promotionsListInput, promotionsList),
-      complete: bind(promotionsCompleteInput, promotionsComplete),
+      correct: bind(
+        "promotions.correct",
+        promotionsCorrectInput,
+        promotionsCorrect,
+        dto.ack,
+      ),
+      list: bind(
+        "promotions.list",
+        promotionsListInput,
+        promotionsList,
+        dto.list(dto.promotion),
+      ),
+      complete: bind(
+        "promotions.complete",
+        promotionsCompleteInput,
+        promotionsComplete,
+        dto.ack,
+      ),
     },
     me: {
-      getStudents: bind(meGetStudentsInput, meGetStudents),
-      getAttendance: bind(meGetAttendanceInput, meGetAttendance),
-      getCompetitions: bind(meGetCompetitionsInput, meGetCompetitions),
-      getProgress: bind(meGetProgressInput, meGetProgress),
-      getPromotions: bind(meGetPromotionsInput, meGetPromotions),
-      getSchedule: bind(meGetScheduleInput, meGetSchedule),
-      getProfile: bind(meGetProfileInput, meGetProfile),
-      getPermissions: bind(meGetPermissionsInput, meGetPermissions),
+      getClasses: bind(
+        "me.getClasses",
+        meGetClassesInput,
+        meGetClasses,
+        dto.list(dto.session),
+      ),
+
+      getStudents: bind(
+        "me.getStudents",
+        meGetStudentsInput,
+        meGetStudents,
+        dto.list(dto.studentName),
+      ),
+      getAttendance: bind(
+        "me.getAttendance",
+        meGetAttendanceInput,
+        meGetAttendance,
+        dto.list(dto.attendance),
+      ),
+      getCompetitions: bind(
+        "me.getCompetitions",
+        meGetCompetitionsInput,
+        meGetCompetitions,
+        dto.list(dto.myCompetition),
+      ),
+      getProgress: bind(
+        "me.getProgress",
+        meGetProgressInput,
+        meGetProgress,
+        dto.list(dto.progress),
+      ),
+      getPromotions: bind(
+        "me.getPromotions",
+        meGetPromotionsInput,
+        meGetPromotions,
+        dto.list(dto.myPromotion),
+      ),
+      getSchedule: bind(
+        "me.getSchedule",
+        meGetScheduleInput,
+        meGetSchedule,
+        dto.list(dto.session),
+      ),
+      getProfile: bind(
+        "me.getProfile",
+        meGetProfileInput,
+        meGetProfile,
+        dto.profile,
+      ),
+      getPermissions: bind(
+        "me.getPermissions",
+        meGetPermissionsInput,
+        meGetPermissions,
+        dto.permissions,
+      ),
     },
     accounts: {
-      invite: bind(accountsInviteInput, accountsInvite),
+      resendInvitation: bind(
+        "accounts.resendInvitation",
+        accountsResendInvitationInput,
+        accountsResendInvitation,
+        dto.created,
+      ),
+
+      listInvitations: bind(
+        "accounts.listInvitations",
+        accountsListInvitationsInput,
+        accountsListInvitations,
+        dto.list(dto.invitation),
+      ),
+
+      invite: bind(
+        "accounts.invite",
+        accountsInviteInput,
+        accountsInvite,
+        dto.created,
+      ),
       revokeInvitation: bind(
+        "accounts.revokeInvitation",
         accountsRevokeInvitationInput,
         accountsRevokeInvitation,
+        dto.ack,
       ),
-      list: bind(accountsListInput, accountsList),
-      suspend: bind(accountsSuspendInput, accountsSuspend),
-      restore: bind(accountsRestoreInput, accountsRestore),
-      revokeSessions: bind(accountsRevokeSessionsInput, accountsRevokeSessions),
-      get: bind(accountsGetInput, accountsGet),
-      revokeRole: bind(accountsRevokeRoleInput, accountsRevokeRole),
+      list: bind(
+        "accounts.list",
+        accountsListInput,
+        accountsList,
+        dto.list(dto.account),
+      ),
+      suspend: bind(
+        "accounts.suspend",
+        accountsSuspendInput,
+        accountsSuspend,
+        dto.ack,
+      ),
+      restore: bind(
+        "accounts.restore",
+        accountsRestoreInput,
+        accountsRestore,
+        dto.ack,
+      ),
+      revokeSessions: bind(
+        "accounts.revokeSessions",
+        accountsRevokeSessionsInput,
+        accountsRevokeSessions,
+        dto.ack,
+      ),
+      get: bind("accounts.get", accountsGetInput, accountsGet, dto.account),
+      revokeRole: bind(
+        "accounts.revokeRole",
+        accountsRevokeRoleInput,
+        accountsRevokeRole,
+        dto.ack,
+      ),
       grantPermission: bind(
+        "accounts.grantPermission",
         accountsGrantPermissionInput,
         accountsGrantPermission,
+        dto.ack,
       ),
       revokePermission: bind(
+        "accounts.revokePermission",
         accountsRevokePermissionInput,
         accountsRevokePermission,
+        dto.ack,
       ),
     },
   };
 }
+
+// Type-only client contract. Browser code must never import the router value.
+export type SchoolRouter = ReturnType<typeof createRouter>;
+export type SchoolClient = import("@orpc/server").RouterClient<SchoolRouter>;

@@ -1,25 +1,36 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   name,
-  amount,
   stmt,
   guard,
   write,
 } from "../../../core";
 
-export const groupsUpdateInput = z.strictObject({ id: amount, name });
+export const groupsUpdateInput = z.strictObject({
+  revision: z.number().int().positive(),
+  id: publicId,
+  name,
+});
 export async function groupsUpdate(
   c: Context,
-  i: z.output<typeof groupsUpdateInput>,
+  input: z.output<typeof groupsUpdateInput>,
 ) {
   allow(c, "staff");
-  return write(c, "groups.update", String(i.id), [
+  const i = { ...input, id: await resolveId(c, "groups", input.id) };
+
+  return write(c, "groups.update", input.id, [
+    guard(
+      c,
+      "EXISTS(SELECT 1 FROM @groups WHERE public_id=? AND revision=?)",
+      input.id,
+      i.revision,
+    ),
     stmt(
       c,
-      "UPDATE @groups SET name=? WHERE id=? AND archived_at IS NULL",
+      "UPDATE @groups SET revision=revision+1,name=? WHERE id=? AND archived_at IS NULL",
       i.name,
       i.id,
     ),

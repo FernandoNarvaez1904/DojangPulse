@@ -1,9 +1,9 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
   student,
-  amount,
   stmt,
   guard,
   write,
@@ -12,18 +12,23 @@ import {
 
 export const guardiansUnlinkInput = z.strictObject({
   studentId: student,
-  contactId: amount,
+  contactId: publicId,
 });
 export async function guardiansUnlink(
   c: Context,
-  i: z.output<typeof guardiansUnlinkInput>,
+  input: z.output<typeof guardiansUnlinkInput>,
 ) {
   allow(c);
+  const i = {
+    ...input,
+    contactId: await resolveId(c, "contacts", input.contactId),
+  };
+
   const p = await person(c, i.studentId);
   return write(c, "guardians.unlink", i.studentId, [
     stmt(
       c,
-      "UPDATE @invitation SET state='revoked' WHERE role='guardian' AND person_id=? AND contact_id=? AND state='pending'",
+      "UPDATE @invitation SET state='revoked' WHERE role='guardian' AND person_id=? AND contact_id=? AND state IN ('pending','expired')",
       p,
       i.contactId,
     ),

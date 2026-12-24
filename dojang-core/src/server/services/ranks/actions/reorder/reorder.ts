@@ -1,9 +1,8 @@
+import { publicId, resolveMany } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
-  amount,
   stmt,
   guard,
   write,
@@ -11,13 +10,15 @@ import {
 } from "../../../core";
 
 export const ranksReorderInput = z.strictObject({
-  order: z.array(amount).min(1).max(80),
+  order: z.array(publicId).min(1).max(80),
 });
 export async function ranksReorder(
   c: Context,
-  i: z.output<typeof ranksReorderInput>,
+  input: z.output<typeof ranksReorderInput>,
 ) {
   allow(c);
+  const i = { ...input, order: await resolveMany(c, "ranks", input.order) };
+
   const ids = i.order;
   if (new Set(ids).size !== ids.length) fail("BAD_REQUEST");
   return write(c, "ranks.reorder", "curriculum", [
@@ -31,7 +32,7 @@ export async function ranksReorder(
     ...ids.map((rank, k) =>
       stmt(
         c,
-        "UPDATE @ranks SET prevRankId=?,nextRankId=? WHERE id=?",
+        "UPDATE @ranks SET revision=revision+1,prevRankId=?,nextRankId=? WHERE id=?",
         ids[k - 1] ?? null,
         ids[k + 1] ?? null,
         rank,

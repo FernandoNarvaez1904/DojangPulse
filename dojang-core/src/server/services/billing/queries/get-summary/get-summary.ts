@@ -1,4 +1,4 @@
-import { type Context, allow, z, id, rows } from "../../../core";
+import { type Context, allow, z, rows } from "../../../core";
 
 export const billingGetSummaryInput = z.strictObject({
   period: z.string().regex(/^\d{4}-\d{2}$/),

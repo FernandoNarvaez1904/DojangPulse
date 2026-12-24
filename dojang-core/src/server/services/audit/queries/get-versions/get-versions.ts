@@ -1,6 +1,11 @@
-import { type Context, allow, z, id, page, rows } from "../../../core";
+import { publicId, resolveId } from "../../../identity";
+import { type Context, allow, z, page, rows } from "../../../core";
 
-export const auditGetVersionsInput = z.strictObject({ subject: id, ...page });
+export const auditGetVersionsInput = z.strictObject({
+  kind: z.enum(["ranks", "rankRequirement", "membership", "schedule"]),
+  subject: publicId,
+  ...page,
+});
 export async function auditGetVersions(
   c: Context,
   i: z.output<typeof auditGetVersionsInput>,
@@ -8,9 +13,11 @@ export async function auditGetVersions(
   allow(c);
   return rows(
     c,
-    "SELECT * FROM @entity_version WHERE subject=? ORDER BY recorded_at DESC LIMIT ? OFFSET ?",
+    "SELECT id,kind,? AS subject,snapshot,actor,recorded_at FROM @entity_version WHERE kind=? AND subject=? ORDER BY recorded_at DESC,id DESC LIMIT ? OFFSET ?",
     i.subject,
-    i.limit,
-    i.after,
+    i.kind,
+    i.kind + "-" + (await resolveId(c, i.kind, i.subject)),
+    i.limit + 1,
+    c.position ?? 0,
   );
 }

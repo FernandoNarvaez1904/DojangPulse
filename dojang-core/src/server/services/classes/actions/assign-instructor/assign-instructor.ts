@@ -1,8 +1,8 @@
+import { publicId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   student,
   stmt,
   write,
@@ -11,8 +11,8 @@ import {
 } from "../../../core";
 
 export const classesAssignInstructorInput = z.strictObject({
-  classId: id,
-  coach: student,
+  classId: publicId,
+  coachId: student,
 });
 export async function classesAssignInstructor(
   c: Context,
@@ -25,7 +25,7 @@ export async function classesAssignInstructor(
       c,
       "INSERT INTO @classInstructor(session_id,coach_id) VALUES(?,?)",
       Number(s.id),
-      await person(c, i.coach),
+      await person(c, i.coachId),
     ),
   ]);
 }

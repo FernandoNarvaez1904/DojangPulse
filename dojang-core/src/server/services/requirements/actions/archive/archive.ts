@@ -1,24 +1,18 @@
-import {
-  type Context,
-  allow,
-  z,
-  id,
-  amount,
-  stmt,
-  guard,
-  write,
-} from "../../../core";
+import { publicId, resolveId } from "../../../identity";
+import { type Context, allow, z, stmt, guard, write } from "../../../core";
 
-export const requirementsArchiveInput = z.strictObject({ id: amount });
+export const requirementsArchiveInput = z.strictObject({ id: publicId });
 export async function requirementsArchive(
   c: Context,
-  i: z.output<typeof requirementsArchiveInput>,
+  input: z.output<typeof requirementsArchiveInput>,
 ) {
   allow(c);
-  return write(c, "requirements.archive", String(i.id), [
+  const i = { ...input, id: await resolveId(c, "rankRequirement", input.id) };
+
+  return write(c, "requirements.archive", input.id, [
     stmt(
       c,
-      "UPDATE @rankRequirement SET archived_at=? WHERE id=? AND archived_at IS NULL",
+      "UPDATE @rankRequirement SET revision=revision+1,archived_at=? WHERE id=? AND archived_at IS NULL",
       Date.now(),
       i.id,
     ),

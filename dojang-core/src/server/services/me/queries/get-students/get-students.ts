@@ -1,4 +1,4 @@
-import { type Context, z, id, student, rows } from "../../../core";
+import { type Context, z, rows } from "../../../core";
 
 export const meGetStudentsInput = z.strictObject({});
 export async function meGetStudents(

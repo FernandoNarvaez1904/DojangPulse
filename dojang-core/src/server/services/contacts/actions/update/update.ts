@@ -1,17 +1,17 @@
+import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
   z,
-  id,
   name,
-  amount,
   stmt,
   guard,
   write,
 } from "../../../core";
 
 export const contactsUpdateInput = z.strictObject({
-  id: amount,
+  revision: z.number().int().positive(),
+  id: publicId,
   name,
   phone: name,
   email: z.email().nullable(),
@@ -19,13 +19,21 @@ export const contactsUpdateInput = z.strictObject({
 });
 export async function contactsUpdate(
   c: Context,
-  i: z.output<typeof contactsUpdateInput>,
+  input: z.output<typeof contactsUpdateInput>,
 ) {
   allow(c, "staff");
-  return write(c, "contacts.update", String(i.id), [
+  const i = { ...input, id: await resolveId(c, "contacts", input.id) };
+
+  return write(c, "contacts.update", input.id, [
+    guard(
+      c,
+      "EXISTS(SELECT 1 FROM @contacts WHERE public_id=? AND revision=?)",
+      input.id,
+      i.revision,
+    ),
     stmt(
       c,
-      "UPDATE @contacts SET name=?,phone=?,email=?,address=? WHERE id=? AND archived_at IS NULL",
+      "UPDATE @contacts SET revision=revision+1,name=?,phone=?,email=?,address=? WHERE id=? AND archived_at IS NULL",
       i.name,
       i.phone,
       i.email,

@@ -1,15 +1,19 @@
-import { type Context, allow, z, id, name, page, rows } from "../../../core";
-
-export const ranksListInput = z.strictObject({ ...page });
+import { type Context, allow, z, rows } from "../../../core";
+import { directory, order } from "../../../browse";
+export const ranksListInput = z.strictObject({ ...directory });
 export async function ranksList(
   c: Context,
   i: z.output<typeof ranksListInput>,
 ) {
   allow(c, "staff");
+  const direction = order(i.sort);
+  const sortBy = i.sortBy === "name" ? "p.name COLLATE NOCASE" : "p.id";
   return rows(
     c,
-    "SELECT id,public_id,name,prevRankId,nextRankId FROM @ranks WHERE archived_at IS NULL AND id>? ORDER BY id LIMIT ?",
-    i.after,
-    i.limit,
+    `SELECT p.* FROM @ranks p WHERE (p.archived_at IS NOT NULL)=? AND instr(lower(p.name),lower(?))>0 ORDER BY ${sortBy} ${direction},p.id ${direction} LIMIT ? OFFSET ?`,
+    Number(i.archived),
+    i.search ?? "",
+    i.limit + 1,
+    c.position ?? 0,
   );
 }
