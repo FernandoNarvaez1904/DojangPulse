@@ -214,3 +214,159 @@ footer {
     font-size: 12px;
   }
 }
+
+.security {
+  padding-block: 24px;
+}
+.security .panel {
+  padding-block: 28px 20px;
+}
+.security .logo {
+  width: 142px;
+  margin-bottom: 20px;
+}
+.security h1 {
+  font-size: clamp(24px, 6.7vw, 29px);
+  text-wrap: balance;
+  outline: none;
+}
+.security p {
+  text-wrap: pretty;
+}
+.security form {
+  margin-top: 22px;
+  gap: 16px;
+}
+.security .primary {
+  width: 100%;
+  margin-top: 0;
+}
+.setup-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 750;
+  margin-bottom: 10px;
+}
+.setup-progress span[aria-hidden] {
+  display: flex;
+  gap: 4px;
+}
+.setup-progress i {
+  width: 19px;
+  height: 4px;
+  background: #dfe6f3;
+  border-radius: 2px;
+}
+.setup-progress .filled {
+  background: var(--blue);
+}
+.security-link {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 7px;
+  min-height: 44px;
+  color: var(--blue);
+  font-size: 14px;
+  font-weight: 750;
+  text-decoration: none;
+  margin: 8px auto 0;
+}
+.security-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.security-link svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+.security-link.exit {
+  color: var(--muted);
+  font-weight: 650;
+}
+.connecting .logo {
+  width: 108px;
+  margin-bottom: 12px;
+}
+.connecting form {
+  margin-top: 10px;
+}
+.setup-qr {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 14px auto 0;
+  outline: 1px solid #dce3ef;
+  border-radius: 12px;
+}
+.security-link.method {
+  margin-top: 4px;
+}
+.manual-key,
+.recovery-codes {
+  background: #f4f7fc;
+  border: 1px solid #dce3ef;
+  border-radius: 12px;
+  margin-top: 18px;
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.security code {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.manual-key {
+  padding-bottom: 6px;
+  letter-spacing: 0.06em;
+}
+.recovery-codes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.copy-control + .primary {
+  margin-top: 14px;
+}
+.totp-input {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  font-variant-numeric: tabular-nums;
+}
+.totp-input::placeholder {
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+}
+@media (max-width: 620px) {
+  .security {
+    padding-block: 18px;
+  }
+  .security .panel {
+    padding: 24px 20px 14px;
+  }
+  .security .connecting .panel {
+    padding-top: 18px;
+  }
+  .security .connecting .logo {
+    width: 96px;
+  }
+  .security .connecting p {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .security footer {
+    margin-top: 14px;
+  }
+}

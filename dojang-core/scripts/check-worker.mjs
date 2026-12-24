@@ -2,6 +2,8 @@ import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
+const browserTest = process.argv.includes("--authenticator");
+const origin = browserTest ? "http://127.0.0.1:4179" : "http://localhost:3000";
 const root = resolve(".cloudflare/output/v1/workers/default/bundle");
 const files = readdirSync(root, { recursive: true })
   .filter((f) => f.endsWith(".js"))
@@ -9,6 +11,12 @@ const files = readdirSync(root, { recursive: true })
 const mf = new Miniflare(
   convertV4MiniflareOptions({
     cf: false,
+    ...(browserTest
+      ? {
+          host: "127.0.0.1",
+          port: 4179,
+        }
+      : {}),
     compatibilityDate: "2026-10-01",
     compatibilityFlags: ["nodejs_compat"],
     modulesRoot: root,
@@ -18,7 +26,7 @@ const mf = new Miniflare(
     r2Buckets: ["PRIVATE_FILES"],
     r2Persist: false,
     bindings: {
-      BETTER_AUTH_URL: "http://localhost:3000",
+      BETTER_AUTH_URL: origin,
       INVITATION_SECRET: crypto.randomUUID(),
       BETTER_AUTH_SECRET: crypto.randomUUID(),
       CLASS_QR_SECRET: crypto.randomUUID(),
@@ -43,7 +51,7 @@ try {
     "/",
     "/auth/get-session",
   ]) {
-    const res = await mf.dispatchFetch("http://localhost:3000" + path);
+    const res = await mf.dispatchFetch(origin + path);
     const text = await res.text();
     assert.equal(res.status, 200, path + text.slice(0, 100));
     if (path === "/") assert.match(text, /type="password"/);
@@ -55,7 +63,7 @@ try {
     "groups/list",
   ]) {
     const response = await mf.dispatchFetch(
-      "http://localhost:3000/rpc/v1/" + path,
+      origin + "/rpc/v1/" + path,
       path === "groups/list"
         ? {
             method: "POST",
@@ -67,6 +75,10 @@ try {
     assert.equal(response.status, 401, path);
   }
   console.log("Built Worker smoke checks passed");
+  if (browserTest) {
+    const { checkAuthenticator } = await import("./check-authenticator.mjs");
+    await checkAuthenticator(db, origin);
+  }
 } finally {
   await mf.dispose();
 }

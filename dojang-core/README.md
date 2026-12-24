@@ -21,6 +21,11 @@ large regressions on shared runners. It excludes network latency and real
 authentication.
 The compiler is TypeScript 7. ESLint uses the TypeScript 6 parser API.
 
+To check authenticator setup in mobile WebKit and desktop Chromium, run
+`pnpm exec playwright-core install chromium webkit` once, then `pnpm build`
+and `pnpm test:authenticator`. The check uses disposable D1 accounts and
+decodes the QR shown in the browser to verify the sign-in flow.
+
 Use a private .dev.vars with BETTER_AUTH_SECRET, INVITATION_SECRET,
 CLASS_QR_SECRET and a
 localhost BETTER_AUTH_URL. Use independent high-entropy secrets of at least

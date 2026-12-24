@@ -1,0 +1,159 @@
+import assert from "node:assert/strict";
+import { randomBytes, createHash } from "node:crypto";
+import { chromium, webkit } from "playwright-core";
+import { URI } from "otpauth";
+import jsQR from "jsqr";
+
+export async function checkAuthenticator(db, origin) {
+  for (const engine of [webkit, chromium]) {
+    const browser = await engine.launch();
+    try {
+      const phone = engine === webkit;
+      const page = await browser.newPage({
+        viewport: phone
+          ? { width: 390, height: 844 }
+          : { width: 1366, height: 900 },
+        isMobile: phone,
+        hasTouch: phone,
+      });
+      page.setDefaultTimeout(6500);
+      await page.route(
+        /\/(assets\/[^/]+|trazos\.svg|ji-do-kwan\.png)$/,
+        (route) =>
+          route.fulfill({
+            path:
+              ".cloudflare/output/v1/workers/default/assets" +
+              new URL(route.request().url()).pathname,
+          }),
+      );
+      const email = phone
+        ? "mobile-user@example.test"
+        : "authenticator-check-longer-address@example.test";
+      const password = crypto.randomUUID();
+      const token = randomBytes(32).toString("hex");
+      await db
+        .prepare(
+          `INSERT INTO "dojang-core_invitation"(id,email,role,token_hash,expires) VALUES(?,?,'admin',?,?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          email,
+          createHash("sha256").update(token).digest("hex"),
+          Date.now() + 600000,
+        )
+        .run();
+      const activation = await page.request.post(origin + "/invite/accept", {
+        headers: { origin },
+        data: { token, name: "Test", password },
+      });
+      assert.equal(activation.status(), 200);
+      await page.goto(origin);
+      const fillPassword = () =>
+        page.locator("input[name=password]").fill(password);
+      async function login() {
+        await page.locator("main.login input[name=email]").fill(email);
+        await fillPassword();
+        await page.getByRole("button", { name: "Ingresar" }).click();
+      }
+      await login();
+      async function screen(text) {
+        await page.getByRole("heading", { name: text, exact: true }).waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        assert.ok(
+          await page.evaluate(() => {
+            const panel = document.querySelector(".panel, main > h1");
+            const bounds = panel.getBoundingClientRect();
+            return (
+              bounds.left >= 0 &&
+              bounds.right <= window.innerWidth &&
+              panel.scrollWidth <= panel.clientWidth
+            );
+          }),
+          "Screen overflow on " + text,
+        );
+      }
+      const click = (name) =>
+        page.getByRole("button", { name, exact: true }).click();
+      await screen("Protege tu cuenta");
+      await click("Cerrar sesión");
+      await login();
+      await screen("Protege tu cuenta");
+      await page.locator("input[name=password]").fill("wrong-password");
+      await click("Continuar");
+      await page.getByRole("alert").waitFor();
+      await fillPassword();
+      await click("Continuar");
+      await screen("Vincula tu autenticador");
+      const png = await page
+        .getByRole("img", { name: "Código QR para vincular tu autenticador" })
+        .screenshot();
+      const image = await page.evaluate(async (src) => {
+        const img = new Image();
+        img.src = "data:image/png;base64," + src;
+        await img.decode();
+        const canvas = document.createElement("canvas");
+        const w = (canvas.width = img.width),
+          h = (canvas.height = img.height);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        return { w, h, pixels: Array.from(ctx.getImageData(0, 0, w, h).data) };
+      }, png.toString("base64"));
+      const qr = jsQR(new Uint8ClampedArray(image.pixels), image.w, image.h);
+      assert.ok(qr, "QR must decode from the rendered image");
+      const totp = URI.parse(qr.data);
+      assert.ok(totp.label.includes(email));
+      if (phone) await page.setViewportSize({ width: 320, height: 640 });
+      await click("Usar una clave en este teléfono");
+      await screen("Vincula tu autenticador");
+      assert.ok(
+        (await page.locator(".manual-key code").innerText()) ===
+          new URL(qr.data).searchParams.get("secret"),
+      );
+      await click("Usar el código QR");
+      const code = page.locator("input[name=code]");
+      const invalid = String((Number(totp.generate()) + 1) % 1000000).padStart(
+        6,
+        "0",
+      );
+      await code.fill(invalid);
+      await click("Verificar código");
+      await page.getByRole("alert").waitFor();
+      const current = totp.generate();
+      await code.fill(current.slice(0, 3) + " " + current.slice(3));
+      await click("Verificar código");
+      await screen("Guarda tus códigos");
+      assert.equal(await page.locator(".setup-qr").count(), 0);
+      const backups = await page
+        .locator(".recovery-codes code")
+        .allTextContents();
+      assert.ok(backups.length > 0);
+      await click("Ya guardé mis códigos");
+      await screen("Logged in");
+      assert.equal(
+        (
+          await db
+            .prepare(
+              'SELECT two_factor_enabled FROM "dojang-core_user" WHERE email=?',
+            )
+            .bind(email)
+            .first()
+        ).two_factor_enabled,
+        1,
+      );
+      await page.context().clearCookies();
+      await page.goto(origin);
+      await login();
+      await screen("Verifica tu acceso");
+      await click("Usar un código de recuperación");
+      await code.fill(backups[0]);
+      await click("Verificar código");
+      await screen("Logged in");
+      console.log(
+        engine.name(),
+        "QR scan, enrollment, recovery and sign-in passed",
+      );
+    } finally {
+      await browser.close();
+    }
+  }
+}

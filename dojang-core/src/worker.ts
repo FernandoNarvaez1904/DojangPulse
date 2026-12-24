@@ -44,7 +44,9 @@ const app = {
           "/invite/accept",
           "/auth/request-password-reset",
           "/auth/reset-password",
+          "/auth/two-factor/enable",
           "/auth/two-factor/verify-totp",
+          "/auth/two-factor/verify-backup-code",
           "/rpc/attendance/selfCheckIn",
         ].includes(ratePath)
       ) {

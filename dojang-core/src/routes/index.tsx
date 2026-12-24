@@ -2,7 +2,8 @@ import { SecurityForm, type Challenge } from "../security-form";
 import { PrivateLink } from "../private-link";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, Mail, LockKeyhole } from "lucide-react";
+import { ArrowRight, Mail } from "lucide-react";
+import { PasswordField, PortalPanel } from "../portal-panel";
 
 export const Route = createFileRoute("/")({ component: Portal });
 
@@ -34,7 +35,6 @@ function Portal() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
 
-  const [visible, setVisible] = useState(false);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -93,64 +93,31 @@ function Portal() {
   const message = error && <p role="alert">{error}</p>;
   return (
     <main className={loggedIn === false ? "login" : ""}>
-      <section>
-        <div className="panel">
-          <img
-            className="logo"
-            src="/ji-do-kwan.png"
-            alt="Ji Do Kwan Taekwondo · Ciudad El Doral"
-            width="824"
-            height="570"
-          />
-          <h1>Iniciar sesión</h1>
-          <p>Accede al portal de tu academia.</p>
-          <form onSubmit={submit}>
-            <label>
-              Correo electrónico
-              <span className="field">
-                <Mail aria-hidden="true" />
-                <input
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="nombre@ejemplo.com"
-                  required
-                />
-              </span>
-            </label>
-            <label>
-              Contraseña
-              <span className="field">
-                <LockKeyhole aria-hidden="true" />
-                <input
-                  type={visible ? "text" : "password"}
-                  name="password"
-                  placeholder="Ingresa tu contraseña"
-                  autoComplete="current-password"
-                  minLength={8}
-                  maxLength={128}
-                  required
-                />
-                <button
-                  type="button"
-                  aria-label={
-                    visible ? "Ocultar contraseña" : "Mostrar contraseña"
-                  }
-                  onClick={() => setVisible(!visible)}
-                >
-                  {visible ? <EyeOff /> : <Eye />}
-                </button>
-              </span>
-            </label>
-            {message}
-            <button className="primary" disabled={busy}>
-              {busy ? "Conectando…" : "Ingresar"}
-              <ArrowRight size={20} />
-            </button>
-          </form>
-        </div>
-        <footer>Ji Do Kwan · Ciudad El Doral</footer>
-      </section>
+      <PortalPanel>
+        <h1>Iniciar sesión</h1>
+        <p>Accede al portal de tu academia.</p>
+        <form onSubmit={submit}>
+          <label>
+            Correo electrónico
+            <span className="field">
+              <Mail aria-hidden="true" />
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="nombre@ejemplo.com"
+                required
+              />
+            </span>
+          </label>
+          <PasswordField />
+          {message}
+          <button className="primary" disabled={busy}>
+            {busy ? "Conectando…" : "Ingresar"}
+            <ArrowRight size={20} />
+          </button>
+        </form>
+      </PortalPanel>
     </main>
   );
 }
