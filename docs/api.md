@@ -79,7 +79,33 @@ the connection after about 20 seconds. EventSource reconnects automatically.
 Close the stream when leaving a class. Use `attendance.getRoster` for a
 one-time read.
 
-GET /files/card/{studentId} returns a printable PDF. GET /files/photo/{studentId}
+`GET /files/card/{studentId}` returns a private, two-page PDF for printing.
+The signed-in **Carné de estudiante** screen lets the office search by name
+or ID. Students and guardians choose from their linked profiles. The file
+route independently checks card permission and the student relationship.
+
+The Trazo front shows the student's name, birth date (DD/MM/YYYY), current
+rank, permanent ID and a circular portrait or initials. Upload a centered
+upright JPEG with the entire face inside the central square. For a Gup grade,
+include the grade in the rank name, e.g. `Azul · 4.º Gup`. An explicit grade
+takes precedence. Plain `Rojo Avanzado` prints as 1st Gup. Other unnumbered
+ranks print as stored. This display rule never changes the student's rank.
+
+The back uses the school phone or, when unlisted, the portal hostname. The
+issue date is the day the PDF was generated in the school's time zone.
+The QR and Code 128 symbols encode only the permanent student ID.
+Both codes are for roster lookup only. Reprint after a rank or portrait change.
+
+| Query | Output |
+|---|---|
+| Omitted or `?format=card` | Two 85.60 × 53.98 mm pages for an ID card printer |
+| `?format=bleed` | A 3 mm bleed on every side, with a card-size PDF TrimBox |
+| `?format=letter` or `?format=a4` | Centered card on each side with matching crop marks |
+
+On paper, print both pages on the same sheet in portrait orientation, at actual size
+(100%) with long-edge duplex flipping. Trim to the marks. Use the PDF for printing.
+
+GET /files/photo/{studentId}
 returns a private photo. Authorized staff can PUT JPEG bytes or DELETE at the
 same path. GET /files/receipt/{studentId}/{receiptId} returns a PDF or HTTP 202
 while rendering is pending. POST /invite/accept consumes a verified invitation.

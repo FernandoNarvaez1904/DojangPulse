@@ -919,18 +919,68 @@ test("School lifecycle and permission boundaries", async (t) => {
     "Each school operation must succeed at least once",
   );
   assert.equal((await sql("PRAGMA foreign_key_check")).results.length, 0);
-  const original = global.fetch;
-  try {
-    global.fetch = async () =>
-      new Response(readFileSync("public/ji-do-kwan.png"));
-    const card = await serve(
-      ctx,
-      bucket,
-      new Request(env.BETTER_AUTH_URL + "/files/card/" + studentId),
-    );
+  const { PDFDocument } = await import("pdf-lib");
+  const { cardAssets } = await import("../scripts/card-assets.ts");
+  const { extractText } = await import("unpdf");
+  await sql(
+    "UPDATE @ranks SET name=? WHERE id=(SELECT currentRank FROM @persons WHERE user_id='student')",
+    "Azul · 4.º Gup",
+  );
+  await sql(
+    "UPDATE @persons SET birthDate=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?)",
+    "2012-02-29",
+    studentId,
+  );
+  const cardUrl = env.BETTER_AUTH_URL + "/files/card/" + studentId;
+  const getCard = (suffix, viewer = ctx) =>
+    serve(viewer, bucket, new Request(cardUrl + suffix), cardAssets);
+  await assert.rejects(getCard("?format=unknown"), { code: "BAD_REQUEST" });
+  await assert.rejects(
+    getCard("?format=letter", {
+      ...ctx,
+      roles: ["student"],
+      userId: "unlinked",
+    }),
+  );
+  const mm = 72 / 25.4;
+  for (const [suffix, width, height] of [
+    ["", 85.6 * mm, 53.98 * mm],
+    ["?format=bleed", 91.6 * mm, 59.98 * mm],
+    ["?format=letter", 612, 792],
+    ["?format=a4", 595.28, 841.89],
+  ]) {
+    const card = await getCard(suffix);
     assert.equal(card.headers.get("Content-Type"), "application/pdf");
-    assert.ok((await card.arrayBuffer()).byteLength > 2000);
-  } finally {
-    global.fetch = original;
+    assert.equal(card.headers.get("Cache-Control"), "private, no-store");
+    const bytes = await card.arrayBuffer();
+    const pdf = await PDFDocument.load(bytes);
+    assert.equal(pdf.getPageCount(), 2);
+    const {
+      text: [front, back],
+    } = await extractText(new Uint8Array(bytes));
+    assert.match(front, /Fecha de nacimiento 29\/02\/2012/);
+    assert.match(front, /Azul.*4\.\s*º\s*Gup/);
+    assert.match(back, /Fecha de emisión/);
+    assert.ok(back.includes(config.phone));
+    assert.ok(!back.includes("29/02/2012"));
+    assert.ok(front.includes(studentId) && back.includes(studentId));
+    assert.doesNotMatch(
+      front + back,
+      /vencimiento|fecha de ingreso|firma|federaci/i,
+    );
+    for (const page of pdf.getPages()) {
+      assert.ok(Math.abs(page.getWidth() - width) < 0.01);
+      assert.ok(Math.abs(page.getHeight() - height) < 0.01);
+      if (suffix === "?format=bleed") {
+        const trim = page.getTrimBox();
+        assert.ok(
+          Math.abs(trim.x - 3 * mm) < 0.01 && Math.abs(trim.y - 3 * mm) < 0.01,
+        );
+        assert.ok(
+          Math.abs(trim.width - 85.6 * mm) < 0.01 &&
+            Math.abs(trim.height - 53.98 * mm) < 0.01,
+        );
+      }
+    }
   }
 });

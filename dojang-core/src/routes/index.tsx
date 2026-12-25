@@ -1,3 +1,4 @@
+import { StudentCards } from "../student-cards";
 import { SecurityForm, type Challenge } from "../security-form";
 import { PrivateLink } from "../private-link";
 import { createFileRoute } from "@tanstack/react-router";
@@ -84,12 +85,7 @@ function Portal() {
     if (lesson && loggedIn)
       return <PrivateLink mode="class" token={lesson} signedIn={true} />;
   }
-  if (loggedIn)
-    return (
-      <main>
-        <h1 lang="en">Logged in</h1>
-      </main>
-    );
+  if (loggedIn) return <StudentCards />;
   const message = error && <p role="alert">{error}</p>;
   return (
     <main className={loggedIn === false ? "login" : ""}>

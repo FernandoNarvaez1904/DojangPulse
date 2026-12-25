@@ -370,3 +370,83 @@ footer {
     margin-top: 14px;
   }
 }
+
+.cards .logo {
+  width: 128px;
+  margin-bottom: 18px;
+}
+.cards h1 {
+  font-size: 28px;
+}
+.card-fields {
+  display: grid;
+  gap: 16px;
+  margin: 24px auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.card-fields label {
+  min-width: 0;
+}
+.card-fields select {
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  font-size: 16px;
+  height: 48px;
+  padding: 0 10px;
+  background: white;
+  border: 1px solid #cdd3df;
+  border-radius: 10px;
+}
+.card-fields .primary {
+  font-size: 16px;
+  text-decoration: none;
+}
+.card-fields > span {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.card-signout {
+  display: flex;
+  margin: 21px auto 0;
+  align-items: center;
+  gap: 8px;
+  color: var(--blue);
+  font-weight: 700;
+  min-height: 40px;
+}
+
+.card-selection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.card-selection strong {
+  color: var(--blue);
+  white-space: nowrap;
+}
+@media (max-width: 420px) {
+  .cards .logo {
+    width: 96px;
+    margin-bottom: 14px;
+  }
+  .cards h1 {
+    font-size: clamp(20px, 6.3vw, 25px);
+  }
+  .cards .panel {
+    padding: 20px 16px;
+  }
+  .card-fields {
+    margin: 18px auto;
+    gap: 13px;
+  }
+}

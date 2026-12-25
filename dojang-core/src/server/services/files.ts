@@ -2,6 +2,7 @@ import { authorize } from "../api/policy";
 import type { R2Bucket } from "@cloudflare/workers-types";
 import {
   type Context,
+  settings,
   linked,
   one,
   write,
@@ -10,9 +11,15 @@ import {
   allow,
   fail,
 } from "./core";
-import { PDFDocument, rgb } from "pdf-lib";
-import { toSVG } from "bwip-js/generic";
-export async function serve(c: Context, bucket: R2Bucket, request: Request) {
+import { PDFDocument } from "pdf-lib";
+import { Temporal } from "@js-temporal/polyfill";
+import { printFormat, studentCard, type CardAssets } from "./student-card";
+export async function serve(
+  c: Context,
+  bucket: R2Bucket,
+  request: Request,
+  art?: CardAssets,
+) {
   const [, , kind, code, key] = new URL(request.url).pathname.split("/");
   if (!code || !/^JDK-[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) fail("NOT_FOUND");
   if (kind === "exam-sheet" || kind === "certificate") {
@@ -33,7 +40,7 @@ export async function serve(c: Context, bucket: R2Bucket, request: Request) {
   const p = await linked(c, code!, kind === "receipt");
   const profile = await one(
     c,
-    "SELECT firstName,lastName,photo_key FROM @persons WHERE id=?",
+    "SELECT p.firstName,p.lastName,p.birthDate,p.photo_key,r.name rank FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=?",
     p,
   );
   const send = (body: BodyInit, mime: string) =>
@@ -116,53 +123,33 @@ export async function serve(c: Context, bucket: R2Bucket, request: Request) {
     return photo
       ? send(await photo.arrayBuffer(), "image/jpeg")
       : new Response(null, { status: 404 });
-  const pdf = await PDFDocument.create(),
-    page = pdf.addPage([242.65, 153.07]);
-  const logo = await fetch(
-    new URL("/ji-do-kwan.png", c.config.BETTER_AUTH_URL),
+  const format = printFormat.safeParse(
+    new URL(request.url).searchParams.get("format") ?? "card",
   );
-  if (logo.ok)
-    page.drawImage(await pdf.embedPng(await logo.arrayBuffer()), {
-      x: 9,
-      y: 96,
-      width: 66,
-      height: 46,
-    });
-  if (photo) {
-    const jpg = await pdf.embedJpg(await photo.arrayBuffer());
-    page.drawImage(jpg, { x: 17, y: 39, ...jpg.scaleToFit(51, 54) });
-  }
-  page.drawText(
-    (profile.firstName + " " + profile.lastName)
-      .slice(0, 25)
-      .replace(/[^\x20-\x7e\xa0-\xff]/g, "?"),
-    { x: 82, y: 131, size: 10 },
+  if (!format.success) fail("BAD_REQUEST");
+  const school = await settings(c);
+  const contact =
+    school.phone.replace(/\D/g, "").length >= 3
+      ? school.phone
+      : new URL(c.config.BETTER_AUTH_URL).hostname;
+  const bytes = await studentCard(
+    {
+      studentId: code,
+      firstName: String(profile.firstName),
+      lastName: String(profile.lastName),
+      birthDate: String(profile.birthDate),
+      rank: String(profile.rank),
+      photo: await photo?.arrayBuffer(),
+      issued: Temporal.Now.plainDateISO(school.timezone).toString(),
+      contact,
+    },
+    format.data,
+    art,
   );
-  page.drawText(code!, { x: 83, y: 114, size: 11 });
-  for (const bcid of ["code128", "qrcode"]) {
-    const svg = toSVG({
-      bcid,
-      text: code!,
-      scale: 2,
-      ...(bcid === "code128" ? { height: 10 } : {}),
-    });
-    const [, w, h] = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/) ?? [];
-    if (!w || !h) throw new Error("barcode size");
-    const scale =
-      bcid === "code128"
-        ? Math.min(197 / Number(w), 22 / Number(h))
-        : 65 / Number(w);
-    for (const [, style, d] of svg.matchAll(/<path ([^>]*)d="([^"]+)"/g)) {
-      const stroke = style?.match(/stroke-width="([\d.]+)"/);
-      page.drawSvgPath(d!, {
-        x: bcid === "code128" ? 18 : 115,
-        y: bcid === "code128" ? 30 : 104,
-        scale,
-        ...(stroke
-          ? { borderColor: rgb(0, 0, 0), borderWidth: Number(stroke[1]) }
-          : { color: rgb(0, 0, 0) }),
-      });
-    }
-  }
-  return send((await pdf.save()).slice().buffer, "application/pdf");
+  const result = send(bytes, "application/pdf");
+  result.headers.set(
+    "Content-Disposition",
+    'inline; filename="Ji-Do-Kwan-' + code + "-" + format.data + '.pdf"',
+  );
+  return result;
 }

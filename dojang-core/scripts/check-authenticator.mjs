@@ -5,6 +5,37 @@ import { URI } from "otpauth";
 import jsQR from "jsqr";
 
 export async function checkAuthenticator(db, origin) {
+  const school = {
+    name: "Ji Do Kwan",
+    address: "School",
+    phone: "12345678",
+    timezone: "America/Managua",
+    locale: "es-NI",
+    currency: "USD",
+    precision: 2,
+    billingDay: 1,
+    graceDays: 5,
+    firstMonth: "full",
+    receiptPrefix: "JDK",
+    adultAge: 18,
+    correctionHours: 24,
+  };
+  await db
+    .prepare('INSERT INTO "dojang-core_school_settings"(id,config) VALUES(1,?)')
+    .bind(JSON.stringify(school))
+    .run();
+  await db
+    .prepare(
+      `INSERT INTO "dojang-core_ranks"(name,public_id) VALUES('Azul · 4.º Gup',?)`,
+    )
+    .bind(randomBytes(16).toString("hex"))
+    .run();
+  await db
+    .prepare(
+      `INSERT INTO "dojang-core_persons"(firstName,lastName,currentRank,birthDate,public_id) SELECT 'Lucía','López',id,'2012-02-29',? FROM "dojang-core_ranks" LIMIT 1`,
+    )
+    .bind(randomBytes(16).toString("hex"))
+    .run();
   for (const engine of [webkit, chromium]) {
     const browser = await engine.launch();
     try {
@@ -128,7 +159,7 @@ export async function checkAuthenticator(db, origin) {
         .allTextContents();
       assert.ok(backups.length > 0);
       await click("Ya guardé mis códigos");
-      await screen("Logged in");
+      await screen("Carné de estudiante");
       assert.equal(
         (
           await db
@@ -147,10 +178,31 @@ export async function checkAuthenticator(db, origin) {
       await click("Usar un código de recuperación");
       await code.fill(backups[0]);
       await click("Verificar código");
-      await screen("Logged in");
+      await screen("Carné de estudiante");
+      await page.getByLabel("Buscar estudiante").fill("López");
+      await page.getByLabel("Formato de impresión").selectOption("letter");
+      const link = page.getByRole("link", { name: "Descargar carné" });
+      await link.waitFor();
+      const href = await link.getAttribute("href");
+      assert.match(href, /^\/files\/card\/JDK-[0-9A-Z]{8}\?format=letter$/);
+      const download = await page.request.get(origin + href);
+      assert.equal(download.status(), 200);
+      assert.match(download.headers()["content-type"], /application\/pdf/);
+      const { extractText } = await import("unpdf");
+      const { text } = await extractText(new Uint8Array(await download.body()));
+      assert.equal(text.length, 2);
+      assert.match(text[0], /Lucía/);
+      assert.match(text[1], /Fecha de emisión/);
+      await screen("Carné de estudiante");
+      await page.screenshot({
+        fullPage: true,
+        path: ".cloudflare/trazo-" + engine.name() + ".png",
+      });
+      await click("Cerrar sesión");
+      await page.locator("main.login input[name=email]").waitFor();
       console.log(
         engine.name(),
-        "QR scan, enrollment, recovery and sign-in passed",
+        "QR scan, enrollment, recovery, sign-in, card download and sign-out passed",
       );
     } finally {
       await browser.close();
