@@ -1,4 +1,4 @@
-import { type Context, z, allow, rows, office } from "../../../core";
+import { type Context, z, allow, rows, isAdmin } from "../../../core";
 import { publicId } from "../../../identity";
 import { range, order, dates } from "../../../browse";
 import { examInfo, onPanel } from "../../../exam";
@@ -11,7 +11,7 @@ export async function examinationsList(
   c: Context,
   i: z.output<typeof examinationsListInput>,
 ) {
-  allow(c, "staff", "coach");
+  allow(c, "coach");
   return (
     await rows(
       c,
@@ -21,7 +21,7 @@ export async function examinationsList(
       i.seriesId ?? null,
       i.state ?? null,
       i.state ?? null,
-      Number(office(c)),
+      Number(isAdmin(c)),
       c.userId,
       i.limit + 1,
       c.position ?? 0,

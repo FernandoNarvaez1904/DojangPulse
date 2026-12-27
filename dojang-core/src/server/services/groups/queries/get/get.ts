@@ -6,7 +6,7 @@ export async function groupsGet(
   c: Context,
   input: z.output<typeof groupsGetInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "groups", input.id) };
 
   return one(c, "SELECT * FROM @groups WHERE id=?", i.id);

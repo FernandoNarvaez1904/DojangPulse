@@ -8,8 +8,8 @@ export async function milestonesList(
   c: Context,
   i: z.output<typeof milestonesListInput>,
 ) {
-  allow(c, "staff", "coach", "student", "guardian");
-  if (i.archived) allow(c, "staff");
+  allow(c, "coach", "student", "guardian");
+  if (i.archived) allow(c);
   return rows(
     c,
     `SELECT * FROM @milestone WHERE (archived_at IS NOT NULL)=? ORDER BY name ${order(i.sort)},public_id LIMIT ? OFFSET ?`,

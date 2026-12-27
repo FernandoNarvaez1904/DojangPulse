@@ -15,7 +15,7 @@ export async function milestonesAward(
 ) {
   allow(c, "coach");
   const p = await person(c, i.studentId);
-  await assigned(c, p, true);
+  await assigned(c, p);
   const rule = await activeRule(c, i.milestoneId),
     { period, zone } = await completedPeriod(c, rule, i.periodEnd);
   return issueBadges(c, rule, period, zone, { person: p, reason: i.reason });

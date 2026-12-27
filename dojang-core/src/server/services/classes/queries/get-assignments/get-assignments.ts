@@ -6,7 +6,7 @@ export async function classesGetAssignments(
   c: Context,
   i: z.output<typeof classesGetAssignmentsInput>,
 ) {
-  allow(c, "staff", "coach");
+  allow(c, "coach");
 
   const s = await lesson(c, i.classId);
   const groups = await rows(

@@ -18,7 +18,7 @@ export async function enrollmentCreate(
   c: Context,
   input: z.output<typeof enrollmentCreateInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, groupId: await resolveId(c, "groups", input.groupId) };
 
   const p = await person(c, i.studentId);

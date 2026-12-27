@@ -9,7 +9,7 @@ export async function billingGetTransactions(
   c: Context,
   i: z.output<typeof billingGetTransactionsInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
 
   const p = await person(c, i.studentId),
     sort = order(i.sort);

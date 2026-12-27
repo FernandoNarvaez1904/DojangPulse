@@ -1,4 +1,5 @@
-import { publicId, resolveId } from "../../../identity";
+import { rankCode } from "../../../../../ranks";
+import { resolveId } from "../../../identity";
 import {
   type Context,
   allow,
@@ -21,7 +22,7 @@ export const instructorsCreateInput = z.strictObject({
   phone: name.optional(),
   email: z.email().optional(),
   address: name.optional(),
-  rankId: publicId,
+  rankId: rankCode,
 });
 export async function instructorsCreate(
   c: Context,

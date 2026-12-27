@@ -6,7 +6,7 @@ import { cycleDate } from "../src/server/services/exam-calendar.ts";
 
 export async function examinations({
   admin,
-  staff,
+
   api,
   student,
   coach,
@@ -49,7 +49,7 @@ export async function examinations({
   assert.equal(cycleDate("2028-01-31", 1, 2), "2028-02-29");
   assert.equal(cycleDate("2028-01-31", 1, 3), "2028-03-31");
   const plan = { name: "Ciclo", firstDate: date, intervalMonths: 4 };
-  await assert.rejects(staff.examinations.createSeries(plan));
+  await assert.rejects(coach.examinations.createSeries(plan));
   const { id: seriesId } = await exams.createSeries(plan);
   await assert.rejects(exams.createSeries(plan));
   assert.equal((await exams.listSeries({})).items[0].id, seriesId);
@@ -153,13 +153,13 @@ export async function examinations({
   );
   const reg = { examId, studentId, to, membershipId: member.id };
   await assert.rejects(exams.register({ ...reg, membershipId: undefined }));
-  const { feeId } = await staff.examinations.register(reg);
+  const { feeId } = await admin.examinations.register(reg);
   await assert.rejects(exams.register(reg));
   assert.equal(
     (await first("SELECT count(*) n FROM @fee WHERE source LIKE 'exam:%'")).n,
     1,
   );
-  assert.equal((await staff.fees.get({ id: feeId })).outstanding, 2400);
+  assert.equal((await admin.fees.get({ id: feeId })).outstanding, 2400);
   await admin.fees.generate({
     membershipId: member.id,
     period: date.slice(0, 7),
@@ -174,7 +174,7 @@ export async function examinations({
     ).n,
     2,
   );
-  const receipt = await staff.payments.record({
+  const receipt = await admin.payments.record({
     feeId,
     method: "cash",
     amount: 2400,
@@ -182,7 +182,7 @@ export async function examinations({
   });
   assert.ok(
     (
-      await staff.receipts.get({ studentId, receiptId: receipt.receiptId })
+      await admin.receipts.get({ studentId, receiptId: receipt.receiptId })
     ).source.startsWith("exam:"),
   );
   await assert.rejects(exams.cancel({ examId, revision: 1, reason }));
@@ -270,7 +270,7 @@ export async function examinations({
   assert.equal(
     (await first("SELECT currentRank FROM @persons WHERE user_id='student'"))
       .currentRank,
-    (await first("SELECT id FROM @ranks WHERE public_id=?", to)).id,
+    (await first("SELECT id FROM @ranks WHERE code=?", to)).id,
   );
   await assert.rejects(
     api("guardian", "unlinked").me.getExaminations({ studentId }),
@@ -315,7 +315,7 @@ export async function examinations({
   const cancelledFee = await exams.register({ ...reg, examId: unpaid.id });
   await exams.cancel({ examId: unpaid.id, revision: 1, reason });
   assert.equal(
-    (await staff.fees.get({ id: cancelledFee.feeId })).outstanding,
+    (await admin.fees.get({ id: cancelledFee.feeId })).outstanding,
     0,
   );
   const failed = await exams.create({ date, name: "Segundo examen", rubric });
@@ -334,13 +334,9 @@ export async function examinations({
 // one missed cycle, then today's upcoming exam. A one-off also occurs today.
 export async function twoCyclePromotion({ admin, teacher, profile, sql }) {
   const ranks = (await admin.ranks.list({ limit: 100 })).items;
-  const blue = await admin.ranks.create({ name: "Blue" });
-  const red = await admin.ranks.create({ name: "Red" });
-  const black = await admin.ranks.create({ name: "Black" });
-  await admin.ranks.reorder({
-    order: [...ranks.map((r) => r.id), blue.id, red.id, black.id],
-  });
+  const [blue, red, black] = ranks.slice(6, 9);
   const { studentId } = await admin.students.create({
+    membership: { plan: "Monthly", fee: 1000, start: "2026-01-01" },
     ...profile,
     rankId: blue.id,
     firstName: "Cycle",

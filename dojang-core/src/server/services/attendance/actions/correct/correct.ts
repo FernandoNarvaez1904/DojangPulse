@@ -12,6 +12,6 @@ export async function attendanceCorrect(
   c: Context,
   i: z.output<typeof attendanceCorrectInput>,
 ) {
-  allow(c, "coach", "staff");
+  allow(c, "coach");
   return correct(c, i);
 }

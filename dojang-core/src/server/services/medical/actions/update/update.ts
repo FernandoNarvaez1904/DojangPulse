@@ -1,6 +1,5 @@
 import {
   type Context,
-  one,
   allow,
   z,
   name,
@@ -20,14 +19,7 @@ export async function medicalUpdate(
   c: Context,
   i: z.output<typeof medicalUpdateInput>,
 ) {
-  allow(c, "staff");
-  if (!c.roles.includes("admin"))
-    await one(
-      c,
-      "SELECT 1 FROM @permission_grant WHERE user_id=? AND permission=?",
-      c.userId,
-      "medical.update",
-    );
+  allow(c);
   return write(c, "medical.update", i.studentId, [
     stmt(
       c,

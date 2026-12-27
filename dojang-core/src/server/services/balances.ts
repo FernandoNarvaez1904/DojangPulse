@@ -1,3 +1,4 @@
+import { permitted, permissionsFor } from "../api/policy";
 import { Temporal } from "@js-temporal/polyfill";
 import { type Context, settings, rows, z, student } from "./core";
 import { range, dates, order } from "./browse";
@@ -25,13 +26,17 @@ export async function balances(
 ) {
   const { cutoff } = await billingClock(c);
   const sort = order(i.sort);
+  const showName =
+    personId === null &&
+    permitted(c.roles, "students.list", await permissionsFor(c));
   return rows(
     c,
-    `SELECT b.*,r.student_id,m.currency,(b.outstanding>0 AND b.due_on<?) overdue
+    `SELECT b.*,r.student_id,m.currency,CASE WHEN ? THEN (SELECT firstName||' '||lastName FROM @persons WHERE id=m.person_id) END studentName,(b.outstanding>0 AND b.due_on<?) overdue
  FROM @balance b JOIN @membership m ON m.id=b.membership_id JOIN @registration r ON r.person_id=m.person_id
  WHERE (? IS NULL AND b.outstanding>0 OR m.person_id=?) AND b.due_on BETWEEN ? AND ?
  AND (?=0 OR (b.outstanding>0 AND b.due_on<?))
  ORDER BY b.due_on ${sort},b.id ${sort} LIMIT ? OFFSET ?`,
+    Number(showName),
     cutoff,
     personId,
     personId,

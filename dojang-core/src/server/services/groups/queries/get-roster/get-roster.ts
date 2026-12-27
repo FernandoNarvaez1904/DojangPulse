@@ -9,7 +9,7 @@ export async function groupsGetRoster(
   c: Context,
   input: z.output<typeof groupsGetRosterInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, groupId: await resolveId(c, "groups", input.groupId) };
 
   return rows(

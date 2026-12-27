@@ -186,24 +186,25 @@ test("D1 constraints and single-school permissions", async (t) => {
   );
   await rpc("groups/create", { name: "Junior", organizationId: "other" }, 400);
   await rpc("groups/create", { name: "Junior" });
-  const [event] =
-    await sql`select record_id,actor_id from "dojang-core_audit_event" where action='groups.create'`;
-  assert.equal(event.actor_id, user.id);
+
   await assert.rejects(setRole("staff"), /last admin/);
   await sql`INSERT INTO "dojang-core_user"(id,name,email,role) VALUES('second','Admin','admin2@example.com','admin')`;
   const permission = {
     userId: user.id,
-    permission: "groups.list",
+    permission: "milestones.list",
     reason: "Training",
   };
-  await setRole("staff");
   const [publicGroup] = (await rpc("groups/list")).json.items;
   const [group] =
     await sql`select id,name from "dojang-core_groups" where public_id=${publicGroup.id}`;
   assert.equal(publicGroup.name, group.name);
   assert.equal(typeof publicGroup.id, "string");
-  assert.equal(event.record_id, group.id);
+
   assert.equal(group.name, "Junior");
+  await setRole("staff");
+  await rpc("groups/list", {}, 403);
+  await rpc("students/list", {}, 403);
+  await setRole("guardian");
   await rpc("groups/create", { name: "Senior" }, 403);
   await rpc("v1/accounts/revokePermission", permission, 403);
   const adminSession = await import("../src/server/router.ts");
@@ -227,19 +228,21 @@ test("D1 constraints and single-school permissions", async (t) => {
     (
       await sql`select permission from "dojang-core_permission_grant" where user_id=${user.id}`
     )[0].permission,
-    "deny:groups.list",
+    "deny:milestones.list",
   );
-  await rpc("v1/groups/list", {}, 403);
-  await rpc("groups/list", {}, 403);
+  await rpc("v1/milestones/list", {}, 403);
+  await rpc("milestones/list", {}, 403);
   assert.ok(
     !(await rpc("v1/me/getPermissions")).json.operations.includes(
-      "groups.list",
+      "milestones.list",
     ),
   );
   await admin.accounts.grantPermission(permission);
-  await rpc("v1/groups/list");
+  await rpc("v1/milestones/list");
   assert.ok(
-    (await rpc("v1/me/getPermissions")).json.operations.includes("groups.list"),
+    (await rpc("v1/me/getPermissions")).json.operations.includes(
+      "milestones.list",
+    ),
   );
   await assert.rejects(
     admin.accounts.grantPermission({
@@ -251,18 +254,15 @@ test("D1 constraints and single-school permissions", async (t) => {
     admin.accounts.revokePermission({ ...permission, userId: "second" }),
   );
   await rpc("v1/medical/get", { studentId: "JDK-7K3M9X2Q" }, 403);
-  await admin.accounts.grantPermission({
-    ...permission,
-    permission: "medical.read",
-  });
-  assert.ok(
-    (await rpc("v1/me/getPermissions")).json.operations.includes("medical.get"),
+  await assert.rejects(
+    admin.accounts.invite({
+      role: "staff",
+      email: "retired@example.test",
+      verified: true,
+    }),
+    { code: "BAD_REQUEST" },
   );
-  await admin.accounts.revokePermission({
-    ...permission,
-    permission: "medical.read",
-  });
-  await rpc("v1/medical/get", { studentId: "JDK-7K3M9X2Q" }, 403);
+  await setRole("admin");
   await sql`insert into "dojang-core_groups"(name) values('Extra')`;
   const firstPage = (await rpc("v1/groups/list", { limit: 1 })).json;
   assert.deepEqual(firstPage.items, [publicGroup]);
@@ -274,12 +274,8 @@ test("D1 constraints and single-school permissions", async (t) => {
   await rpc("v1/ranks/list", { cursor }, 400);
   await assert.rejects(admin.groups.list({ cursor }), { code: "BAD_REQUEST" });
   await rpc("v1/groups/list", { cursor: cursor.slice(2) }, 400);
-  await sql`insert into "dojang-core_user"(id,name,email,role) values('temporary','Demo','temporary@example.test','staff,coach')`;
-  for (const grant of [
-    "medical.read",
-    "medical.update",
-    "promotions.approve",
-  ]) {
+  await sql`insert into "dojang-core_user"(id,name,email,role) values('temporary','Demo','temporary@example.test','coach')`;
+  for (const grant of ["promotions.approve"]) {
     await admin.accounts.grantPermission({
       ...permission,
       userId: "temporary",
@@ -295,17 +291,6 @@ test("D1 constraints and single-school permissions", async (t) => {
     (
       await sql`select count(*) n from "dojang-core_permission_grant" where user_id='temporary'`
     )[0].n,
-    2,
-  );
-  await admin.accounts.revokeRole({
-    id: "temporary",
-    role: "staff",
-    reason: "Assignment ended",
-  });
-  assert.equal(
-    (
-      await sql`select count(*) n from "dojang-core_permission_grant" where user_id='temporary'`
-    )[0].n,
     0,
   );
 
@@ -314,12 +299,36 @@ test("D1 constraints and single-school permissions", async (t) => {
   cookie = "";
   await rpc("groups/list", {}, 401);
   const [white] =
-    await sql`insert into "dojang-core_ranks"(name) values ('White') returning id`;
+    await sql`select id from "dojang-core_ranks" where code='GUP_10'`;
+  await assert.rejects(
+    sql`insert into "dojang-core_ranks"(name) values ('New')`,
+    /Immutable Taekwondo rank/,
+  );
+  await assert.rejects(
+    sql`update "dojang-core_ranks" set name='New' where code='GUP_10'`,
+    /Immutable Taekwondo rank/,
+  );
   const person = (rankId, coach) =>
     sql`insert into "dojang-core_persons" ("firstName","lastName","birthDate","currentRank","isCoach") values('Sam','Test','2000-01-01',${rankId},${coach}) returning id`;
 
   const [coach] = await person(white.id, true);
-  const [student] = await person(white.id, false);
+  await assert.rejects(person(white.id, false), /FOREIGN KEY|internal error/i);
+  const [inserted] = await client.batch([
+    client
+      .prepare(
+        `INSERT INTO "dojang-core_persons"(firstName,lastName,birthDate,currentRank) VALUES ('Sam','Test','2000-01-01',?) RETURNING id`,
+      )
+      .bind(white.id),
+    client.prepare(
+      `INSERT INTO "dojang-core_membership"(public_id,person_id,plan,monthly_fee_minor,currency,starts_on) SELECT initial_membership,id,'Regular',3500,'USD','2025-01-01' FROM "dojang-core_persons" WHERE isCoach=0 ORDER BY id`,
+    ),
+  ]);
+  const student = inserted.results[0];
+  await assert.rejects(
+    sql`DELETE FROM "dojang-core_membership" WHERE person_id=${student.id}`,
+    /FOREIGN KEY|internal error/i,
+  );
+
   const enroll = () =>
     sql`insert into "dojang-core_personGroup" ("personId","groupId") values (${student.id},${group.id})`;
   await enroll();
@@ -337,7 +346,7 @@ test("D1 constraints and single-school permissions", async (t) => {
   await assert.rejects(mark("absent"), /UNIQUE/);
   await assert.rejects(
     sql`delete from "dojang-core_ranks" where id=${white.id}`,
-    /FOREIGN KEY/,
+    /Immutable Taekwondo rank/,
   );
   assert.equal(
     (await sql`select status from "dojang-core_attendance"`)[0].status,
@@ -452,10 +461,70 @@ test("school upgrade preserves records and assigns stable random school IDs", as
   await migrate("0003_operations.sql");
   await migrate("0004_admin_mfa.sql");
   await migrate("0005_permanent_public_ids.sql");
+  await run(
+    `INSERT INTO "dojang-core_tournament"(name,date) VALUES('Winter','2026-01-01')`,
+  );
+  await run(
+    `INSERT INTO "dojang-core_competitionResult"(tournament_id,person_id,category) VALUES(1,2,'Junior')`,
+  );
+  await run(
+    `INSERT INTO "dojang-core_user"(id,name,email,role) VALUES('office','Office','office@example.test','staff')`,
+  );
+  await run(
+    `INSERT INTO "dojang-core_permission_grant" VALUES('office','deny:tournaments.get'),('office','deny:competitions.recordResult'),('office','deny:me.getCompetitions'),('office','deny:contacts.get')`,
+  );
+  await run(
+    `INSERT INTO "dojang-core_user"(id,name,email,role) VALUES('mixed','Mixed','mixed@example.test','guardian,staff,coach')`,
+  );
+  await run(
+    `INSERT INTO "dojang-core_invitation"(id,email,role,token_hash,expires) VALUES('old','old@example.test','staff','old',123)`,
+  );
   for (const file of readdirSync("migrations")
     .filter((f) => f.endsWith(".sql") && f >= "0006")
-    .sort())
+    .sort()) {
+    if (!file.startsWith("0013_")) {
+      await migrate(file);
+      continue;
+    }
+    const legacy =
+      'SELECT id,public_id FROM "dojang-core_ranks" WHERE id IN (1,2) ORDER BY id';
+    const before = await run(legacy);
+    await run(`UPDATE "dojang-core_ranks" SET name='Unknown belt' WHERE id=2`);
+    await assert.rejects(migrate(file), /business_conflict|CHECK/i);
+    await run(`UPDATE "dojang-core_ranks" SET name='Blanco' WHERE id=2`);
+    await assert.rejects(migrate(file), /UNIQUE/i);
+    await run(`UPDATE "dojang-core_ranks" SET name='Yellow' WHERE id=2`);
     await migrate(file);
+    assert.deepEqual(await run(legacy), before);
+    assert.deepEqual(
+      await run(
+        'SELECT code FROM "dojang-core_ranks" WHERE id IN (1,2) ORDER BY id',
+      ),
+      [{ code: "GUP_10" }, { code: "GUP_8" }],
+    );
+  }
+  assert.deepEqual(
+    await run(
+      `SELECT role FROM "dojang-core_user" WHERE id IN ('mixed','office') ORDER BY id`,
+    ),
+    [{ role: "guardian,coach" }, { role: "user" }],
+  );
+  assert.deepEqual(
+    await run(`SELECT state FROM "dojang-core_invitation" WHERE id='old'`),
+    [{ state: "revoked" }],
+  );
+  assert.deepEqual(
+    await run(
+      `SELECT permission FROM "dojang-core_permission_grant" WHERE user_id='office'`,
+    ),
+    [{ permission: "deny:contacts.get" }],
+  );
+  assert.deepEqual(
+    await run(
+      "SELECT name FROM sqlite_schema WHERE name IN ('dojang-core_audit_event','dojang-core_audit_context','dojang-core_entity_version','dojang-core_tournament','dojang-core_competitionResult') OR (type='trigger' AND (sql LIKE '%dojang-core_audit_%' OR sql LIKE '%dojang-core_entity_version%'))",
+    ),
+    [],
+  );
   assert.deepEqual(
     await run('SELECT source,amount_minor FROM "dojang-core_fee"'),
     [{ source: "monthly", amount_minor: 5000 }],

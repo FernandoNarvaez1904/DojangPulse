@@ -1,3 +1,4 @@
+import { rankCode } from "../../ranks";
 import { metric, windowUnit } from "../services/milestone";
 import { rubric } from "../services/exam";
 import { z, schoolInput, student } from "../services/core";
@@ -14,6 +15,16 @@ export function list<T extends z.ZodType>(row: T) {
   return z.object({ items: z.array(row), nextCursor: text.nullable() });
 }
 export const settings = schoolInput;
+export const portalContext = schoolInput
+  .pick({
+    name: true,
+    timezone: true,
+    locale: true,
+    currency: true,
+    precision: true,
+    correctionHours: true,
+  })
+  .extend({ coachId: student.nullable() });
 export const profile = z.object({
     id: text,
     name: text,
@@ -31,7 +42,7 @@ export const group = created.extend({ name: text }),
   studentName = person.extend({ firstName: text, lastName: text }),
   summary = studentName.extend({
     archivedAt: nullableNumber.optional(),
-    currentRank: publicId,
+    currentRank: rankCode,
     revision: num,
   }),
   details = summary.extend({
@@ -42,7 +53,22 @@ export const group = created.extend({ name: text }),
     phone: optionalText,
     address: optionalText,
   });
-export const card = studentName.extend({ barcode: text, qr: text });
+export const directoryStudent = summary.extend({
+  rankName: optionalText,
+  groupNames: optionalText,
+});
+export const familyStudent = studentName.extend({
+  rankName: text,
+  self: flag,
+  dependent: flag,
+  adult: flag,
+});
+export const card = studentName.extend({
+  barcode: text,
+  qr: text,
+  url: z.url(),
+  rankName: text,
+});
 export const contact = group.extend({
     revision: num,
     phone: optionalText,
@@ -55,8 +81,18 @@ export const contact = group.extend({
     guardian: flag,
     emergency: flag,
   }),
-  emergency = z.object({ allergies: optionalText, instructions: optionalText }),
-  medical = emergency.extend({ conditions: optionalText });
+  medical = z.object({
+    allergies: optionalText,
+    instructions: optionalText,
+    conditions: optionalText,
+  }),
+  emergency = medical
+    .omit({ conditions: true })
+    .extend({
+      contactName: optionalText,
+      phone: optionalText,
+      relationship: optionalText,
+    });
 export const session = created.extend({
     revision: num,
     startTime: num,
@@ -68,6 +104,10 @@ export const session = created.extend({
     scheduleId: publicId.nullable(),
     reason: optionalText,
   });
+export const namedSession = session.extend({
+  groupNames: optionalText,
+  coachName: optionalText,
+});
 const dates = { startsOn: text, endsOn: optionalText },
   timing = z.object({
     ...dates,
@@ -88,6 +128,8 @@ export const schedule = timing.extend({
     removedAt: nullableNumber,
   });
 export const roster = studentName.extend({
+    nextRankId: rankCode.nullable(),
+    alternateRankId: rankCode.nullable(),
     status: optionalText,
     method: optionalText,
     revision: nullableNumber,
@@ -100,7 +142,6 @@ export const roster = studentName.extend({
     reason: text,
     recordedAt: num,
   }),
-  classQr = z.object({ token: text, url: text, expiresAt: num }),
   mark = person.extend({
     status: text,
     result: z.enum(["recorded", "already_recorded"]),
@@ -108,10 +149,11 @@ export const roster = studentName.extend({
   bulk = z.object({ count: num }),
   attendance = z.object({ classId: publicId, startTime: num, status: text });
 const links = {
-  prevRankId: publicId.nullable(),
-  nextRankId: publicId.nullable(),
+  prevRankId: rankCode.nullable(),
+  nextRankId: rankCode.nullable(),
 };
 export const rank = group.extend({
+    id: rankCode,
     ...links,
     revision: num,
     archivedAt: nullableNumber,
@@ -119,7 +161,7 @@ export const rank = group.extend({
   requirement = group.extend({
     revision: num,
     archivedAt: nullableNumber,
-    rankId: publicId,
+    rankId: rankCode,
     levelNeeded: num,
     isTimeRequired: flag,
     unit: text,
@@ -138,8 +180,8 @@ export const rank = group.extend({
     recordedAt: num,
   });
 export const eligibility = z.object({
-  from: publicId,
-  to: publicId,
+  from: rankCode,
+  to: rankCode,
   eligible: flag,
   minimumCycles: num,
   cyclesReached: num,
@@ -158,8 +200,8 @@ export const eligibility = z.object({
 const promotionBase = created.extend({
   examId: publicId.nullable(),
   finalScore: z.number().nullable(),
-  fromRank: publicId,
-  toRank: publicId,
+  fromRank: rankCode,
+  toRank: rankCode,
   success: flag,
   recordedAt: num,
 });
@@ -170,22 +212,6 @@ export const promotion = promotionBase.extend({
     correction: optionalText,
   }),
   myPromotion = promotionBase.extend({ corrected: flag });
-export const tournament = group.extend({
-  revision: num,
-  archivedAt: nullableNumber,
-  location: optionalText,
-  date: text,
-});
-const result = created.extend({
-  tournamentId: publicId,
-  category: text,
-  place: nullableNumber,
-});
-export const competition = result.extend({
-    studentId: student,
-    observations: optionalText,
-  }),
-  myCompetition = result.extend({ name: text, date: text });
 const terms = z.object({
   ...dates,
   plan: text,
@@ -214,7 +240,11 @@ export const generated = created.extend({ amountMinor: num }).nullable(),
     amountMinor: num,
     outstanding: num,
   }),
-  outstanding = fee.extend({ studentId: student, currency: text }),
+  outstanding = fee.extend({
+    studentId: student,
+    currency: text,
+    studentName: optionalText,
+  }),
   statement = fee.extend({ currency: text }),
   balance = z.object({ currency: text, outstanding: num }),
   billing = balance.extend({ fees: num });
@@ -247,34 +277,9 @@ export const payment = transaction.extend({ feeId: publicId }),
     method: text,
     time: num,
   });
-export const event = z.object({
-  actorId: optionalText,
-  action: text,
-  operationId: optionalText,
-  requestId: optionalText,
-  subject: optionalText,
-  reason: optionalText,
-  recordedAt: num,
-});
-export const version = created.extend({
-  kind: text,
-  subject: publicId,
-  snapshot: z.union([
-    z.object({ name: text, ...links, archivedAt: nullableNumber }),
-    requirement
-      .omit({ id: true, isTimeRequired: true, revision: true })
-      .extend({ archivedAt: nullableNumber }),
-    terms,
-    timing,
-  ]),
-  actor: optionalText,
-  recordedAt: num,
-});
-
 export const rosterEvent = list(roster).extend({
   revision: z.number().int(),
   state: z.string(),
-  windowOpen: z.boolean(),
 });
 
 export const groupRecord = group.extend({
@@ -334,12 +339,6 @@ export const ledger = z.object({
   actor: optionalText,
   recordedAt: num,
 });
-export const jobs = z.object({
-  kind: text,
-  pending: num,
-  exhausted: num,
-  oldestPendingAt: nullableNumber,
-});
 export const imported = z.object({ studentIds: z.array(student) });
 export const billingBatch = z.object({ generated: num, skipped: num });
 
@@ -358,8 +357,8 @@ export const exam = examBase.extend(examOptions),
     endDate: z.iso.date().nullable(),
   }),
   examRule = z.object({
-    fromRank: publicId,
-    toRank: publicId,
+    fromRank: rankCode,
+    toRank: rankCode,
     minimumCycles: num,
     revision: num,
   }),
@@ -376,8 +375,8 @@ export const exam = examBase.extend(examOptions),
     recordedAt: num,
   });
 const examResult = {
-  fromRank: publicId,
-  toRank: publicId,
+  fromRank: rankCode,
+  toRank: rankCode,
   success: flag.nullable(),
   corrected: flag,
   promotionId: publicId.nullable(),

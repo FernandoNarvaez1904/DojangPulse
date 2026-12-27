@@ -6,7 +6,7 @@ export async function schedulesGenerate(
   c: Context,
   input: z.output<typeof schedulesGenerateInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "schedule", input.id) };
 
   await expand(c, i.id);

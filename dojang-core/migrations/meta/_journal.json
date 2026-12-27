@@ -85,6 +85,41 @@
       "when": 1798154229358,
       "tag": "0011_examination_credit",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798352123734,
+      "tag": "0012_remove_audit_and_tournaments",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798352404351,
+      "tag": "0013_fixed_tkd_ranks",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798353261910,
+      "tag": "0014_retire_office_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1798354309612,
+      "tag": "0015_remove_class_qr",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1798354374063,
+      "tag": "0016_student_membership_card",
+      "breakpoints": true
     }
   ]
 }

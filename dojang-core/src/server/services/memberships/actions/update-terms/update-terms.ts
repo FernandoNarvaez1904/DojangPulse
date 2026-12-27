@@ -21,7 +21,7 @@ export async function membershipsUpdateTerms(
   c: Context,
   input: z.output<typeof membershipsUpdateTermsInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "membership", input.id) };
 
   const s = await settings(c);

@@ -8,7 +8,7 @@ export async function guardiansGetStudents(
   c: Context,
   input: z.output<typeof guardiansGetStudentsInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = {
     ...input,
     contactId: await resolveId(c, "contacts", input.contactId),

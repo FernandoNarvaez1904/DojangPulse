@@ -13,7 +13,7 @@ export async function studentsRestore(
   c: Context,
   i: z.output<typeof studentsRestoreInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return write(c, "students.restore", i.studentId, [
     stmt(
       c,

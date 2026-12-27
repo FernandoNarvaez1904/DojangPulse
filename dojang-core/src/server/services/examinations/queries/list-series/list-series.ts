@@ -6,7 +6,7 @@ export async function examinationsListSeries(
   c: Context,
   i: z.output<typeof examinationsListSeriesInput>,
 ) {
-  allow(c, "staff", "coach");
+  allow(c, "coach");
   return (
     await rows(
       c,

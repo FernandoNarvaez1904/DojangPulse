@@ -9,7 +9,7 @@ export async function membershipsEnd(
   c: Context,
   input: z.output<typeof membershipsEndInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "membership", input.id) };
 
   return write(c, "memberships.end", input.id, [

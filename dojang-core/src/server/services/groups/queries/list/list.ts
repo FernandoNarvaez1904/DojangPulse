@@ -5,7 +5,7 @@ export async function groupsList(
   c: Context,
   i: z.output<typeof groupsListInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const direction = order(i.sort);
   const sortBy = i.sortBy === "name" ? "p.name COLLATE NOCASE" : "p.id";
   return rows(

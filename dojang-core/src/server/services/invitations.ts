@@ -29,7 +29,7 @@ export async function accept(
   const hash = await digest(input.token);
   const invite = await one(
     c,
-    "SELECT * FROM @invitation WHERE state='pending' AND expires>? AND token_hash=?",
+    "SELECT * FROM @invitation WHERE role IN ('admin','coach','student','guardian') AND state='pending' AND expires>? AND token_hash=?",
     Date.now(),
     hash,
   );

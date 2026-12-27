@@ -1,3 +1,4 @@
+import { seedPortal, checkPortal } from "./check-portal.mjs";
 import assert from "node:assert/strict";
 import { randomBytes, createHash } from "node:crypto";
 import { chromium, webkit } from "playwright-core";
@@ -24,32 +25,22 @@ export async function checkAuthenticator(db, origin) {
     .prepare('INSERT INTO "dojang-core_school_settings"(id,config) VALUES(1,?)')
     .bind(JSON.stringify(school))
     .run();
-  await db
-    .prepare(
-      `INSERT INTO "dojang-core_ranks"(name,public_id) VALUES('Azul · 4.º Gup',?)`,
-    )
-    .bind(randomBytes(16).toString("hex"))
-    .run();
-  await db
-    .prepare(
-      `INSERT INTO "dojang-core_persons"(firstName,lastName,currentRank,birthDate,public_id) SELECT 'Lucía','López',id,'2012-02-29',? FROM "dojang-core_ranks" LIMIT 1`,
-    )
-    .bind(randomBytes(16).toString("hex"))
-    .run();
-  for (const engine of [webkit, chromium]) {
+  await seedPortal(db);
+  for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     try {
       const phone = engine === webkit;
-      const page = await browser.newPage({
+      const context = await browser.newContext({
         viewport: phone
           ? { width: 390, height: 844 }
           : { width: 1366, height: 900 },
         isMobile: phone,
         hasTouch: phone,
       });
-      page.setDefaultTimeout(6500);
+      const page = await context.newPage();
+      page.setDefaultTimeout(8500);
       await page.route(
-        /\/(assets\/[^/]+|trazos\.svg|ji-do-kwan\.png)$/,
+        /\/((assets|photography|icons)\/[^/]+|manifest\.webmanifest|trazos\.svg|ji-do-kwan\.png)$/,
         (route) =>
           route.fulfill({
             path:
@@ -92,7 +83,9 @@ export async function checkAuthenticator(db, origin) {
         await page.evaluate(() => document.fonts.ready);
         assert.ok(
           await page.evaluate(() => {
-            const panel = document.querySelector(".panel, main > h1");
+            const panel = document.querySelector(
+              ".panel, .workspace .canvas, main > h1",
+            );
             const bounds = panel.getBoundingClientRect();
             return (
               bounds.left >= 0 &&
@@ -104,7 +97,7 @@ export async function checkAuthenticator(db, origin) {
         );
       }
       const click = (name) =>
-        page.getByRole("button", { name, exact: true }).click();
+        page.getByRole("button", { name, exact: name !== "Mi cuenta" }).click();
       await screen("Protege tu cuenta");
       await click("Cerrar sesión");
       await login();
@@ -159,7 +152,7 @@ export async function checkAuthenticator(db, origin) {
         .allTextContents();
       assert.ok(backups.length > 0);
       await click("Ya guardé mis códigos");
-      await screen("Logged in");
+      await screen("Alumnos");
       assert.equal(
         (
           await db
@@ -178,20 +171,17 @@ export async function checkAuthenticator(db, origin) {
       await click("Usar un código de recuperación");
       await code.fill(backups[0]);
       await click("Verificar código");
-      await screen("Logged in");
-      assert.equal(
-        await page.locator('input, select, a[href^="/files/card/"]').count(),
-        0,
-      );
+      await screen("Alumnos");
+      assert.equal(await page.locator('a[href^="/files/card/"]').count(), 0);
       await page.goto(origin + "/#class=unused");
       await page.reload();
-      await screen("Logged in");
+      await screen("Alumnos");
       assert.equal(await page.getByText("Confirmar asistencia").count(), 0);
 
-      // Search and PDF download remain available to authorized API clients.
+      // Compare the API and portal with the same student.
       const search = await page.request.post(origin + "/rpc/v1/students/list", {
         headers: { origin },
-        data: { json: { search: "López" } },
+        data: { json: { search: "Lucía" } },
       });
       assert.equal(search.status(), 200);
       const { items } = (await search.json()).json;
@@ -205,11 +195,13 @@ export async function checkAuthenticator(db, origin) {
       assert.equal(text.length, 2);
       assert.match(text[0], /Lucía/);
       assert.match(text[1], /Fecha de emisión/);
+      await checkPortal({ page, email, phone, db, click, origin });
+      await click("Mi cuenta");
       await click("Cerrar sesión");
       await page.locator("main.login input[name=email]").waitFor();
       console.log(
         engine.name(),
-        "Invitation, authenticator QR, recovery, sign-in, API-only student features and sign-out passed",
+        "Invitation, authenticator QR, recovery, sign-in, four portal views, attendance, cards and sign-out passed",
       );
     } finally {
       await browser.close();

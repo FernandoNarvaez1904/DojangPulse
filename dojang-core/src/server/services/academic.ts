@@ -4,13 +4,13 @@ import {
   one,
   rows,
   settings,
-  office,
+  isAdmin,
   fail,
   guard,
   stmt,
 } from "./core";
-export async function assigned(c: Context, p: number, coachOnly = false) {
-  if (c.roles.includes("admin") || (!coachOnly && office(c))) return;
+export async function assigned(c: Context, p: number) {
+  if (isAdmin(c)) return;
   if (!c.roles.includes("coach")) fail("FORBIDDEN");
   await one(
     c,
@@ -35,20 +35,18 @@ export async function eligibility(
 ) {
   const data = await one(
     c,
-    `SELECT p.currentRank,r.nextRankId,
+    `SELECT p.currentRank,
 coalesce((SELECT max(h.recorded_at) FROM @rankPromotion h WHERE h.studentId=p.id AND h.success=1 AND NOT EXISTS(SELECT 1 FROM @promotion_correction pc WHERE pc.promotion_id=h.id) AND h.toRank=p.currentRank),p.created_at) since
-FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=?`,
+FROM @persons p WHERE p.id=?`,
     p,
   );
-  const target = await one(
-    c,
-    "SELECT prevRankId FROM @ranks WHERE id=? AND archived_at IS NULL",
-    to,
-  );
   if (
-    data.currentRank === to ||
-    (data.nextRankId && data.nextRankId !== to) ||
-    (target.prevRankId && target.prevRankId !== data.currentRank)
+    !(await stmt(
+      c,
+      "SELECT 1 FROM @rank_path WHERE source=? AND target=?",
+      Number(data.currentRank),
+      to,
+    ).first())
   )
     fail();
   const time = (await settings(c)).timezone;
@@ -130,8 +128,7 @@ export function promotionGuard(
 ) {
   return guard(
     c,
-    `EXISTS(SELECT 1 FROM @ranks a JOIN @ranks b ON a.id=? AND b.id=? WHERE a.archived_at IS NULL AND b.archived_at IS NULL
-   AND (a.nextRankId IS NULL OR a.nextRankId=b.id) AND (b.prevRankId IS NULL OR b.prevRankId=a.id))
+    `EXISTS(SELECT 1 FROM @rank_path WHERE source=? AND target=?)
    AND (?=0 OR coalesce((${minimum}),0)<=(${reached}))`,
     from,
     to,

@@ -6,7 +6,7 @@ export async function contactsGet(
   c: Context,
   input: z.output<typeof contactsGetInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "contacts", input.id) };
 
   return one(c, "SELECT * FROM @contacts WHERE id=?", i.id);

@@ -9,7 +9,7 @@ export async function classesAssignGroup(
   c: Context,
   input: z.output<typeof classesAssignGroupInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, groupId: await resolveId(c, "groups", input.groupId) };
 
   return write(c, "classes.assignGroup", i.classId, [

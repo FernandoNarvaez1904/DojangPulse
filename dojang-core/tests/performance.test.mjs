@@ -29,9 +29,9 @@ test("D1 benchmark for 1,000 students and a 50-person class", async (t) => {
     );
   }
   const seed = [
-    "INSERT INTO @ranks(name) VALUES('White')",
     "INSERT INTO @persons(firstName,lastName,birthDate,currentRank,isCoach) VALUES('Demo','Coach','1990-01-01',1,1)",
     "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<1000) INSERT INTO @persons(firstName,lastName,birthDate,currentRank) SELECT 'Student',x,'2010-01-01',1 FROM n",
+    "INSERT INTO @membership(public_id,person_id,plan,monthly_fee_minor,currency,starts_on) SELECT initial_membership,id,'Regular',3500,'USD','2025-01-01' FROM @persons WHERE isCoach=0 ORDER BY id",
     "INSERT INTO @classSession(coach_id,start_time,end_time,state) VALUES(1,1000,2000,'active')",
     "INSERT INTO @class_roster(session_id,person_id) SELECT 1,id FROM @persons WHERE isCoach=0 ORDER BY id LIMIT 50",
     "SELECT public_id FROM @classSession",
@@ -47,7 +47,9 @@ test("D1 benchmark for 1,000 students and a 50-person class", async (t) => {
       openDatabase(client),
       {
         api: {
-          getSession: async () => ({ user: { role: "staff", id: "staff" } }),
+          getSession: async () => ({
+            user: { role: "admin", id: "admin", twoFactorEnabled: true },
+          }),
         },
       },
       {

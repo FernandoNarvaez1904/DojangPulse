@@ -13,7 +13,7 @@ export async function studentsArchive(
   c: Context,
   i: z.output<typeof studentsArchiveInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return write(c, "students.archive", i.studentId, [
     stmt(
       c,

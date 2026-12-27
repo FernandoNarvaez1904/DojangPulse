@@ -1,3 +1,7 @@
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
 import { useState } from "react";
 export function PrivateLink({
   token,
@@ -11,7 +15,7 @@ export function PrivateLink({
   return (
     <main className="login">
       <section>
-        <div className="panel">
+        <Card className="panel ring-0">
           <h1>Activar acceso</h1>
           <form
             onSubmit={async (event) => {
@@ -40,13 +44,13 @@ export function PrivateLink({
           >
             {!signedIn && (
               <>
-                <label>
+                <Label>
                   Nombre
-                  <input required name="name" maxLength={100} />
-                </label>
-                <label>
+                  <Input required name="name" maxLength={100} />
+                </Label>
+                <Label>
                   Contraseña
-                  <input
+                  <Input
                     required
                     type="password"
                     autoComplete="new-password"
@@ -54,21 +58,26 @@ export function PrivateLink({
                     minLength={12}
                     maxLength={128}
                   />
-                </label>
+                </Label>
                 <p>
-                  Si ya tienes cuenta, <a href="/">inicia sesión</a> y vuelve a
-                  abrir el enlace.
+                  Si ya tienes cuenta,{" "}
+                  <ButtonLink className="inline min-h-0 underline" href="/">
+                    inicia sesión
+                  </ButtonLink>{" "}
+                  y vuelve a abrir el enlace.
                 </p>
               </>
             )}
-            <button disabled={busy}>Aceptar invitación</button>
+            <Button type="submit" busy={busy}>
+              Aceptar invitación
+            </Button>
             {state && (
               <p role="status">
-                {state} <a href="/">Volver</a>
+                {state} <ButtonLink href="/">Volver</ButtonLink>
               </p>
             )}
           </form>
-        </div>
+        </Card>
       </section>
     </main>
   );

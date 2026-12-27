@@ -21,13 +21,15 @@ large regressions on shared runners. It excludes network latency and real
 authentication.
 The compiler is TypeScript 7. ESLint uses the TypeScript 6 parser API.
 
-To check authenticator setup in mobile WebKit and desktop Chromium, run
+To check authentication and the portal in WebKit and Chromium, run
 `pnpm exec playwright-core install chromium webkit` once, then `pnpm build`
 and `pnpm test:authenticator`. The check uses disposable D1 accounts and
-decodes the QR shown in the browser to verify the sign-in flow.
+decodes the QR shown in the browser to verify the sign-in flow. It also
+checks view selection, student lookup, ID downloads, live attendance and
+the online-only restriction. Use `PORTAL_SHOTS=1 pnpm test:authenticator`
+to capture the fixtures under `.cloudflare/frontend`.
 
-Use a private .dev.vars with BETTER_AUTH_SECRET, INVITATION_SECRET,
-CLASS_QR_SECRET and a
+Use a private .dev.vars with BETTER_AUTH_SECRET, INVITATION_SECRET and a
 localhost BETTER_AUTH_URL. Use independent high-entropy secrets of at least
 32 characters. Development uses simulated bindings. Running pnpm dev does
 not migrate a database. Tests are the reproducible in-memory setup.
@@ -35,18 +37,49 @@ not migrate a database. Tests are the reproducible in-memory setup.
 ## Architecture
 
 The Worker exposes /auth, /rpc/v1, /invite/accept, /files, /version, /health
-and /ready. The remaining paths go to TanStack Start. The portal is login-only
-apart from invitations, recovery, two-factor authentication and sign-out.
-Student search, printable IDs, student QR and barcode generation, and
-student self-check-in are available through the API only.
-There is no public account creation or administrator dashboard.
+and /ready. The remaining paths go to TanStack Start. The Spanish portal at
+`/portal` rechecks Better Auth and loads role-specific modules on demand.
+Registration remains closed. An administrator invites each new user.
+
+## Portal
+
+- Administrators manage students, contacts, groups, classes,
+  memberships, balances and payments. Administrators can also manage staff
+  and change school settings.
+- Coaches see assigned classes and the live roster. They can mark attendance
+  manually or scan the QR or Code 128 on a student card.
+  The roster must be connected before taking attendance. The app never queues
+  offline writes.
+- Students and guardians see linked schedules, history, exams, badges and
+  progress. Guardians and adult students can see financial records. Student
+  cards include the JDK barcode and a public verification QR. Only administrators can download the two-sided PDF.
+- Multi-role users choose a view per sign-in. This choice only affects
+  presentation. The server checks the account's combined permissions and
+  relationships on each operation. Browser query data stays in memory.
+- Use the device's home screen installation option for standalone display.
+  The manifest and icons are public. The app needs a connection to operate.
+
+`src/components/app-shell` owns the session and navigation, `src/client` the
+typed oRPC and Query clients, and `src/modules` the feature screens. Route
+search parameters preserve the section, selected public record and day.
+
+### Portal design system
+
+Sign-in and all four portal views share shadcn/ui with Base UI (`base-nova`).
+Import components from `@/components/ui`. Add a missing primitive with
+`pnpm exec shadcn add <component>` and review its diff to preserve the school
+variants. Keep the semantic colors, font families and radii in
+`src/styles/theme.css` and page layout in the route stylesheets.
+
+Use `Button` for actions, `ButtonLink` for links, `NativeSelect` for device
+pickers and `ConfirmButton` for guarded operations. `Modal` handles focus,
+mobile sheets, desktop dialogs and unsaved edits. Test the shared controls
+with `pnpm test:authenticator` after building.
 
 [Operation inventory](../docs/api.md) and [engineering rules](../AGENTS.md).
 
 Actions own their D1 batches. SQL identifiers marked with @ resolve to the
-school table prefix. Bind every external value as a parameter. The single-row
-audit context exists only inside a write batch. Trigger records inherit
-the operation and actor. Guards fail a whole batch if a precondition fails.
+school table prefix. Bind every external value as a parameter. After successful writes, the Worker logs the action, actor and request ID without field values. Guards fail a whole batch if a precondition fails.
 D1 uses numeric relationships internally. The public contract uses opaque
 string IDs and permanent JDK codes. Read the [v1 migration guide](../docs/api.md)
 before connecting a client.

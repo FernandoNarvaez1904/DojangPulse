@@ -20,8 +20,7 @@ export type Context = Actor & {
   db: Database;
   config: RuntimeConfig;
 };
-export const office = (c: Actor) =>
-  c.roles.some((r) => ["admin", "staff"].includes(r));
+export const isAdmin = (c: Actor) => c.roles.includes("admin");
 export function fail(
   code:
     | "CONFLICT"
@@ -73,46 +72,19 @@ export const guard = (
     ...args,
   );
 type Statement = ReturnType<typeof stmt>;
-export function audit(
-  c: Context,
-  action: string,
-  subject: string,
-  reason: string | null = null,
-  operation = ulid(),
-) {
-  return stmt(
-    c,
-    "INSERT INTO @audit_event(actor_id,action,record_id,operation_id,request_id,subject,reason) VALUES(?,?,0,?,?,?,?)",
-    c.userId,
-    action,
-    operation,
-    c.requestId,
-    subject,
-    reason,
-  );
-}
 export async function write(
   c: Context,
   action: string,
-  subject: string,
+  _subject: string,
   statements: Statement[],
-  reason: string | null = null,
+  _reason: string | null = null,
 ) {
-  const operation = ulid();
   const result = await c.db.$client.batch<Row>([
-    stmt(
-      c,
-      "INSERT INTO @audit_context VALUES(1,?,?,?)",
-      c.userId,
-      c.requestId,
-      operation,
-    ),
     ...statements,
-    audit(c, action, subject, reason, operation),
-    stmt(c, "DELETE FROM @audit_context"),
     stmt(c, "DELETE FROM @write_guard"),
   ]);
-  return result[statements.length]!.results;
+  console.info({ action, actor: c.userId, requestId: c.requestId });
+  return result[statements.length - 1]!.results;
 }
 export async function digest(value: string) {
   return Array.from(
@@ -163,18 +135,18 @@ export async function person(c: Context, code: string) {
   );
 }
 export async function lesson(c: Context, key: string) {
-  allow(c, "staff", "coach");
+  allow(c, "coach");
   return one(
     c,
     `SELECT s.*, coalesce((SELECT revision FROM @attendance_feed WHERE session_id=s.id),0) AS feed_revision FROM @classSession s WHERE public_id=? AND archived_at IS NULL AND (? OR EXISTS(SELECT 1 FROM @persons p WHERE p.user_id=? AND p.isCoach=1 AND p.archived_at IS NULL AND (p.id=s.coach_id OR p.id IN(SELECT coach_id FROM @classInstructor WHERE session_id=s.id))))`,
     key,
-    Number(office(c)),
+    Number(isAdmin(c)),
     c.userId,
   );
 }
 export async function linked(c: Context, code: string, financial = false) {
   const p = await person(c, code);
-  if (office(c)) return p;
+  if (isAdmin(c)) return p;
   if (
     c.roles.includes("guardian") &&
     (await stmt(

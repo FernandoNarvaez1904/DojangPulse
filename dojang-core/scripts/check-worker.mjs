@@ -29,7 +29,6 @@ const mf = new Miniflare(
       BETTER_AUTH_URL: origin,
       INVITATION_SECRET: crypto.randomUUID(),
       BETTER_AUTH_SECRET: crypto.randomUUID(),
-      CLASS_QR_SECRET: crypto.randomUUID(),
       BUILD_SHA: "smoke",
     },
   }),

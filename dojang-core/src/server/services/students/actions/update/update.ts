@@ -28,7 +28,7 @@ export async function studentsUpdate(
   c: Context,
   i: z.output<typeof studentsUpdateInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   if (i.birthDate > new Date().toISOString().slice(0, 10)) fail("BAD_REQUEST");
   return write(c, "students.update", i.studentId, [
     stmt(

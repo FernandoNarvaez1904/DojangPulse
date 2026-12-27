@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] },
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
@@ -13,5 +14,5 @@
     "verbatimModuleSyntax": true,
     "noEmit": true
   },
-  "include": ["workers","src", "vite.config.ts", "cloudflare.config.ts"]
+  "include": ["workers", "src", "vite.config.ts", "cloudflare.config.ts"]
 }

@@ -1,9 +1,8 @@
 import {
   allow,
-  fail,
   guard,
   name,
-  office,
+  isAdmin,
   one,
   person,
   stmt,
@@ -56,12 +55,12 @@ export const onPanel = `EXISTS(SELECT 1 FROM @examiner x JOIN @persons p ON p.id
  WHERE x.exam_id=e.public_id AND p.isCoach=1 AND p.archived_at IS NULL AND p.user_id=?)`;
 
 export async function readExam(c: Context, id: string) {
-  allow(c, "staff", "coach");
+  allow(c, "coach");
   return one(
     c,
     `SELECT e.* FROM @examination e WHERE public_id=? AND (? OR ${onPanel})`,
     id,
-    Number(office(c)),
+    Number(isAdmin(c)),
     c.userId,
   );
 }
@@ -142,13 +141,4 @@ export function voidCharges(
       p,
     ),
   ];
-}
-
-export function validateTransition(from: Row, to: Row) {
-  if (
-    from.id === to.id ||
-    (from.nextRankId && from.nextRankId !== to.id) ||
-    (to.prevRankId && to.prevRankId !== from.id)
-  )
-    fail();
 }

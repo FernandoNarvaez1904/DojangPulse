@@ -25,7 +25,7 @@ export async function schedulesCreate(
   c: Context,
   input: z.output<typeof schedulesCreateInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, groupId: await resolveId(c, "groups", input.groupId) };
 
   const s = await settings(c),

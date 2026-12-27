@@ -26,7 +26,11 @@ export async function instructorsDeactivate(
       p,
       p,
     ),
-    stmt(c, "UPDATE @persons SET isCoach=0 WHERE id=? AND isCoach=1", p),
+    stmt(
+      c,
+      "UPDATE @persons SET isCoach=0,initial_membership=coalesce(initial_membership,(SELECT public_id FROM @membership WHERE person_id=@persons.id ORDER BY starts_on,id LIMIT 1)) WHERE id=? AND isCoach=1",
+      p,
+    ),
     guard(c),
   ]);
 }

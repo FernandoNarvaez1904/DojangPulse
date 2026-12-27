@@ -90,6 +90,7 @@ const recorded = () => timestamp("recorded_at").default(now).notNull();
 export const ranks = createTable(
   "ranks",
   (d) => ({
+    code: text("code"),
     id: id(),
     revision: integer("revision").notNull().default(1),
     publicId: text("public_id"),
@@ -104,7 +105,10 @@ export const ranks = createTable(
       { onDelete: "restrict" },
     ),
   }),
-  (t) => [uniqueIndex("ranks_public").on(t.publicId)],
+  (t) => [
+    uniqueIndex("ranks_public").on(t.publicId),
+    uniqueIndex("rank_code").on(t.code),
+  ],
 );
 
 export const rankRequirement = createTable(
@@ -152,12 +156,17 @@ export const persons = createTable(
     email: text("email"),
     address: text("address"),
     photoKey: text("photo_key"),
+    cardToken: text("card_token"),
+    initialMembership: text("initial_membership").references(
+      (): AnySQLiteColumn => memberships.publicId,
+    ),
     birthDate: d.text("birthDate").notNull(),
   }),
   (t) => [
     uniqueIndex("one_self_profile")
       .on(t.userId)
       .where(sql`${t.userId} IS NOT NULL`),
+    uniqueIndex("card_token_unique").on(t.cardToken),
     uniqueIndex("persons_public").on(t.publicId),
     foreignKey({
       name: "person_rank",
@@ -215,7 +224,6 @@ export const classSession = createTable(
     revision: integer("revision").notNull().default(1),
     publicId: text("public_id"),
     state: text("state").notNull().default("scheduled"),
-    windowId: text("window_id"),
     reason: text("reason"),
     archivedAt: archived(),
     scheduleId: integer("schedule_id").references(() => schedules.id),
@@ -361,22 +369,6 @@ export const rankPromotion = createTable(
     check("different_ranks", sql`${t.fromRank} <> ${t.toRank}`),
     check("different_people", sql`${t.coachId} <> ${t.studentId}`),
   ],
-);
-
-export const auditEvents = createTable(
-  "audit_event",
-  (d) => ({
-    id: id(),
-    operationId: text("operation_id"),
-    requestId: text("request_id"),
-    subject: text("subject"),
-    reason: text("reason"),
-    recordedAt: recorded(),
-    actorId: d.text("actor_id").notNull(),
-    action: d.text().notNull(),
-    recordId: d.integer("record_id").notNull(),
-  }),
-  (t) => [index("audit_event_lookup").on(t.subject, t.id)],
 );
 
 const personRef = () =>
@@ -528,39 +520,6 @@ export const payments = createTable(
     ),
   ],
 );
-export const tournaments = createTable(
-  "tournament",
-  {
-    id: id(),
-    revision: integer("revision").notNull().default(1),
-    publicId: text("public_id"),
-    name: text("name").notNull(),
-    location: text("location"),
-    date: text("date").notNull(),
-    archivedAt: archived(),
-  },
-  (t) => [uniqueIndex("tournament_public").on(t.publicId)],
-);
-export const results = createTable(
-  "competitionResult",
-  {
-    id: id(),
-    publicId: text("public_id"),
-    tournamentId: integer("tournament_id")
-      .notNull()
-      .references(() => tournaments.id),
-    personId: personRef(),
-    category: text("category").notNull(),
-    place: integer("place"),
-    observations: text("observations"),
-  },
-  (t) => [
-    uniqueIndex("competitionResult_public").on(t.publicId),
-    unique().on(t.tournamentId, t.personId, t.category),
-    check("placement", sql`${t.place}>0`),
-  ],
-);
-
 // Generated for each person, independent of enrollment, account and role changes.
 export const registrations = createTable(
   "registration",
@@ -718,14 +677,6 @@ export const outboxEvent = createTable(
   },
   (t) => [index("outbox_event_lookup").on(t.completedAt, t.leaseUntil)],
 );
-export const entityVersion = createTable("entity_version", {
-  id: text("id").primaryKey(),
-  kind: text("kind").notNull(),
-  subject: text("subject").notNull(),
-  snapshot: text("snapshot").notNull(),
-  actor: text("actor"),
-  recordedAt: integer("recorded_at"),
-});
 export const permissionGrant = createTable(
   "permission_grant",
   {
@@ -733,16 +684,6 @@ export const permissionGrant = createTable(
     permission: text("permission"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.permission] })],
-);
-export const auditContext = createTable(
-  "audit_context",
-  {
-    id: integer("id").primaryKey(),
-    actor: text("actor"),
-    requestId: text("request_id"),
-    operationId: text("operation_id"),
-  },
-  (t) => [check("audit_context_0", sql`id=1`)],
 );
 export const membershipTerms = createTable(
   "membership_terms",

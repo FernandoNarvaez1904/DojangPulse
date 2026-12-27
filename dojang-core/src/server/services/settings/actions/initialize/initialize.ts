@@ -2,7 +2,6 @@ import {
   type Context,
   allow,
   z,
-  ulid,
   stmt,
   guard,
   write,
@@ -19,13 +18,5 @@ export async function settingsInitialize(
   return write(c, "settings.initialize", "school", [
     stmt(c, "INSERT INTO @school_settings VALUES(1,?)", value),
     guard(c),
-    stmt(
-      c,
-      "INSERT INTO @entity_version VALUES(?,'settings','school',?,?,?) RETURNING id",
-      ulid(),
-      value,
-      c.userId,
-      Date.now(),
-    ),
   ]);
 }

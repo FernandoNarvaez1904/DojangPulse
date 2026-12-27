@@ -16,7 +16,6 @@ export default defineConfig(() => {
         BETTER_AUTH_URL: bindings.text(url),
         BETTER_AUTH_SECRET: bindings.secret(),
         INVITATION_SECRET: bindings.secret(),
-        CLASS_QR_SECRET: bindings.secret(),
         BUILD_SHA: bindings.text(process.env.GITHUB_SHA ?? "development"),
       },
     },

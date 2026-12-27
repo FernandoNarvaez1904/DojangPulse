@@ -1,8 +1,12 @@
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert } from "@/components/ui/alert";
 import { SecurityForm, type Challenge } from "../security-form";
 import { PrivateLink } from "../private-link";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, type FormEvent } from "react";
-import { ArrowRight, LogOut, Mail } from "lucide-react";
+import { ArrowRight, Mail } from "lucide-react";
 import { PasswordField, PortalPanel } from "../portal-panel";
 
 export const Route = createFileRoute("/")({ component: Portal });
@@ -80,39 +84,19 @@ function Portal() {
     const invite = hash.get("invite");
     if (invite) return <PrivateLink token={invite} signedIn={loggedIn} />;
   }
-  const message = error && <p role="alert">{error}</p>;
-  if (loggedIn)
-    return (
-      <main>
-        <PortalPanel>
-          <h1 lang="en">Logged in</h1>
-          {message}
-          <button
-            className="security-link exit"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await call("/auth/sign-out", {});
-                location.replace("/");
-              })
-            }
-          >
-            <LogOut aria-hidden /> Cerrar sesión
-          </button>
-        </PortalPanel>
-      </main>
-    );
+  const message = error && <Alert variant="destructive">{error}</Alert>;
+  if (loggedIn) return <EnterPortal />;
   return (
     <main className={loggedIn === false ? "login" : ""}>
       <PortalPanel>
         <h1>Iniciar sesión</h1>
         <p>Accede al portal de tu academia.</p>
         <form onSubmit={submit}>
-          <label>
+          <Label>
             Correo electrónico
             <span className="field">
               <Mail aria-hidden="true" />
-              <input
+              <Input
                 name="email"
                 type="email"
                 autoComplete="email"
@@ -120,15 +104,33 @@ function Portal() {
                 required
               />
             </span>
-          </label>
+          </Label>
           <PasswordField />
           {message}
-          <button className="primary" disabled={busy}>
+          <Button type="submit" busy={busy}>
             {busy ? "Conectando…" : "Ingresar"}
             <ArrowRight size={20} />
-          </button>
+          </Button>
         </form>
+        <ButtonLink
+          className="security-link"
+          href="/#recover"
+          onClick={(e) => {
+            e.preventDefault();
+            location.hash = "recover";
+            location.reload();
+          }}
+        >
+          ¿Olvidaste tu contraseña?
+        </ButtonLink>
       </PortalPanel>
     </main>
   );
+}
+
+function EnterPortal() {
+  useEffect(() => {
+    location.replace("/portal");
+  }, []);
+  return <main role="status">Abriendo el portal…</main>;
 }

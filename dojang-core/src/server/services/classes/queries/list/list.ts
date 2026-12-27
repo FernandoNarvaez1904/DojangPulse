@@ -5,6 +5,6 @@ export async function classesList(
   c: Context,
   i: z.output<typeof classesListInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return sessions(c, i, false);
 }

@@ -5,6 +5,6 @@ export async function settingsGet(
   c: Context,
   i: z.output<typeof settingsGetInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return settings(c);
 }

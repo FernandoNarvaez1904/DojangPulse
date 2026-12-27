@@ -18,12 +18,12 @@ export async function classesCancel(
   c: Context,
   i: z.output<typeof classesCancelInput>,
 ) {
-  allow(c, "coach", "staff");
+  allow(c, "coach");
   await lesson(c, i.classId);
   return write(c, "classes.cancel", i.classId, [
     stmt(
       c,
-      "UPDATE @classSession SET revision=revision+1,state='cancelled',window_id=NULL,reason=? WHERE public_id=? AND state IN ('active','scheduled')",
+      "UPDATE @classSession SET revision=revision+1,state='cancelled',reason=? WHERE public_id=? AND state IN ('active','scheduled')",
       i.reason,
       i.classId,
     ),

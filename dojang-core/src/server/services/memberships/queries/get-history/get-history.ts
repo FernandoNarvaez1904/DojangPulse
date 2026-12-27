@@ -9,7 +9,7 @@ export async function membershipsGetHistory(
   c: Context,
   input: z.output<typeof membershipsGetHistoryInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "membership", input.id) };
 
   return rows(

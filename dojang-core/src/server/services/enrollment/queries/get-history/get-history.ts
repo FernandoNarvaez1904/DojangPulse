@@ -16,7 +16,7 @@ export async function enrollmentGetHistory(
   c: Context,
   i: z.output<typeof enrollmentGetHistoryInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return rows(
     c,
     "SELECT * FROM @personGroup WHERE personId=? AND id>? ORDER BY id LIMIT ?",

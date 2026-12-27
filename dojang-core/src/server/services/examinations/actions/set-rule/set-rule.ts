@@ -1,8 +1,9 @@
+import { rankCode } from "../../../../../ranks";
 import { type Context, z, allow, stmt, write, guard } from "../../../core";
-import { publicId, resolveMany } from "../../../identity";
+import { resolveMany } from "../../../identity";
 export const examinationsSetRuleInput = z.strictObject({
-  from: publicId,
-  to: publicId,
+  from: rankCode,
+  to: rankCode,
   minimumCycles: z.number().int().min(0).max(120),
   revision: z.number().int().nonnegative().default(0),
 });
@@ -18,7 +19,7 @@ export async function examinationsSetRule(
   return write(c, "examinations.setRule", i.to, [
     guard(
       c,
-      `EXISTS(SELECT 1 FROM @ranks a JOIN @ranks b ON a.nextRankId=b.id AND b.prevRankId=a.id WHERE a.id=? AND b.id=? AND a.archived_at IS NULL AND b.archived_at IS NULL)`,
+      `EXISTS(SELECT 1 FROM @rank_path WHERE source=? AND target=?)`,
       from,
       to,
     ),

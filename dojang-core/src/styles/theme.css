@@ -1,0 +1,97 @@
+@theme inline {
+  --font-sans: "Manrope Variable", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-action: var(--action);
+  --color-action-foreground: var(--action-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+}
+:root {
+  color-scheme: light;
+  --radius: 0.75rem;
+  --background: #fff;
+  --foreground: #111b31;
+  --card: var(--background);
+  --card-foreground: var(--foreground);
+  --popover: var(--background);
+  --popover-foreground: var(--foreground);
+  --primary: #06369e;
+  --primary-foreground: #fff;
+  --action: #d62119;
+  --action-foreground: #fff;
+  --secondary: #eaf2ff;
+  --secondary-foreground: var(--primary);
+  --muted: #f3f6fa;
+  --muted-foreground: #576579;
+  --accent: var(--secondary);
+  --accent-foreground: var(--primary);
+  --destructive: #ac251b;
+  --warning: #fff0e9;
+  --scheduled: #ffe687;
+  --live: #51ed98;
+  --hero: #0d2145;
+  --success: #e1f7ed;
+  --success-foreground: #11633d;
+  --border: #dee4ed;
+  --input: #b9c5d6;
+  --ring: #1960d6;
+  --chart-1: var(--primary);
+  --chart-2: var(--action);
+  --chart-3: var(--muted-foreground);
+  --chart-4: var(--success-foreground);
+  --chart-5: var(--foreground);
+}
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+  code {
+    @apply font-mono font-medium;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  a:focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot] {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

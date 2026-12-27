@@ -6,7 +6,7 @@ export async function groupsArchive(
   c: Context,
   input: z.output<typeof groupsArchiveInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "groups", input.id) };
 
   return write(c, "groups.archive", input.id, [

@@ -18,7 +18,7 @@ export async function groupsUpdate(
   c: Context,
   input: z.output<typeof groupsUpdateInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "groups", input.id) };
 
   return write(c, "groups.update", input.id, [

@@ -10,7 +10,7 @@ export async function membershipsList(
   c: Context,
   i: z.output<typeof membershipsListInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return rows(
     c,
     `SELECT * FROM @membership WHERE person_id=? AND coalesce(ends_on,'9999-12-31')>=? AND starts_on<=? AND (? IS NULL OR paused=?) ORDER BY starts_on ${order(i.sort)},id ${order(i.sort)} LIMIT ? OFFSET ?`,

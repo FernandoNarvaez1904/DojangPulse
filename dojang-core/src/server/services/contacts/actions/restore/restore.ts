@@ -6,7 +6,7 @@ export async function contactsRestore(
   c: Context,
   input: z.output<typeof contactsRestoreInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "contacts", input.id) };
 
   return write(c, "contacts.restore", input.id, [

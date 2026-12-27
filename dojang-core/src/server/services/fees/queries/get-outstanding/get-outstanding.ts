@@ -5,6 +5,6 @@ export async function feesGetOutstanding(
   c: Context,
   i: z.output<typeof feesGetOutstandingInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return balances(c, i, null);
 }

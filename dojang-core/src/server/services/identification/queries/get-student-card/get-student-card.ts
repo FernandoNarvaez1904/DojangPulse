@@ -1,3 +1,4 @@
+import { cardUrl } from "../../../public-card";
 import { type Context, z, student, one, linked } from "../../../core";
 
 export const identificationGetStudentCardInput = z.strictObject({
@@ -11,11 +12,15 @@ export async function identificationGetStudentCard(
   const { toSVG } = await import("bwip-js/generic");
   const info = await one(
     c,
-    "SELECT firstName,lastName FROM @persons WHERE id=?",
+    "SELECT firstName,lastName,card_token,r.name AS rankName FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=? AND p.isCoach=0 AND p.archived_at IS NULL",
     p,
   );
+  const url = cardUrl(c.config.BETTER_AUTH_URL, info.card_token);
   return {
-    ...info,
+    url,
+    firstName: info.firstName,
+    lastName: info.lastName,
+    rankName: info.rankName,
     studentId: i.studentId,
     barcode: toSVG({
       bcid: "code128",
@@ -23,6 +28,6 @@ export async function identificationGetStudentCard(
       scale: 2,
       height: 12,
     }),
-    qr: toSVG({ bcid: "qrcode", text: i.studentId, scale: 3 }),
+    qr: toSVG({ bcid: "qrcode", text: url, scale: 3 }),
   };
 }

@@ -5,7 +5,7 @@ import {
   fail,
   guard,
   linked,
-  office,
+  isAdmin,
   one,
   person,
   rows,
@@ -53,7 +53,7 @@ export async function activeRule(c: Context, id: string) {
 }
 
 export async function milestoneStudent(c: Context, code: string) {
-  if (c.roles.includes("coach") && !office(c)) {
+  if (c.roles.includes("coach") && !isAdmin(c)) {
     const p = await person(c, code);
     await assigned(c, p);
     return p;

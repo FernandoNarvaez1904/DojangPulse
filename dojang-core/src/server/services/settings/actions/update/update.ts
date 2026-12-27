@@ -2,7 +2,6 @@ import {
   type Context,
   allow,
   z,
-  ulid,
   stmt,
   guard,
   write,
@@ -25,13 +24,5 @@ export async function settingsUpdate(
       i.config.precision,
     ),
     guard(c),
-    stmt(
-      c,
-      "INSERT INTO @entity_version VALUES(?,'settings','school',?,?,?) RETURNING id",
-      ulid(),
-      value,
-      c.userId,
-      Date.now(),
-    ),
   ]);
 }

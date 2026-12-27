@@ -1,3 +1,4 @@
+import { cardUrl } from "./public-card";
 import { authorize } from "../api/policy";
 import type { R2Bucket } from "@cloudflare/workers-types";
 import {
@@ -27,6 +28,7 @@ export async function serve(
     const { examDocument } = await import("./exam-documents");
     return examDocument(c, kind, code, key);
   }
+  if (kind === "card") allow(c);
   await authorize(
     c,
     kind === "receipt"
@@ -40,7 +42,7 @@ export async function serve(
   const p = await linked(c, code!, kind === "receipt");
   const profile = await one(
     c,
-    "SELECT p.firstName,p.lastName,p.birthDate,p.photo_key,r.name rank FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=?",
+    "SELECT p.firstName,p.lastName,p.birthDate,p.photo_key,p.card_token,r.name rank FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=?",
     p,
   );
   const send = (body: BodyInit, mime: string) =>
@@ -64,7 +66,7 @@ export async function serve(
       : new Response(null, { status: 202, headers: { "Retry-After": "10" } });
   }
   if (kind === "photo" && ["PUT", "DELETE"].includes(request.method)) {
-    allow(c, "staff");
+    allow(c);
     let path: string | null = null;
     if (request.method === "PUT") {
       if (
@@ -135,6 +137,7 @@ export async function serve(
   const bytes = await studentCard(
     {
       studentId: code,
+      url: cardUrl(c.config.BETTER_AUTH_URL, profile.card_token),
       firstName: String(profile.firstName),
       lastName: String(profile.lastName),
       birthDate: String(profile.birthDate),

@@ -1,4 +1,5 @@
-import { publicId, resolveId } from "../../../identity";
+import { rankCode } from "../../../../../ranks";
+import { resolveId } from "../../../identity";
 import {
   assigned,
   eligibility,
@@ -23,8 +24,8 @@ import {
 export const promotionsCompleteInput = z.strictObject({
   studentId: student,
   coachId: student,
-  from: publicId,
-  to: publicId,
+  from: rankCode,
+  to: rankCode,
   passed: z.boolean(),
   observations: name.optional(),
 });

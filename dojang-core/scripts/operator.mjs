@@ -53,10 +53,6 @@ AND NOT EXISTS(SELECT 1 FROM "dojang-core_invitation" WHERE role='admin' AND sta
       params: [id, JSON.stringify({ id })],
     });
   } else throw Error("Unknown command");
-  batch.push({
-    sql: `INSERT INTO "dojang-core_audit_event"(actor_id,action,record_id,operation_id) VALUES('operator',?,0,?)`,
-    params: [command, id],
-  });
   const results = JSON.parse(
     run("query", db, "--batch", JSON.stringify(batch)),
   );

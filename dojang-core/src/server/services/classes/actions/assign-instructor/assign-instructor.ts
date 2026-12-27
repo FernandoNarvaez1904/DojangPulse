@@ -18,7 +18,7 @@ export async function classesAssignInstructor(
   c: Context,
   i: z.output<typeof classesAssignInstructorInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const s = await lesson(c, i.classId);
   return write(c, "classes.assignInstructor", i.classId, [
     stmt(

@@ -17,12 +17,12 @@ export async function attendanceFinalize(
   c: Context,
   i: z.output<typeof attendanceFinalizeInput>,
 ) {
-  allow(c, "coach", "staff");
+  allow(c, "coach");
   const s = await lesson(c, i.classId);
   return write(c, "attendance.finalize", i.classId, [
     stmt(
       c,
-      "UPDATE @classSession SET revision=revision+1,state='completed',window_id=NULL WHERE id=? AND state='active'",
+      "UPDATE @classSession SET revision=revision+1,state='completed' WHERE id=? AND state='active'",
       Number(s.id),
     ),
     guard(c),

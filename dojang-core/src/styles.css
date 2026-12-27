@@ -1,20 +1,15 @@
-* {
-  box-sizing: border-box;
-}
-:root {
-  font-family: "Manrope Variable", sans-serif;
-  color: #101115;
-  background: #f5f7fb;
-  --blue: #06369e;
-  --red: #d62119;
-  --muted: #555e70;
-}
+@import "tailwindcss" source("./");
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./styles/theme.css";
+
 body,
-h1,
-p {
+:where(main:not(.workspace)) h1,
+:where(main:not(.workspace)) p {
   margin: 0;
 }
-main {
+main:not(.workspace) {
+  background-color: var(--muted);
   display: grid;
   place-items: center;
   min-height: 100svh;
@@ -36,13 +31,15 @@ main {
   background: url(/trazos.svg) center/100% 100% no-repeat;
   pointer-events: none;
 }
-section {
+:where(main:not(.workspace)) section {
   width: min(100%, 466px);
 }
 .panel {
-  background: white;
+  display: block;
+  overflow: visible;
+  background: var(--card);
   border-radius: 24px;
-  border: 1px solid #e3e7ef;
+  border: 1px solid var(--border);
   padding: 34px 44px 36px;
   box-shadow:
     0 20px 60px #0a245110,
@@ -54,78 +51,34 @@ section {
   display: block;
   margin: 0 auto 26px;
 }
-h1 {
+:where(main:not(.workspace)) h1 {
   text-align: center;
   letter-spacing: -0.046em;
   font-size: 32px;
   line-height: 1.15;
   font-weight: 830;
 }
-p {
+:where(main:not(.workspace)) p {
   text-align: center;
-  color: var(--muted);
+  color: var(--muted-foreground);
   line-height: 1.55;
   margin-top: 9px;
   font-size: 15px;
 }
-form {
+:where(main:not(.workspace)) form {
   display: grid;
   gap: 20px;
   margin-top: 29px;
-}
-label {
-  display: grid;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 750;
-}
-button,
-input {
-  font: inherit;
-  color: inherit;
-}
-input {
-  background: white;
-  padding: 0 14px;
-  border: 1px solid #cdd3df;
-  border-radius: 10px;
-  height: 52px;
-  min-width: 0;
-  width: 100%;
-  font-weight: 500;
-  font-size: 16px;
-}
-input::placeholder {
-  color: #717a8d;
-  font-size: 15px;
-}
-input:focus-visible,
-button:focus-visible {
-  outline: 3px solid #07369836;
-  outline-offset: 2px;
-}
-input:focus-visible {
-  border-color: var(--blue);
-}
-button {
-  cursor: pointer;
-  border: 0;
-  background: none;
-  padding: 0;
-}
-button:disabled {
-  opacity: 0.7;
-  cursor: wait;
 }
 .field {
   position: relative;
   display: flex;
   align-items: center;
-  color: #626c80;
+  color: var(--muted-foreground);
 }
-.field input {
+.field [data-slot="input"] {
   padding-left: 46px;
-  color: #101115;
+  color: var(--foreground);
 }
 .field > svg {
   position: absolute;
@@ -136,7 +89,7 @@ button:disabled {
   width: 19px;
   stroke-width: 1.8;
 }
-.field button {
+.field [data-slot="button"] {
   position: absolute;
   right: 0;
   display: grid;
@@ -147,34 +100,15 @@ button:disabled {
 .field input[name="password"] {
   padding-right: 46px;
 }
-.primary {
-  display: flex;
-  align-items: center;
-  background: var(--blue);
-  color: #fff;
-  font-weight: 750;
-  justify-content: center;
-  gap: 12px;
-  border-radius: 10px;
-  height: 52px;
-  padding: 0 17px;
-  box-shadow: 0 4px 10px #06369e1f;
-}
-.primary:hover {
-  background: #00277d;
-}
-label + .primary {
-  margin-top: 5px;
-}
-footer {
+:where(main:not(.workspace)) footer {
   text-align: center;
-  color: #626a7a;
+  color: var(--muted-foreground);
   font-size: 13px;
   font-weight: 600;
   margin-top: 24px;
 }
-[role="alert"] {
-  color: #ae1610;
+:where(main:not(.workspace)) [role="alert"] {
+  color: var(--destructive);
   font-size: 14px;
   margin: 0;
 }
@@ -184,7 +118,7 @@ footer {
   }
 }
 @media (max-width: 620px) {
-  main {
+  main:not(.workspace) {
     padding: 36px 18px 24px;
   }
   .login::before {
@@ -199,17 +133,17 @@ footer {
     width: 155px;
     margin-bottom: 24px;
   }
-  h1 {
+  :where(main:not(.workspace)) h1 {
     font-size: 28px;
   }
-  p {
+  :where(main:not(.workspace)) p {
     font-size: 14px;
   }
-  form {
+  :where(main:not(.workspace)) form {
     gap: 18px;
     margin-top: 24px;
   }
-  footer {
+  :where(main:not(.workspace)) footer {
     margin-top: 20px;
     font-size: 12px;
   }
@@ -237,7 +171,7 @@ footer {
   margin-top: 22px;
   gap: 16px;
 }
-.security .primary {
+.security [type="submit"] {
   width: 100%;
   margin-top: 0;
 }
@@ -246,7 +180,7 @@ footer {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  color: var(--blue);
+  color: var(--primary);
   font-size: 13px;
   font-weight: 750;
   margin-bottom: 10px;
@@ -258,11 +192,11 @@ footer {
 .setup-progress i {
   width: 19px;
   height: 4px;
-  background: #dfe6f3;
+  background: var(--border);
   border-radius: 2px;
 }
 .setup-progress .filled {
-  background: var(--blue);
+  background: var(--primary);
 }
 .security-link {
   display: flex;
@@ -272,7 +206,7 @@ footer {
   text-align: center;
   gap: 7px;
   min-height: 44px;
-  color: var(--blue);
+  color: var(--primary);
   font-size: 14px;
   font-weight: 750;
   text-decoration: none;
@@ -288,7 +222,7 @@ footer {
   flex-shrink: 0;
 }
 .security-link.exit {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-weight: 650;
 }
 .connecting .logo {
@@ -303,7 +237,7 @@ footer {
   height: auto;
   display: block;
   margin: 14px auto 0;
-  outline: 1px solid #dce3ef;
+  outline: 1px solid var(--border);
   border-radius: 12px;
 }
 .security-link.method {
@@ -311,8 +245,8 @@ footer {
 }
 .manual-key,
 .recovery-codes {
-  background: #f4f7fc;
-  border: 1px solid #dce3ef;
+  background: var(--muted);
+  border: 1px solid var(--border);
   border-radius: 12px;
   margin-top: 18px;
   padding: 18px 12px;
@@ -335,7 +269,7 @@ footer {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.copy-control + .primary {
+.copy-control + [data-slot="button"] {
   margin-top: 14px;
 }
 .totp-input {

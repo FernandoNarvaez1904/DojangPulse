@@ -11,7 +11,7 @@ export async function reportsDashboard(
   c: Context,
   i: z.output<typeof reportsDashboardInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
 
   const { today, config, cutoff } = await billingClock(c);
   const period = i.period ?? today.toString().slice(0, 7);

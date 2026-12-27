@@ -1,3 +1,4 @@
+import { beltByName } from "../../ranks";
 import PDFDocument from "pdfkit";
 import { Buffer } from "node:buffer";
 import { toSVG } from "bwip-js/generic";
@@ -16,6 +17,7 @@ type Card = {
   firstName: string;
   lastName: string;
   studentId: string;
+  url: string;
   rank: string;
   birthDate: string;
   issued: string;
@@ -175,26 +177,19 @@ function portrait(p: Doc, card: Card) {
   p.restore();
 }
 
-// Use explicit rank labels first. Only the approved advanced red grade has a default.
 function belt(p: Doc, rank: string) {
-  const match = rank.match(
-    /^(.+?)\s*(?:·|[-–(])?\s*(10|[1-9])(?:\.?er|\.?º|°)?\s*(?:gup|kup)\)?$/iu,
-  );
-  const name = match?.[1]?.trim() ?? rank;
-  const grade = match?.[2] ?? (/^rojo avanzado$/i.test(name) ? "1" : undefined);
-  const color =
-    (
-      [
-        [/rojo|red/i, red],
-        [/azul|blue/i, blue],
-        [/verde|green/i, "#167342"],
-        [/amarillo|yellow/i, "#F5C523"],
-        [/blanco|white/i, white],
-        [/negro|black/i, "#111111"],
-      ] as const
-    ).find(([re]) => re.test(name))?.[1] ?? navy;
+  const definition = beltByName(rank);
+  const color = definition?.color ?? navy;
+  const grade = definition?.code.startsWith("GUP_")
+    ? definition.code.slice(4)
+    : undefined;
+  const name = grade ? rank.split(" · ")[0]! : rank;
   p.rect(53, 547, 66, 23).fillAndStroke(color, color === white ? muted : color);
-  if (grade === "1" && color === red) p.rect(100.5, 547, 7, 23).fill(navy);
+  if (definition?.stripe) {
+    if (definition.code.startsWith("POOM"))
+      p.rect(53, 558.5, 66, 11.5).fill(definition.stripe);
+    else p.rect(100.5, 547, 7, 23).fill(definition.stripe);
+  }
   p.save()
     .strokeOpacity(0.38)
     .lineWidth(1)
@@ -316,7 +311,7 @@ export async function studentCard(
     .stroke("#CAD5E6");
   text(p, "Fecha de emisión", 249, 401, "regular", 28, muted, 253);
   text(p, date(card.issued), 540, 401, "mono", 32, navy, 208);
-  symbol(p, card.studentId, true);
+  symbol(p, card.url, true);
   symbol(p, card.studentId, false);
   text(p, card.studentId, 500, 585, "mono", 36, navy, 600, 3, true);
   p.restore().end();

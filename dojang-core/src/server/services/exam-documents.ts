@@ -1,3 +1,4 @@
+import { beltByName } from "../../ranks";
 import {
   PDFDocument,
   StandardFonts,
@@ -14,6 +15,34 @@ const blue = rgb(0.035, 0.18, 0.49),
   red = rgb(0.82, 0.1, 0.08),
   ink = rgb(0.09, 0.13, 0.22),
   line = rgb(0.74, 0.8, 0.87);
+function drawBelt(page: PDFPage, name: string, x: number, y: number) {
+  const belt = beltByName(name);
+  if (belt) {
+    const paint = (hex: string) =>
+      rgb(
+        parseInt(hex.slice(1, 3), 16) / 255,
+        parseInt(hex.slice(3, 5), 16) / 255,
+        parseInt(hex.slice(5), 16) / 255,
+      );
+    page.drawRectangle({
+      x,
+      y,
+      width: 62,
+      height: 9,
+      color: paint(belt.color),
+      borderWidth: 0.5,
+      borderColor: line,
+    });
+    if (belt.stripe)
+      page.drawRectangle({
+        ...(belt.code.startsWith("POOM")
+          ? { x, width: 62, height: 4.5 }
+          : { x: x + 45, width: 6, height: 9 }),
+        y,
+        color: paint(belt.stripe),
+      });
+  }
+}
 function label(
   page: PDFPage,
   font: PDFFont,
@@ -93,6 +122,7 @@ export async function examDocument(
     center(display, data.student, 335, 36);
     center(regular, "por aprobar el examen y obtener el grado de", 291, 15);
     center(bold, data.target, 245, 28, blue);
+    drawBelt(page, data.target, 365, 225);
     center(regular, data.date, 204, 14);
     page.drawLine({
       start: { x: 276, y: 137 },
@@ -131,15 +161,13 @@ export async function examDocument(
     rule(652);
     label(page, bold, String(row.student), 46, 625, 17, 375);
     label(page, regular, code, 442, 625, 13, 120);
-    label(
-      page,
-      regular,
-      String(row.current) + "  /  " + String(row.target),
-      46,
-      603,
-      14,
-      520,
-    );
+    for (const [name, x] of [
+      [String(row.current), 46],
+      [String(row.target), 310],
+    ] as const) {
+      drawBelt(page, name, x, 601);
+      label(page, regular, name, x + 70, 601, 12, 181);
+    }
     label(page, bold, "Criterio", 46, 556, 13, 280, false, blue);
     label(page, bold, "Peso", 365, 556, 13, 55, false, blue);
     label(page, bold, "Puntos / 100", 473, 556, 13, 92, false, blue);

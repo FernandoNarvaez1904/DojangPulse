@@ -44,16 +44,11 @@ export async function attendanceStream(
         const { c, s, revision } = current;
         let message = ": keep-alive\n\n";
         if (previous !== revision) {
-          const items = await publicRows(
-            c,
-            await rosterRows(c, Number(s.id)),
-            "attendance.getRoster",
-          );
+          const items = await publicRows(c, await rosterRows(c, Number(s.id)));
           const event = rosterEvent.parse({
             items,
             nextCursor: null,
             state: s.state,
-            windowOpen: !!s.window_id,
             revision,
           });
           message =

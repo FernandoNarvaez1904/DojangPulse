@@ -22,6 +22,7 @@ const app = {
     if (
       !path.startsWith("/auth/") &&
       !path.startsWith("/rpc/") &&
+      !path.startsWith("/id/") &&
       !path.startsWith("/files/") &&
       path !== "/invite/accept" &&
       path !== "/ready"
@@ -36,6 +37,10 @@ const app = {
     if (!config.success) return unavailable();
     const db = openDatabase(bindings.DB);
     try {
+      if (path.startsWith("/id/"))
+        return await (
+          await import("./server/services/public-card")
+        ).publicCard(db, request);
       const ratePath = path.replace(/^\/rpc\/v1\//, "/rpc/");
       if (
         request.method === "POST" &&
@@ -47,7 +52,6 @@ const app = {
           "/auth/two-factor/enable",
           "/auth/two-factor/verify-totp",
           "/auth/two-factor/verify-backup-code",
-          "/rpc/attendance/selfCheckIn",
         ].includes(ratePath)
       ) {
         const ip = request.headers.get("CF-Connecting-IP") ?? "local";
@@ -60,7 +64,7 @@ const app = {
         )
           .bind(bucket, Date.now() + 120000)
           .first<{ total: number }>();
-        if (!row || row.total > (path.includes("selfCheckIn") ? 300 : 30))
+        if (!row || row.total > 30)
           return new Response(null, {
             status: 429,
             headers: { "Retry-After": "60" },

@@ -23,10 +23,6 @@ import {
   billingGetTransactionsInput,
 } from "./services/billing/queries/get-transactions/get-transactions";
 import {
-  auditGetJobHealth,
-  auditGetJobHealthInput,
-} from "./services/audit/queries/get-job-health/get-job-health";
-import {
   accountsResendInvitation,
   accountsResendInvitationInput,
 } from "./services/accounts/actions/resend-invitation/resend-invitation";
@@ -86,10 +82,6 @@ import {
   progressGetHistoryInput,
 } from "./services/progress/queries/get-history/get-history";
 import {
-  ranksUpdate,
-  ranksUpdateInput,
-} from "./services/ranks/actions/update/update";
-import {
   requirementsUpdate,
   requirementsUpdateInput,
 } from "./services/requirements/actions/update/update";
@@ -98,10 +90,6 @@ import {
   contactsUpdateInput,
 } from "./services/contacts/actions/update/update";
 import {
-  tournamentsUpdate,
-  tournamentsUpdateInput,
-} from "./services/tournaments/actions/update/update";
-import {
   instructorsDeactivate,
   instructorsDeactivateInput,
 } from "./services/instructors/actions/deactivate/deactivate";
@@ -109,14 +97,6 @@ import {
   instructorsActivate,
   instructorsActivateInput,
 } from "./services/instructors/actions/activate/activate";
-import {
-  auditGetOperation,
-  auditGetOperationInput,
-} from "./services/audit/queries/get-operation/get-operation";
-import {
-  medicalGetAccessHistory,
-  medicalGetAccessHistoryInput,
-} from "./services/medical/queries/get-access-history/get-access-history";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import type { Auth } from "./lib/auth";
@@ -144,11 +124,6 @@ import {
   settingsUpdate,
   settingsUpdateInput,
 } from "./services/settings/actions/update/update";
-import { auditList, auditListInput } from "./services/audit/queries/list/list";
-import {
-  ranksCreate,
-  ranksCreateInput,
-} from "./services/ranks/actions/create/create";
 import { ranksList, ranksListInput } from "./services/ranks/queries/list/list";
 import {
   requirementsCreate,
@@ -207,14 +182,6 @@ import {
   contactsRestoreInput,
 } from "./services/contacts/actions/restore/restore";
 import {
-  tournamentsArchive,
-  tournamentsArchiveInput,
-} from "./services/tournaments/actions/archive/archive";
-import {
-  tournamentsRestore,
-  tournamentsRestoreInput,
-} from "./services/tournaments/actions/restore/restore";
-import {
   schedulesArchive,
   schedulesArchiveInput,
 } from "./services/schedules/actions/archive/archive";
@@ -230,14 +197,6 @@ import {
   requirementsRestore,
   requirementsRestoreInput,
 } from "./services/requirements/actions/restore/restore";
-import {
-  ranksArchive,
-  ranksArchiveInput,
-} from "./services/ranks/actions/archive/archive";
-import {
-  ranksRestore,
-  ranksRestoreInput,
-} from "./services/ranks/actions/restore/restore";
 import {
   contactsCreate,
   contactsCreateInput,
@@ -299,14 +258,6 @@ import {
   classesStartInput,
 } from "./services/classes/actions/start/start";
 import {
-  attendanceOpenWindow,
-  attendanceOpenWindowInput,
-} from "./services/attendance/actions/open-window/open-window";
-import {
-  attendanceCloseWindow,
-  attendanceCloseWindowInput,
-} from "./services/attendance/actions/close-window/close-window";
-import {
   classesCancel,
   classesCancelInput,
 } from "./services/classes/actions/cancel/cancel";
@@ -335,13 +286,9 @@ import {
   attendanceCorrectInput,
 } from "./services/attendance/actions/correct/correct";
 import {
-  attendanceGetClassQr,
-  attendanceGetClassQrInput,
-} from "./services/attendance/queries/get-class-qr/get-class-qr";
-import {
-  attendanceSelfCheckIn,
-  attendanceSelfCheckInInput,
-} from "./services/attendance/actions/self-check-in/self-check-in";
+  identificationRotateCard,
+  identificationRotateCardInput,
+} from "./services/identification/actions/rotate-card/rotate-card";
 import {
   identificationGetStudentCard,
   identificationGetStudentCardInput,
@@ -399,18 +346,6 @@ import {
   receiptsGetInput,
 } from "./services/receipts/queries/get/get";
 import {
-  tournamentsCreate,
-  tournamentsCreateInput,
-} from "./services/tournaments/actions/create/create";
-import {
-  tournamentsList,
-  tournamentsListInput,
-} from "./services/tournaments/queries/list/list";
-import {
-  competitionsRecordResult,
-  competitionsRecordResultInput,
-} from "./services/competitions/actions/record-result/record-result";
-import {
   progressRecordEvaluation,
   progressRecordEvaluationInput,
 } from "./services/progress/actions/record-evaluation/record-evaluation";
@@ -426,10 +361,6 @@ import {
   meGetAttendance,
   meGetAttendanceInput,
 } from "./services/me/queries/get-attendance/get-attendance";
-import {
-  meGetCompetitions,
-  meGetCompetitionsInput,
-} from "./services/me/queries/get-competitions/get-competitions";
 import {
   meGetProgress,
   meGetProgressInput,
@@ -506,10 +437,6 @@ import {
   progressGetEligibility,
   progressGetEligibilityInput,
 } from "./services/progress/queries/get-eligibility/get-eligibility";
-import {
-  ranksReorder,
-  ranksReorderInput,
-} from "./services/ranks/actions/reorder/reorder";
 import { ranksGet, ranksGetInput } from "./services/ranks/queries/get/get";
 import {
   requirementsGet,
@@ -520,10 +447,6 @@ import {
   contactsGet,
   contactsGetInput,
 } from "./services/contacts/queries/get/get";
-import {
-  tournamentsGet,
-  tournamentsGetInput,
-} from "./services/tournaments/queries/get/get";
 import {
   schedulesGet,
   schedulesGetInput,
@@ -550,10 +473,6 @@ import {
   billingGetSummaryInput,
 } from "./services/billing/queries/get-summary/get-summary";
 import {
-  competitionsGetResults,
-  competitionsGetResultsInput,
-} from "./services/competitions/queries/get-results/get-results";
-import {
   instructorsGetSchedule,
   instructorsGetScheduleInput,
 } from "./services/instructors/queries/get-schedule/get-schedule";
@@ -578,13 +497,9 @@ import {
   accountsGetInput,
 } from "./services/accounts/queries/get/get";
 import {
-  auditGetVersions,
-  auditGetVersionsInput,
-} from "./services/audit/queries/get-versions/get-versions";
-import {
-  auditGetUserActivity,
-  auditGetUserActivityInput,
-} from "./services/audit/queries/get-user-activity/get-user-activity";
+  meGetPortalContext,
+  meGetPortalContextInput,
+} from "./services/me/queries/get-portal-context/get-portal-context";
 import {
   meGetProfile,
   meGetProfileInput,
@@ -997,41 +912,8 @@ export function createRouter(
         dto.ack,
       ),
     },
-    audit: {
-      getJobHealth: bind(
-        "audit.getJobHealth",
-        auditGetJobHealthInput,
-        auditGetJobHealth,
-        dto.list(dto.jobs),
-      ),
-
-      getOperation: bind(
-        "audit.getOperation",
-        auditGetOperationInput,
-        auditGetOperation,
-        dto.list(dto.event),
-      ),
-      list: bind("audit.list", auditListInput, auditList, dto.list(dto.event)),
-      getVersions: bind(
-        "audit.getVersions",
-        auditGetVersionsInput,
-        auditGetVersions,
-        dto.list(dto.version),
-      ),
-      getUserActivity: bind(
-        "audit.getUserActivity",
-        auditGetUserActivityInput,
-        auditGetUserActivity,
-        dto.list(dto.event),
-      ),
-    },
     ranks: {
-      update: bind("ranks.update", ranksUpdateInput, ranksUpdate, dto.ack),
-      create: bind("ranks.create", ranksCreateInput, ranksCreate, dto.created),
       list: bind("ranks.list", ranksListInput, ranksList, dto.list(dto.rank)),
-      archive: bind("ranks.archive", ranksArchiveInput, ranksArchive, dto.ack),
-      restore: bind("ranks.restore", ranksRestoreInput, ranksRestore, dto.ack),
-      reorder: bind("ranks.reorder", ranksReorderInput, ranksReorder, dto.ack),
       get: bind("ranks.get", ranksGetInput, ranksGet, dto.rank),
     },
     requirements: {
@@ -1097,7 +979,7 @@ export function createRouter(
         "students.list",
         studentsListInput,
         studentsList,
-        dto.list(dto.summary),
+        dto.list(dto.directoryStudent),
       ),
       get: bind("students.get", studentsGetInput, studentsGet, dto.details),
       update: bind(
@@ -1184,44 +1066,6 @@ export function createRouter(
       ),
       get: bind("contacts.get", contactsGetInput, contactsGet, dto.contact),
     },
-    tournaments: {
-      update: bind(
-        "tournaments.update",
-        tournamentsUpdateInput,
-        tournamentsUpdate,
-        dto.ack,
-      ),
-      archive: bind(
-        "tournaments.archive",
-        tournamentsArchiveInput,
-        tournamentsArchive,
-        dto.ack,
-      ),
-      restore: bind(
-        "tournaments.restore",
-        tournamentsRestoreInput,
-        tournamentsRestore,
-        dto.ack,
-      ),
-      create: bind(
-        "tournaments.create",
-        tournamentsCreateInput,
-        tournamentsCreate,
-        dto.created,
-      ),
-      list: bind(
-        "tournaments.list",
-        tournamentsListInput,
-        tournamentsList,
-        dto.list(dto.tournament),
-      ),
-      get: bind(
-        "tournaments.get",
-        tournamentsGetInput,
-        tournamentsGet,
-        dto.tournament,
-      ),
-    },
     schedules: {
       archive: bind(
         "schedules.archive",
@@ -1291,12 +1135,6 @@ export function createRouter(
       ),
     },
     medical: {
-      getAccessHistory: bind(
-        "medical.getAccessHistory",
-        medicalGetAccessHistoryInput,
-        medicalGetAccessHistory,
-        dto.list(dto.event),
-      ),
       update: bind(
         "medical.update",
         medicalUpdateInput,
@@ -1369,7 +1207,7 @@ export function createRouter(
         "classes.list",
         classesListInput,
         classesList,
-        dto.list(dto.session),
+        dto.list(dto.namedSession),
       ),
       assignInstructor: bind(
         "classes.assignInstructor",
@@ -1404,18 +1242,6 @@ export function createRouter(
       ),
     },
     attendance: {
-      openWindow: bind(
-        "attendance.openWindow",
-        attendanceOpenWindowInput,
-        attendanceOpenWindow,
-        dto.ack,
-      ),
-      closeWindow: bind(
-        "attendance.closeWindow",
-        attendanceCloseWindowInput,
-        attendanceCloseWindow,
-        dto.ack,
-      ),
       finalize: bind(
         "attendance.finalize",
         attendanceFinalizeInput,
@@ -1452,18 +1278,6 @@ export function createRouter(
         attendanceCorrect,
         dto.revision,
       ),
-      getClassQr: bind(
-        "attendance.getClassQr",
-        attendanceGetClassQrInput,
-        attendanceGetClassQr,
-        dto.classQr,
-      ),
-      selfCheckIn: bind(
-        "attendance.selfCheckIn",
-        attendanceSelfCheckInInput,
-        attendanceSelfCheckIn,
-        dto.mark,
-      ),
       getSummary: bind(
         "attendance.getSummary",
         attendanceGetSummaryInput,
@@ -1478,6 +1292,12 @@ export function createRouter(
       ),
     },
     identification: {
+      rotateCard: bind(
+        "identification.rotateCard",
+        identificationRotateCardInput,
+        identificationRotateCard,
+        dto.ack,
+      ),
       getStudentCard: bind(
         "identification.getStudentCard",
         identificationGetStudentCardInput,
@@ -1615,20 +1435,6 @@ export function createRouter(
       ),
       get: bind("receipts.get", receiptsGetInput, receiptsGet, dto.receipt),
     },
-    competitions: {
-      recordResult: bind(
-        "competitions.recordResult",
-        competitionsRecordResultInput,
-        competitionsRecordResult,
-        dto.created,
-      ),
-      getResults: bind(
-        "competitions.getResults",
-        competitionsGetResultsInput,
-        competitionsGetResults,
-        dto.list(dto.competition),
-      ),
-    },
     progress: {
       getHistory: bind(
         "progress.getHistory",
@@ -1680,26 +1486,20 @@ export function createRouter(
         "me.getClasses",
         meGetClassesInput,
         meGetClasses,
-        dto.list(dto.session),
+        dto.list(dto.namedSession),
       ),
 
       getStudents: bind(
         "me.getStudents",
         meGetStudentsInput,
         meGetStudents,
-        dto.list(dto.studentName),
+        dto.list(dto.familyStudent),
       ),
       getAttendance: bind(
         "me.getAttendance",
         meGetAttendanceInput,
         meGetAttendance,
         dto.list(dto.attendance),
-      ),
-      getCompetitions: bind(
-        "me.getCompetitions",
-        meGetCompetitionsInput,
-        meGetCompetitions,
-        dto.list(dto.myCompetition),
       ),
       getProgress: bind(
         "me.getProgress",
@@ -1717,7 +1517,13 @@ export function createRouter(
         "me.getSchedule",
         meGetScheduleInput,
         meGetSchedule,
-        dto.list(dto.session),
+        dto.list(dto.namedSession),
+      ),
+      getPortalContext: bind(
+        "me.getPortalContext",
+        meGetPortalContextInput,
+        meGetPortalContext,
+        dto.portalContext,
       ),
       getProfile: bind(
         "me.getProfile",

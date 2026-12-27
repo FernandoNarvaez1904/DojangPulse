@@ -15,7 +15,7 @@ import {
 import { inviteToken } from "../../../invitations";
 export const accountsInviteInput = z.strictObject({
   email: z.email().toLowerCase(),
-  role: z.enum(["admin", "coach", "student", "staff", "guardian"]),
+  role: z.enum(["admin", "coach", "student", "guardian"]),
   studentId: student.optional(),
   contactId: publicId.optional(),
   verified: z.literal(true),

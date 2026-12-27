@@ -20,6 +20,8 @@ jobs:
           cache-dependency-path: dojang-core/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      - run: pnpm exec playwright-core install --with-deps chromium webkit
+      - run: pnpm test:authenticator
       - run: for job in execution scheduler; do (cd workers/$job && ../../node_modules/.bin/vite build); done
   production:
     needs: verify

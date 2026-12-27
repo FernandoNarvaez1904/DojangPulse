@@ -13,7 +13,7 @@ export async function studentsGetProfile(
   c: Context,
   i: z.output<typeof studentsGetProfileInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
 
   const p = await person(c, i.studentId);
   const profile = await one(

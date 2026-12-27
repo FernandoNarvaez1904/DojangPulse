@@ -18,7 +18,7 @@ export async function classesRemoveInstructor(
   c: Context,
   i: z.output<typeof classesRemoveInstructorInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return write(c, "classes.removeInstructor", i.classId, [
     stmt(
       c,

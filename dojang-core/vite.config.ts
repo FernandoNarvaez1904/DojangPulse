@@ -1,9 +1,13 @@
-import { cardAssets } from "./scripts/card-assets";
+import { fileURLToPath } from "node:url";
+import { cardAssets } from "./scripts/card-assets.ts";
 import { defineConfig } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
-import react from "@vitejs/plugin-react";
+import babel from "@rolldown/plugin-babel";
+import tailwindcss from "@tailwindcss/vite";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 export default defineConfig({
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   define: { __TRAZO_ASSETS__: JSON.stringify(cardAssets) },
   plugins: [
     {
@@ -22,6 +26,11 @@ export default defineConfig({
     },
     cloudflare({ viteEnvironment: { name: "ssr" } }),
     tanstackStart(),
+    tailwindcss(),
     react(),
+    babel({
+      include: [/[/\\]src[/\\](components|modules|routes)[/\\].*\.tsx(?:$|\?)/],
+      presets: [reactCompilerPreset()],
+    }),
   ],
 });

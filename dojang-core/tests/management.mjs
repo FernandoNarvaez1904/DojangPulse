@@ -2,7 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import assert from "node:assert/strict";
 export async function management({
   admin,
-  staff,
+
   student,
   coach,
   api,
@@ -10,7 +10,6 @@ export async function management({
   studentId,
   teacher,
   group,
-  rank,
   next,
   profile,
   member,
@@ -18,7 +17,6 @@ export async function management({
   schedule,
   contact,
   req,
-  tour,
   classId,
   parentApi,
 }) {
@@ -34,9 +32,19 @@ export async function management({
   assert.ok(
     (await coach.instructors.getSchedule({ coachId: teacher })).items.length,
   );
-  assert.ok((await staff.instructors.list({})).items.length);
+  assert.ok((await admin.instructors.list({})).items.length);
   assert.ok(
-    (await staff.classes.list({ state: "completed" })).items.length >= 2,
+    (await admin.classes.list({ state: "completed" })).items.length >= 2,
+  );
+  assert.equal((await coach.me.getPortalContext({})).coachId, teacher);
+  assert.equal((await student.me.getPortalContext({})).coachId, null);
+  assert.ok(
+    (await student.me.getStudents({})).items.some(
+      (item) =>
+        item.self &&
+        item.rankName === "Blanco Avanzado · 9.º Gup" &&
+        !("birthDate" in item),
+    ),
   );
   const roster = await coach.classes.getAssignments({ classId });
   assert.equal(roster.groups[0].id, group.id);
@@ -51,19 +59,19 @@ export async function management({
     (await student.me.getPermissions({})).operations.includes("students.get"),
   );
   assert.ok((await student.me.getSchedule({ studentId })).items.length);
-  const full = await staff.students.getProfile({ studentId });
-  assert.equal(full.rankName, "Yellow");
+  const full = await admin.students.getProfile({ studentId });
+  assert.equal(full.rankName, "Blanco Avanzado · 9.º Gup");
   assert.equal(full.groups[0].id, group.id);
   assert.equal(full.memberships[0].studentId, studentId);
   assert.equal(full.guardians[0].id, contact.id);
   await assert.rejects(student.students.getProfile({ studentId }));
   assert.ok(
-    (await staff.guardians.listForStudent({ studentId })).items.some(
+    (await admin.guardians.listForStudent({ studentId })).items.some(
       (x) => x.userId,
     ),
   );
   assert.equal(
-    (await staff.guardians.getStudents({ contactId: contact.id })).items[0]
+    (await admin.guardians.getStudents({ contactId: contact.id })).items[0]
       .guardian,
     true,
   );
@@ -91,21 +99,21 @@ export async function management({
   ).items[0];
   assert.equal(emergency.instructions, "Sample only");
   assert.ok(!("conditions" in emergency));
-  assert.ok((await admin.medical.getAccessHistory({ studentId })).items.length);
-  const report = await staff.reports.attendance({
+  assert.ok(emergency.contactName);
+  const report = await admin.reports.attendance({
     studentId,
     groupId: group.id,
   });
   assert.equal(report.items[0].attendancePercent, 100);
   assert.ok(report.items[0].present >= 2);
   await assert.rejects(
-    staff.reports.attendance({
+    admin.reports.attendance({
       startDate: "2026-04-01",
       endDate: "2026-01-01",
     }),
   );
-  const school = await staff.settings.get({});
-  const ledger = await staff.billing.getTransactions({ studentId });
+  const school = await admin.settings.get({});
+  const ledger = await admin.billing.getTransactions({ studentId });
   assert.ok(
     ledger.items.some((x) => x.kind === "payment" && x.amountMinor === 700),
   );
@@ -116,15 +124,15 @@ export async function management({
     ledger.items.some((x) => x.kind === "adjustment" && x.amountMinor === -10),
   );
   assert.equal(
-    (await staff.billing.getTransactions({ studentId, kind: "reversal" })).items
+    (await admin.billing.getTransactions({ studentId, kind: "reversal" })).items
       .length,
     1,
   );
-  assert.ok((await staff.payments.list({ studentId })).items.length);
+  assert.ok((await admin.payments.list({ studentId })).items.length);
   assert.ok(
-    (await staff.billing.getSummary({ period: "2026-02" })).items.length,
+    (await admin.billing.getSummary({ period: "2026-02" })).items.length,
   );
-  const dashboard = await staff.reports.dashboard({});
+  const dashboard = await admin.reports.dashboard({});
   assert.ok(dashboard.activeStudents >= 50);
   assert.ok(dashboard.upcomingClasses >= 1);
   const total = await first(
@@ -135,7 +143,7 @@ export async function management({
     total.total,
   );
   assert.ok(
-    (await staff.fees.getOutstanding({ overdueOnly: true })).items.every(
+    (await admin.fees.getOutstanding({ overdueOnly: true })).items.every(
       (x) => x.overdue === true,
     ),
   );
@@ -155,8 +163,8 @@ export async function management({
       "SELECT public_id id FROM @fee WHERE period=?",
       period,
     );
-    assert.equal((await staff.fees.get({ id })).overdue, extra === 1);
-    const filtered = await staff.fees.getOutstanding({
+    assert.equal((await admin.fees.get({ id })).overdue, extra === 1);
+    const filtered = await admin.fees.getOutstanding({
       startDate: due,
       endDate: due,
       overdueOnly: true,
@@ -176,19 +184,19 @@ export async function management({
     (await first("SELECT count(*) n FROM @fee WHERE period='2026-04'")).n,
     1,
   );
-  assert.ok((await staff.memberships.list({ studentId })).items.length >= 2);
-  await staff.memberships.updateTerms({
+  assert.ok((await admin.memberships.list({ studentId })).items.length >= 2);
+  await admin.memberships.updateTerms({
     id: member.id,
     period: "2099-02",
     fee: 3500,
     revision: await read("memberships", member.id),
   });
   assert.equal(
-    (await staff.memberships.getHistory({ id: member.id })).items[0]
+    (await admin.memberships.getHistory({ id: member.id })).items[0]
       .monthlyFeeMinor,
     3500,
   );
-  await staff.memberships.end({ id: member.id, end: "2099-04-30" });
+  await admin.memberships.end({ id: member.id, end: "2099-04-30" });
   assert.equal(
     (
       await first(
@@ -200,7 +208,7 @@ export async function management({
   );
   const invite = await admin.accounts.invite({
     email: "retry@example.test",
-    role: "staff",
+    role: "admin",
     verified: true,
   });
   const sent = await admin.accounts.resendInvitation({ id: invite.id });
@@ -217,30 +225,23 @@ export async function management({
   assert.ok(!("tokenHash" in pending[0]));
   await assert.rejects(admin.accounts.resendInvitation({ id: invite.id }));
   await admin.accounts.revokeInvitation({ id: sent.id });
-  assert.ok((await admin.audit.getJobHealth({})).items.length);
-  const activity = (
-    await admin.audit.getUserActivity({ id: "admin" })
-  ).items.find((x) => x.operationId);
-  assert.ok(
-    (await admin.audit.getOperation({ id: activity.operationId })).items.length,
-  );
   await sql(
-    "INSERT INTO @user(id,name,email,role) VALUES('operator','Office','operator@example.test','staff')",
+    "INSERT INTO @user(id,name,email,role) VALUES('operator','Coach','operator@example.test','coach')",
   );
-  const change = { userId: "operator", permission: "contacts.get", reason };
+  const change = { userId: "operator", permission: "me.getClasses", reason };
   await admin.accounts.revokePermission(change);
-  const operator = api("staff", "operator");
-  await assert.rejects(operator.students.getProfile({ studentId }), {
+  const operator = api("coach", "operator");
+  await assert.rejects(operator.me.getClasses({}), {
     code: "FORBIDDEN",
   });
   await admin.accounts.grantPermission(change);
-  await operator.students.getProfile({ studentId });
+  await operator.me.getClasses({});
   const account = { id: "operator", reason };
   await admin.accounts.revokeSessions(account);
   await admin.accounts.suspend(account);
   assert.equal((await admin.accounts.get({ id: "operator" })).banned, true);
   await admin.accounts.restore(account);
-  await admin.accounts.revokeRole({ ...account, role: "staff" });
+  await admin.accounts.revokeRole({ ...account, role: "coach" });
   assert.equal(
     (await first("SELECT role FROM @user WHERE id='operator'")).role,
     "user",
@@ -248,13 +249,21 @@ export async function management({
   assert.ok((await admin.accounts.list({})).items.length);
   const bulk = {
     students: [
-      { ...profile, firstName: "Imported A" },
-      { ...profile, firstName: "Imported B" },
+      {
+        ...profile,
+        membership: { plan: "Monthly", fee: 1000, start: "2026-01-01" },
+        firstName: "Imported A",
+      },
+      {
+        ...profile,
+        membership: { plan: "Monthly", fee: 1000, start: "2026-01-01" },
+        firstName: "Imported B",
+      },
     ],
     idempotencyKey: "two",
   };
   await assert.rejects(
-    staff.students.importBulk({
+    admin.students.importBulk({
       ...bulk,
       students: [bulk.students[0], { ...profile, rankId: "a".repeat(32) }],
     }),
@@ -267,16 +276,16 @@ export async function management({
     ).n,
     0,
   );
-  const imported = await staff.students.importBulk(bulk);
-  assert.deepEqual(await staff.students.importBulk(bulk), imported);
+  const imported = await admin.students.importBulk(bulk);
+  assert.deepEqual(await admin.students.importBulk(bulk), imported);
   assert.equal(new Set(imported.studentIds).size, 2);
   await assert.rejects(
-    staff.students.importBulk({ ...bulk, students: bulk.students.slice(1) }),
+    admin.students.importBulk({ ...bulk, students: bulk.students.slice(1) }),
   );
   const [x, y] = imported.studentIds;
   const other = await admin.groups.create({ name: "Extra" });
   await assert.rejects(
-    staff.enrollment.createBulk({
+    admin.enrollment.createBulk({
       groupId: other.id,
       studentIds: [x, "JDK-00000000"],
     }),
@@ -290,38 +299,38 @@ export async function management({
     ).n,
     0,
   );
-  await staff.enrollment.createBulk({
+  await admin.enrollment.createBulk({
     groupId: other.id,
     studentIds: imported.studentIds,
   });
   assert.equal(
-    (await staff.groups.getRoster({ groupId: other.id })).items.length,
+    (await admin.groups.getRoster({ groupId: other.id })).items.length,
     2,
   );
-  await staff.enrollment.transfer({
+  await admin.enrollment.transfer({
     groupId: other.id,
     target: group.id,
     studentId: x,
   });
-  await staff.enrollment.remove({ studentId: y, groupId: other.id });
+  await admin.enrollment.remove({ studentId: y, groupId: other.id });
   await admin.instructors.activate({ studentId: y });
   const start = Date.now() + 120 * 86400000;
-  const future = await staff.classes.create({
+  const future = await admin.classes.create({
     coachId: teacher,
     groups: [group.id],
     start,
     end: start + 3600000,
   });
   const assignment = { classId: future.id, coachId: y };
-  await staff.classes.assignInstructor(assignment);
-  await staff.classes.assignGroup({ classId: future.id, groupId: other.id });
+  await admin.classes.assignInstructor(assignment);
+  await admin.classes.assignGroup({ classId: future.id, groupId: other.id });
   assert.equal(
-    (await staff.classes.getAssignments({ classId: future.id })).instructors
+    (await admin.classes.getAssignments({ classId: future.id })).instructors
       .length,
     2,
   );
-  await staff.classes.removeGroup({ classId: future.id, groupId: other.id });
-  await staff.classes.removeInstructor(assignment);
+  await admin.classes.removeGroup({ classId: future.id, groupId: other.id });
+  await admin.classes.removeInstructor(assignment);
   await admin.instructors.deactivate({ studentId: y });
   const moved = {
     classId: future.id,
@@ -330,8 +339,8 @@ export async function management({
     reason,
     revision: 1,
   };
-  await staff.classes.reschedule(moved);
-  await assert.rejects(staff.classes.reschedule(moved));
+  await admin.classes.reschedule(moved);
+  await assert.rejects(coach.classes.reschedule(moved));
   await coach.classes.cancel({ classId: future.id, reason });
   assert.equal(
     (
@@ -347,9 +356,9 @@ export async function management({
     revision: await read("groups", other.id),
     name: "Changed",
   };
-  await staff.groups.update(patch);
+  await admin.groups.update(patch);
   await assert.rejects(
-    staff.groups.update({ ...patch, name: "Stale" }),
+    admin.groups.update({ ...patch, name: "Stale" }),
     (e) =>
       e.code === "CONFLICT" &&
       e.data.reason === "STATE_CONFLICT" &&
@@ -366,15 +375,15 @@ export async function management({
     birthDate: "2010-01-01",
     revision: 1,
   };
-  await staff.students.update(person);
-  await staff.students.archive({ studentId: y });
+  await admin.students.update(person);
+  await admin.students.archive({ studentId: y });
   assert.ok(
     (
-      await staff.students.list({ search: "Imported C", archived: true })
+      await admin.students.list({ search: "Imported C", archived: true })
     ).items.some((s) => s.studentId === y),
   );
-  await staff.students.restore({ studentId: y });
-  await staff.contacts.update({
+  await admin.students.restore({ studentId: y });
+  await admin.contacts.update({
     id: contact.id,
     revision: await read("contacts", contact.id),
     name: "Family",
@@ -382,25 +391,13 @@ export async function management({
     email: null,
     address: null,
   });
-  await staff.tournaments.update({
-    id: tour.id,
-    revision: await read("tournaments", tour.id),
-    name: "Spring",
-    date: "2026-02-01",
-    location: null,
-  });
-  await admin.ranks.update({
-    id: rank.id,
-    revision: await read("ranks", rank.id),
-    name: "Beginner",
-  });
   await admin.requirements.update({
     id: req.id,
     revision: await read("requirements", req.id),
     name: "Kicks",
     level: 3,
   });
-  const promotion = (await staff.promotions.list({ studentId })).items[0];
+  const promotion = (await admin.promotions.list({ studentId })).items[0];
   await admin.promotions.correct({ promotionId: promotion.id, reason });
   assert.equal(
     (await first("SELECT count(*) n FROM @promotion_correction")).n,
@@ -409,8 +406,7 @@ export async function management({
   for (const [domain, id, filters] of [
     ["groups", other.id, {}],
     ["contacts", contact.id, {}],
-    ["tournaments", tour.id, {}],
-    ["ranks", rank.id, {}],
+
     ["requirements", req.id, { rankId: next.id }],
     ["schedules", schedule.id, {}],
   ]) {
@@ -424,7 +420,6 @@ export async function management({
     await admin[domain].restore({ id });
     const table =
       {
-        tournaments: "tournament",
         requirements: "rankRequirement",
         schedules: "schedule",
       }[domain] ?? domain;

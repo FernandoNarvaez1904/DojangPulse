@@ -1,7 +1,6 @@
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { digest, fail, rows, z, type Context } from "../services/core";
 import type { Operation } from "./policy";
-import { publicId } from "../services/identity";
 import { ack, generated } from "./dto";
 
 type Data = Record<string, unknown>;
@@ -18,7 +17,6 @@ const tables: Record<string, string> = {
   scheduleId: "schedule",
   membershipId: "membership",
   requirementId: "rankRequirement",
-  tournamentId: "tournament",
   feeId: "fee",
   studentId: "registration",
   coachId: "registration",
@@ -34,8 +32,8 @@ const flags = new Set([
   "paused",
   "isTimeRequired",
 ]);
-// Gather references across the entire page, including nested version snapshots.
-export async function publicRows(c: Context, raw: Data[], op: Operation) {
+// Gather references across the entire page, including nested records.
+export async function publicRows(c: Context, raw: Data[]) {
   const pending = new Map<string, { row: Data; key: string; id: number }[]>();
   function map(record: Data) {
     const row: Data = {};
@@ -47,20 +45,6 @@ export async function publicRows(c: Context, raw: Data[], op: Operation) {
       if (key === "id" && typeof value === "number") continue;
       if (key === "publicId") {
         row.id = value;
-        continue;
-      }
-      if (key === "snapshot" && op === "audit.getVersions") {
-        row.snapshot = map(JSON.parse(String(value)));
-        continue;
-      }
-      if (
-        key === "subject" &&
-        op !== "audit.getVersions" &&
-        /^(?:[a-zA-Z]+-)?[0-9]+$/.test(String(value)) &&
-        !publicId.safeParse(value).success &&
-        !String(value).startsWith("JDK-")
-      ) {
-        row.subject = null;
         continue;
       }
       if (Array.isArray(value)) {
@@ -85,7 +69,7 @@ export async function publicRows(c: Context, raw: Data[], op: Operation) {
     const [id, code] =
       table === "registration"
         ? ["person_id", "student_id"]
-        : ["id", "public_id"];
+        : ["id", table === "ranks" ? "code" : "public_id"];
     const keys = await rows(
       c,
       `SELECT ${id} AS id,${code} AS code FROM @${table} WHERE ${id} IN (SELECT value FROM json_each(?))`,
@@ -133,9 +117,7 @@ export async function project(
     let nextCursor: string | null = null;
     if (items.length > limit) {
       const index =
-        input.sort !== undefined ||
-        op === "accounts.list" ||
-        op === "audit.getVersions"
+        input.sort !== undefined || op === "accounts.list"
           ? (c.position ?? 0) + limit
           : items[limit - 1].id;
       if (!Number.isSafeInteger(index))
@@ -146,9 +128,9 @@ export async function project(
       });
     }
     return {
-      items: await publicRows(c, items.slice(0, limit), op),
+      items: await publicRows(c, items.slice(0, limit)),
       nextCursor,
     };
   }
-  return (await publicRows(c, items, op))[0];
+  return (await publicRows(c, items))[0];
 }

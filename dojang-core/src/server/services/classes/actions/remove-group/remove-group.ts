@@ -9,7 +9,7 @@ export async function classesRemoveGroup(
   c: Context,
   input: z.output<typeof classesRemoveGroupInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, groupId: await resolveId(c, "groups", input.groupId) };
 
   return write(c, "classes.removeGroup", i.classId, [

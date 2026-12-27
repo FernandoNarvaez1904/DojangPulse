@@ -7,6 +7,6 @@ export async function guardiansListForStudent(
   c: Context,
   i: z.output<typeof guardiansListForStudentInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return guardians(c, await person(c, i.studentId));
 }

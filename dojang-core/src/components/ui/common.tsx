@@ -1,0 +1,235 @@
+import { useEffect, useState, useRef, type ReactNode } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { RankTitle } from "./belt";
+import { X, ChevronRight, ArrowLeft } from "lucide-react";
+import { Button } from "./button";
+import { Confirmation } from "./confirmation";
+import {
+  Dialog,
+  DialogHeader,
+  DialogContent,
+  DialogTitle,
+  DialogClose,
+} from "./dialog";
+import { Avatar as AvatarRoot, AvatarFallback } from "./avatar";
+import { Badge } from "./badge";
+import { Alert } from "./alert";
+import { Skeleton } from "./skeleton";
+import { toast } from "sonner";
+import { UserError, errorMessage } from "../../client/client";
+
+import { initials, label } from "../../lib/format";
+type Content = { children: ReactNode };
+type QueryState = {
+  isPending: boolean;
+  error: unknown;
+  refetch: () => unknown;
+};
+type ModalProps = Content & {
+  title: string;
+  close: () => void;
+  busy?: boolean;
+  dirty?: boolean;
+};
+type RowProps = {
+  title: ReactNode;
+  detail?: ReactNode;
+  end?: ReactNode;
+  onClick?: () => void;
+  avatar?: string;
+};
+type HeadingProps = {
+  title: string;
+  back?: () => void;
+  children?: ReactNode;
+  subtitle?: string;
+};
+export function Avatar(props: { name: string; profile?: boolean }) {
+  return (
+    <AvatarRoot aria-hidden={!props.profile} className="size-[38px]">
+      <AvatarFallback
+        className={
+          props.profile
+            ? "bg-primary font-extrabold text-primary-foreground"
+            : "bg-secondary font-extrabold text-secondary-foreground"
+        }
+      >
+        {initials(props.name)}
+      </AvatarFallback>
+    </AvatarRoot>
+  );
+}
+export function Status({ value }: { value: string }) {
+  const tone =
+    value === "active" || value === "present"
+      ? "success"
+      : value === "absent" || value === "cancelled"
+        ? "destructive"
+        : value === "scheduled" || value === "excused"
+          ? "secondary"
+          : "muted";
+  return <Badge variant={tone}>{label(value)}</Badge>;
+}
+export function Heading(props: HeadingProps) {
+  return (
+    <div className="heading">
+      <div>
+        {props.back && (
+          <Button variant="link" onClick={props.back}>
+            <ArrowLeft size={17} /> Volver
+          </Button>
+        )}
+        <h1>{props.title}</h1>
+        {props.subtitle && <p>{props.subtitle}</p>}
+      </div>
+      {props.children}
+    </div>
+  );
+}
+export function Row(props: RowProps) {
+  const content = (
+    <>
+      {props.avatar && <Avatar name={props.avatar} />}
+      <span className="flex-1 min-w-0">
+        <strong>{props.title}</strong>
+        {props.detail && <small>{props.detail}</small>}
+      </span>
+      {props.end}
+      {props.onClick && <ChevronRight aria-hidden size={17} />}
+    </>
+  );
+  return props.onClick ? (
+    <Button variant="plain" className="line" onClick={props.onClick}>
+      {content}
+    </Button>
+  ) : (
+    <div className="line">{content}</div>
+  );
+}
+export function Empty(props: Content) {
+  return (
+    <p className="empty" role="status">
+      {props.children}
+    </p>
+  );
+}
+export function State(props: { query: QueryState }) {
+  const q = props.query;
+  return q.error ? (
+    <Alert variant="destructive" className="flex flex-wrap items-center gap-2">
+      {errorMessage(q.error)}{" "}
+      <Button variant="link" onClick={() => void q.refetch()}>
+        Reintentar
+      </Button>
+    </Alert>
+  ) : q.isPending ? (
+    <div role="status" className="grid gap-2 py-5">
+      <span className="sr-only">Cargando…</span>
+      <Skeleton className="h-5 w-1/3" />
+      <Skeleton className="h-4 w-2/3" />
+    </div>
+  ) : null;
+}
+export function Modal(props: ModalProps) {
+  useEffect(() => {
+    if (!props.dirty) return;
+    const protect = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [props.dirty]);
+  const [discard, setDiscard] = useState(false);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open, details) => {
+        if (open) return;
+        if (props.busy || props.dirty) details.cancel();
+        if (props.busy) return;
+        if (props.dirty) setDiscard(true);
+        else props.close();
+      }}
+    >
+      <DialogContent className="workspace" showCloseButton={false}>
+        <DialogHeader className="flex-row items-center justify-between gap-3">
+          <DialogTitle className="text-xl font-extrabold">
+            <RankTitle title={props.title} />
+          </DialogTitle>
+          <DialogClose
+            render={<Button variant="ghost" size="icon" />}
+            aria-label="Cerrar"
+            disabled={props.busy}
+          >
+            <X />
+          </DialogClose>
+        </DialogHeader>
+        {props.children}
+        {discard && (
+          <Confirmation
+            title="¿Descartar los cambios sin guardar?"
+            destructive
+            action="Descartar"
+            onCancel={() => setDiscard(false)}
+            onConfirm={props.close}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+export function useAction() {
+  const client = useQueryClient(),
+    locked = useRef(false);
+  const action = useMutation({
+    mutationFn: async (job: () => Promise<void>) => {
+      if (!navigator.onLine)
+        throw new UserError("Se necesita conexión a internet.");
+      await job();
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({
+        predicate: (q) => q.queryKey[0] !== "session",
+      });
+    },
+  });
+  async function run(
+    job: () => Promise<void>,
+    message: string | (() => string) = "Cambios guardados",
+  ) {
+    if (locked.current) return false;
+    locked.current = true;
+    try {
+      await action.mutateAsync(job);
+      if (message)
+        toast.success(typeof message === "function" ? message() : message);
+      return true;
+    } catch (e) {
+      if (e instanceof Error && "status" in e && e.status === 409)
+        void client.invalidateQueries();
+      toast.error(errorMessage(e));
+      return false;
+    } finally {
+      locked.current = false;
+    }
+  }
+  return {
+    run,
+    busy: action.isPending,
+    error: action.error ? errorMessage(action.error) : null,
+  };
+}
+export function More(props: {
+  next?: string | null;
+  onClick: () => void;
+  busy: boolean;
+}) {
+  return props.next ? (
+    <Button
+      variant="outline"
+      className="w-full mt-3"
+      busy={props.busy}
+      onClick={props.onClick}
+    >
+      Cargar más
+    </Button>
+  ) : null;
+}

@@ -6,7 +6,6 @@ export async function classesGet(
   c: Context,
   i: z.output<typeof classesGetInput>,
 ) {
-  allow(c, "coach", "staff");
-  const { window_id, ...data } = await lesson(c, i.classId);
-  return data;
+  allow(c, "coach");
+  return lesson(c, i.classId);
 }

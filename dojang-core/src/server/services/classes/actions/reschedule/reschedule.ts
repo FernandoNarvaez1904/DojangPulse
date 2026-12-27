@@ -20,7 +20,7 @@ export async function classesReschedule(
   c: Context,
   i: z.output<typeof classesRescheduleInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   return write(
     c,
     "classes.reschedule",

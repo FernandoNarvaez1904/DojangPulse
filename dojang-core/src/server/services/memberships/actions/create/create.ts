@@ -23,7 +23,7 @@ export async function membershipsCreate(
   c: Context,
   i: z.output<typeof membershipsCreateInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const s = await settings(c);
   return write(c, "memberships.create", i.studentId, [
     stmt(

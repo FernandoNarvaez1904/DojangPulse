@@ -6,84 +6,18 @@ import {
   stmt,
   guard,
   write,
-  one,
   person,
   lesson,
   settings,
 } from "./core";
-const encode = new TextEncoder();
-async function key(c: Context) {
-  const secret = c.config.CLASS_QR_SECRET ?? fail("SERVICE_UNAVAILABLE");
-  return crypto.subtle.importKey(
-    "raw",
-    encode.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"],
-  );
-}
-export async function issue(c: Context, s: Row) {
-  if (!s.window_id || s.state !== "active") fail();
-  const slot = Math.floor(Date.now() / 30000);
-  const payload = [s.public_id, s.window_id, slot].join(".");
-  const mac = await crypto.subtle.sign(
-    "HMAC",
-    await key(c),
-    encode.encode(payload),
-  );
-  const token =
-    payload + "." + btoa(String.fromCharCode(...new Uint8Array(mac)));
-  return {
-    token,
-    url: c.config.BETTER_AUTH_URL + "/#class=" + encodeURIComponent(token),
-    expiresAt: (slot + 1) * 30000,
-  };
-}
-export async function self(c: Context, token: string, requestKey: string) {
-  if (!c.roles.includes("student")) fail("FORBIDDEN");
-  const [session, window, slot, signature] = token.split(".");
-  if (
-    !session ||
-    !window ||
-    !signature ||
-    Number(slot) !== Math.floor(Date.now() / 30000)
-  )
-    fail("FORBIDDEN");
-  const valid = await crypto.subtle.verify(
-    "HMAC",
-    await key(c),
-    Uint8Array.from(atob(signature!), (ch) => ch.charCodeAt(0)),
-    encode.encode([session, window, slot].join(".")),
-  );
-  if (!valid) fail("FORBIDDEN");
-  const s = await one(
-    c,
-    "SELECT * FROM @classSession WHERE public_id=? AND window_id=? AND state='active'",
-    session!,
-    window!,
-  );
-  const p = await one(
-    c,
-    "SELECT student_id FROM @persons JOIN @registration ON id=person_id WHERE user_id=? AND archived_at IS NULL",
-    c.userId,
-  );
-  return record(
-    c,
-    s,
-    [{ studentId: String(p.student_id), status: "present" }],
-    "class_qr",
-    Number(slot),
-    requestKey,
-  );
-}
 type Mark = { studentId: string; status: string };
 export async function record(
   c: Context,
   s: Row,
   marks: Mark[],
-  method: string,
-  slot?: number,
+  method: "manual" | "student_qr" | "barcode",
   requestKey?: string,
+  cardToken?: string,
 ) {
   if (
     s.state !== "active" ||
@@ -93,13 +27,19 @@ export async function record(
   const statements = [
     guard(
       c,
-      "EXISTS(SELECT 1 FROM @classSession WHERE id=? AND state='active' AND (? IS NULL OR (window_id=? AND unixepoch()/30=?)))",
+      "EXISTS(SELECT 1 FROM @classSession WHERE id=? AND state='active')",
       Number(s.id),
-      slot ?? null,
-      s.window_id ?? null,
-      slot ?? null,
     ),
   ];
+  if (cardToken)
+    statements.push(
+      guard(
+        c,
+        "EXISTS(SELECT 1 FROM @persons p JOIN @registration r ON r.person_id=p.id WHERE r.student_id=? AND p.card_token=? AND p.isCoach=0)",
+        marks[0]!.studentId,
+        cardToken,
+      ),
+    );
   // Validate the entire roster and write in one D1 batch, independent of class size.
   const payload = JSON.stringify(marks);
   if (requestKey) {
@@ -132,11 +72,9 @@ JOIN @persons p ON p.id=r.person_id AND p.archived_at IS NULL
 JOIN @class_roster cr ON cr.person_id=p.id AND cr.session_id=?
 LEFT JOIN @attendance a ON a.session_id=cr.session_id AND a.person_id=cr.person_id
 WHERE (a.id IS NULL OR a.status=json_extract(m.value,'$.status'))
-AND (?<>'class_qr' OR p.user_id=?))=?`,
+)=?`,
       payload,
       Number(s.id),
-      method,
-      c.userId,
       marks.length,
     ),
     stmt(

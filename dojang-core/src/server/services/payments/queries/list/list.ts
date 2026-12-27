@@ -9,7 +9,7 @@ export async function paymentsList(
   c: Context,
   i: z.output<typeof paymentsListInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const sort = order(i.sort);
   return rows(
     c,

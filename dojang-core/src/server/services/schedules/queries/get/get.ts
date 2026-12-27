@@ -6,7 +6,7 @@ export async function schedulesGet(
   c: Context,
   input: z.output<typeof schedulesGetInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "schedule", input.id) };
 
   return one(c, "SELECT * FROM @schedule WHERE id=?", i.id);

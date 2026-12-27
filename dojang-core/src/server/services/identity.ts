@@ -9,13 +9,13 @@ export type Entity =
   | "membership"
   | "fee"
   | "payment"
-  | "tournament"
   | "contacts"
   | "schedule";
 export async function resolveMany(c: Context, table: Entity, keys: string[]) {
+  const identifier = table === "ranks" ? "code" : "public_id";
   const records = await rows(
     c,
-    `SELECT id,public_id FROM @${table} WHERE public_id IN (SELECT value FROM json_each(?))`,
+    `SELECT id,${identifier} AS public_id FROM @${table} WHERE ${identifier} IN (SELECT value FROM json_each(?))`,
     JSON.stringify(keys),
   );
   const values = new Map(records.map((r) => [r.public_id, Number(r.id)]));

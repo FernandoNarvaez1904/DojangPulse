@@ -1,9 +1,10 @@
-import { publicId, resolveId } from "../../../identity";
+import { rankCode } from "../../../../../ranks";
+import { resolveId } from "../../../identity";
 import { type Context, allow, z, name, ulid, stmt, write } from "../../../core";
 
 export const requirementsCreateInput = z.strictObject({
   name,
-  rankId: publicId,
+  rankId: rankCode,
   level: z.number().int().nonnegative(),
   unit: z.enum([
     "days",

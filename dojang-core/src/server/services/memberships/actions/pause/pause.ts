@@ -6,7 +6,7 @@ export async function membershipsPause(
   c: Context,
   input: z.output<typeof membershipsPauseInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "membership", input.id) };
 
   return write(c, "memberships.pause", input.id, [

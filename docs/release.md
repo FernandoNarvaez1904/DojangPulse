@@ -10,7 +10,7 @@ Local development and disposable Miniflare tests use separate bindings.
 
 Keep BETTER_AUTH_SECRET on the app only. Provision a separate matching
 INVITATION_SECRET on the app and execution Worker for signing invitations.
-Set CLASS_QR_SECRET independently on the app. The scheduler needs only D1 and the queue producer.
+The scheduler needs only D1 and the queue producer.
 Keep all secret files outside source control.
 
 Configure a single protected GitHub environment named `production`, restricted
@@ -45,6 +45,25 @@ the database name and UUID, records a D1 Time Travel bookmark before applying
 SQL and checks foreign keys afterward. The deployment publishes the execution
 Worker, scheduler and portal. Production smoke checks verify the deployed
 revision, health, readiness, login page and anonymous access restrictions.
+
+### Upgrade through migration 0012
+
+Migration 0012 permanently removes tournament results, tournaments, audit
+events, audit context and entity snapshots. It also clears obsolete tournament
+permission overrides. Before applying it to an existing school, retain the D1
+bookmark and plan a maintenance window. The old Worker needs the removed
+tables for writes. Keep traffic paused from migration until the updated
+Workers pass smoke checks. A Worker-only rollback to an older build will
+break writes after this migration.
+
+### Upgrade through migration 0013
+
+Inventory existing rank names before upgrading. The fixed Taekwondo catalog
+preserves numeric keys and public identifiers and adds unique enum codes.
+Unknown names or duplicate mappings stop the migration. Resolve ambiguous
+mappings with the school before applying it. Review any open exam entries
+and cycle rules for transitions outside the new paths. Existing records
+remain intact. The updated API expects rank codes in place of opaque IDs.
 
 ## First installation
 
@@ -91,4 +110,22 @@ The scheduler emits a structured `job-backlog` error every 15 minutes for
 incomplete jobs with six attempts or a wait over one hour. The execution
 Worker emits `job-failed` on individual failures. Route these events to the
 school's alert destination when configuring Cloudflare observability.
-Use `audit.getJobHealth` to inspect counts before replaying jobs.
+
+
+## Student card and membership upgrade
+
+Before applying 0015 and 0016, check for non-instructors (including archived
+students) with no linked plan. Resolve each using verified terms before release.
+Migration 0016 stops if any are missing. No fee or plan is inferred.
+
+```sql
+SELECT g.student_id FROM "dojang-core_persons" p
+JOIN "dojang-core_registration" g ON g.person_id=p.id
+WHERE p.isCoach=0 AND NOT EXISTS (
+  SELECT 1 FROM "dojang-core_membership" m WHERE m.person_id=p.id AND m.public_id IS NOT NULL
+);
+```
+
+Coordinate the Worker release with the schema change, since older Workers
+refer to the removed attendance window and cannot supply the initial plan.
+Reprint existing cards for QR links. Their Code 128 barcodes remain usable.

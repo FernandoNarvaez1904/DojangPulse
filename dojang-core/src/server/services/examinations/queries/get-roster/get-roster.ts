@@ -1,4 +1,4 @@
-import { type Context, z, rows, office } from "../../../core";
+import { type Context, z, rows, isAdmin } from "../../../core";
 import { publicId } from "../../../identity";
 import { readExam } from "../../../exam";
 import { ordered, order } from "../../../browse";
@@ -18,7 +18,7 @@ export async function examinationsGetRoster(
   (SELECT count(*) FROM @exam_grade g WHERE g.exam_id=a.exam_id AND g.student_id=a.student_id) gradeCount
   FROM @exam_candidate a JOIN @persons p ON p.id=a.student_id LEFT JOIN @rankPromotion h ON h.id=a.promotion_id LEFT JOIN @promotion_correction pc ON pc.promotion_id=h.id
   LEFT JOIN @fee f ON f.id=a.fee_id WHERE a.exam_id=? ORDER BY p.lastName ${order(i.sort)},p.firstName,p.id LIMIT ? OFFSET ?`,
-    Number(office(c)),
+    Number(isAdmin(c)),
     i.examId,
     i.limit + 1,
     c.position ?? 0,

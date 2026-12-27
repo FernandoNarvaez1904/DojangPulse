@@ -1,4 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { useId, useState, type ReactNode } from "react";
 import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 
 export function PortalPanel({
@@ -10,7 +14,7 @@ export function PortalPanel({
 }) {
   return (
     <section className={className}>
-      <div className="panel">
+      <Card className="panel ring-0">
         <img
           className="logo"
           src="/ji-do-kwan.png"
@@ -19,7 +23,7 @@ export function PortalPanel({
           height="570"
         />
         {children}
-      </div>
+      </Card>
       <footer>Ji Do Kwan · Ciudad El Doral</footer>
     </section>
   );
@@ -32,13 +36,15 @@ export function PasswordField({
   label?: string;
   reset?: boolean;
 }) {
+  const id = useId();
   const [visible, setVisible] = useState(false);
   return (
-    <label>
-      {label}
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
       <span className="field">
         <LockKeyhole aria-hidden="true" />
-        <input
+        <Input
+          id={id}
           type={visible ? "text" : "password"}
           name="password"
           placeholder={
@@ -49,14 +55,16 @@ export function PasswordField({
           maxLength={128}
           required
         />
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           type="button"
           aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
           onClick={() => setVisible(!visible)}
         >
           {visible ? <EyeOff /> : <Eye />}
-        </button>
+        </Button>
       </span>
-    </label>
+    </div>
   );
 }

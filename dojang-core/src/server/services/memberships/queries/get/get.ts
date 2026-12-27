@@ -6,7 +6,7 @@ export async function membershipsGet(
   c: Context,
   input: z.output<typeof membershipsGetInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "membership", input.id) };
 
   return one(c, "SELECT * FROM @membership WHERE id=?", i.id);

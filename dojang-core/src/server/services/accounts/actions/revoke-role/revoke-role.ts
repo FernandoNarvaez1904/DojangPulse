@@ -12,7 +12,7 @@ import {
 
 export const accountsRevokeRoleInput = z.strictObject({
   id,
-  role: z.enum(["staff", "coach", "guardian", "student", "admin"]),
+  role: z.enum(["coach", "guardian", "student", "admin"]),
   reason: name,
 });
 export async function accountsRevokeRole(
@@ -34,15 +34,6 @@ export async function accountsRevokeRole(
         i.role,
       ),
       guard(c),
-      ...(i.role === "staff"
-        ? [
-            stmt(
-              c,
-              "DELETE FROM @permission_grant WHERE user_id=? AND permission IN ('medical.read','medical.update')",
-              i.id,
-            ),
-          ]
-        : []),
       ...(i.role === "coach"
         ? [
             stmt(

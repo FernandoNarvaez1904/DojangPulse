@@ -12,7 +12,7 @@ export async function paymentsRecord(
   c: Context,
   input: z.output<typeof paymentsRecordInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, feeId: await resolveId(c, "fee", input.feeId) };
 
   return pay(c, i);

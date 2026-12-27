@@ -10,7 +10,7 @@ export async function reportsAttendance(
   c: Context,
   i: z.output<typeof reportsAttendanceInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
 
   const sort = order(i.sort);
   return rows(

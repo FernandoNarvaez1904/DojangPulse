@@ -17,10 +17,7 @@ export function specification(contracts: Contracts) {
       post: {
         operationId: key,
         tags: [domain],
-        "x-roles":
-          key === "attendance.selfCheckIn"
-            ? ["student"]
-            : ["admin", ...allowedRoles[key]],
+        "x-roles": ["admin", ...allowedRoles[key]],
         "x-required-grant": optIn[key],
         requestBody: { required: true, content: envelope(input, "input") },
         responses: {

@@ -5,7 +5,7 @@ export async function contactsList(
   c: Context,
   i: z.output<typeof contactsListInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const direction = order(i.sort);
   const sortBy = i.sortBy === "name" ? "p.name COLLATE NOCASE" : "p.id";
   return rows(

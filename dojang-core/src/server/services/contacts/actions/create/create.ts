@@ -10,7 +10,7 @@ export async function contactsCreate(
   c: Context,
   i: z.output<typeof contactsCreateInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const key = ulid();
   return write(c, "contacts.create", key, [
     stmt(

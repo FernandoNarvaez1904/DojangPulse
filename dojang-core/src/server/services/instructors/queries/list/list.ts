@@ -5,7 +5,7 @@ export async function instructorsList(
   c: Context,
   i: z.output<typeof instructorsListInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const direction = order(i.sort);
   const sortBy =
     i.sortBy === "name" ? "lastName||' '||firstName COLLATE NOCASE" : "p.id";

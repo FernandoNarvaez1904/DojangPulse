@@ -21,7 +21,7 @@ export async function classesCreate(
   c: Context,
   input: z.output<typeof classesCreateInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, groups: await resolveMany(c, "groups", input.groups) };
 
   const key = ulid(),

@@ -6,7 +6,7 @@ export async function schedulesArchive(
   c: Context,
   input: z.output<typeof schedulesArchiveInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "schedule", input.id) };
 
   return write(c, "schedules.archive", input.id, [

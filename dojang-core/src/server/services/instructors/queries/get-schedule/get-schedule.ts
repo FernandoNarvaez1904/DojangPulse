@@ -7,7 +7,7 @@ import {
   rows,
   one,
   person,
-  office,
+  isAdmin,
 } from "../../../core";
 
 export const instructorsGetScheduleInput = z.strictObject({
@@ -18,9 +18,9 @@ export async function instructorsGetSchedule(
   c: Context,
   i: z.output<typeof instructorsGetScheduleInput>,
 ) {
-  allow(c, "coach", "staff");
+  allow(c, "coach");
   const p = await person(c, i.coachId);
-  if (!office(c))
+  if (!isAdmin(c))
     await one(
       c,
       "SELECT 1 FROM @persons WHERE user_id=? AND id=? AND isCoach=1",

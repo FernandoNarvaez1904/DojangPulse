@@ -1,3 +1,7 @@
+import { Button, ButtonLink } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert } from "@/components/ui/alert";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -29,7 +33,8 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   }, [status]);
   return (
     <div className="copy-control">
-      <button
+      <Button
+        variant="link"
         type="button"
         className="security-link"
         onClick={async () => {
@@ -45,9 +50,11 @@ function CopyButton({ value, label }: { value: string; label: string }) {
         <span aria-live="polite">
           {status === "copied" ? "Copiado" : label}
         </span>
-      </button>
+      </Button>
       {status === "failed" && (
-        <p role="alert">Selecciona el texto y cópialo manualmente.</p>
+        <Alert variant="destructive">
+          Selecciona el texto y cópialo manualmente.
+        </Alert>
       )}
     </div>
   );
@@ -92,14 +99,15 @@ function ConnectAuthenticator({
           level="M"
         />
       )}
-      <button
+      <Button
+        variant="link"
         type="button"
         className="security-link method"
         onClick={() => setManual(!manual)}
       >
         {manual ? <QrCode aria-hidden /> : <KeyRound aria-hidden />}
         {manual ? "Usar el código QR" : "Usar una clave en este teléfono"}
-      </button>
+      </Button>
     </>
   );
 }
@@ -263,13 +271,14 @@ export function SecurityForm({
               ))}
             </div>
             <CopyButton value={codes.join("\n")} label="Copiar códigos" />
-            <button
+            <Button
+              className="w-full"
               type="button"
-              className="primary"
+
               onClick={() => location.replace("/")}
             >
               Ya guardé mis códigos <Check size={20} aria-hidden />
-            </button>
+            </Button>
           </>
         ) : (
           <>
@@ -280,13 +289,13 @@ export function SecurityForm({
             )}
             <form key={challenge} onSubmit={submit}>
               {challenge === "verify" || challenge === "backup" ? (
-                <label>
+                <Label>
                   {challenge === "backup"
                     ? "Código de recuperación"
                     : "Código de 6 dígitos de la app"}
                   <span className="field">
                     <ShieldCheck aria-hidden />
-                    <input
+                    <Input
                       required
                       name="code"
                       autoComplete="one-time-code"
@@ -306,13 +315,13 @@ export function SecurityForm({
                         : { placeholder: "Ingresa un código guardado" })}
                     />
                   </span>
-                </label>
+                </Label>
               ) : challenge === "recover" ? (
-                <label>
+                <Label>
                   Correo electrónico
                   <span className="field">
                     <Mail aria-hidden />
-                    <input
+                    <Input
                       required
                       name="email"
                       type="email"
@@ -320,7 +329,7 @@ export function SecurityForm({
                       placeholder="nombre@ejemplo.com"
                     />
                   </span>
-                </label>
+                </Label>
               ) : (
                 <PasswordField
                   label={
@@ -331,26 +340,28 @@ export function SecurityForm({
                   reset={challenge === "reset"}
                 />
               )}
-              {error && <p role="alert">{error}</p>}
+              {error && <Alert variant="destructive">{error}</Alert>}
               {notice && <p role="status">{notice}</p>}
-              <button className="primary" disabled={busy}>
+              <Button type="submit" busy={busy}>
                 {busy ? "Procesando…" : screen.action}
                 <ArrowRight size={20} aria-hidden />
-              </button>
+              </Button>
             </form>
             {mode === "enable" ? (
-              <button
+              <Button
+                variant="link"
                 type="button"
                 className="security-link exit"
                 onClick={signOut}
                 disabled={busy}
               >
                 <LogOut aria-hidden /> Cerrar sesión
-              </button>
+              </Button>
             ) : (
               <>
                 {mode === "verify" && (
-                  <button
+                  <Button
+                    variant="link"
                     type="button"
                     className="security-link"
                     disabled={busy}
@@ -364,11 +375,11 @@ export function SecurityForm({
                     {challenge === "verify"
                       ? "Usar un código de recuperación"
                       : "Usar mi autenticador"}
-                  </button>
+                  </Button>
                 )}
-                <a className="security-link exit" href="/">
+                <ButtonLink className="security-link exit" href="/">
                   Volver al inicio
-                </a>
+                </ButtonLink>
               </>
             )}
           </>

@@ -18,7 +18,7 @@ export async function enrollmentCreateBulk(
   c: Context,
   i: z.output<typeof enrollmentCreateBulkInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
 
   const count = i.studentIds.length;
   if (new Set(i.studentIds).size !== count) fail("BAD_REQUEST");

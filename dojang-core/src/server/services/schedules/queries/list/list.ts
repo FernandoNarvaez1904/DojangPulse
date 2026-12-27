@@ -5,7 +5,7 @@ export async function schedulesList(
   c: Context,
   i: z.output<typeof schedulesListInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const direction = order(i.sort);
   const sortBy = i.sortBy === "name" ? "g.name COLLATE NOCASE" : "p.id";
   return rows(

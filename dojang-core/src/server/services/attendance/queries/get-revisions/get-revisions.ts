@@ -9,7 +9,7 @@ export async function attendanceGetRevisions(
   c: Context,
   i: z.output<typeof attendanceGetRevisionsInput>,
 ) {
-  allow(c, "coach", "staff");
+  allow(c, "coach");
   const s = await lesson(c, i.classId);
   return rows(
     c,

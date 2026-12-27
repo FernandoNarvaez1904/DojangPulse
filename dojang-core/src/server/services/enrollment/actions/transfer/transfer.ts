@@ -19,7 +19,7 @@ export async function enrollmentTransfer(
   c: Context,
   input: z.output<typeof enrollmentTransferInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = {
     ...input,
     groupId: await resolveId(c, "groups", input.groupId),

@@ -6,7 +6,7 @@ export async function groupsRestore(
   c: Context,
   input: z.output<typeof groupsRestoreInput>,
 ) {
-  allow(c, "staff");
+  allow(c);
   const i = { ...input, id: await resolveId(c, "groups", input.id) };
 
   return write(c, "groups.restore", input.id, [

@@ -14,7 +14,7 @@ export async function classesStart(
   c: Context,
   i: z.output<typeof classesStartInput>,
 ) {
-  allow(c, "coach", "staff");
+  allow(c, "coach");
   const s = await lesson(c, i.classId);
   return write(c, "classes.start", i.classId, [
     stmt(
