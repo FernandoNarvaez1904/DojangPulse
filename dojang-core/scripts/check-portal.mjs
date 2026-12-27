@@ -61,12 +61,14 @@ export async function seedPortal(db) {
     "INSERT INTO @personContact(person_id,contact_id,relationship,guardian,emergency) VALUES(1,1,'Madre',1,1)",
   ];
   await db.batch(
-    statements.map((s) => db.prepare(s.replace(/@(\w+)/g, '"dojang-core_$1"'))),
+    statements.map((s) =>
+      db.prepare(s.replace(/(?<!\w)@(\w+)/g, '"dojang-core_$1"')),
+    ),
   );
 }
 export async function checkPortal({ db, page, email, origin, phone, click }) {
   const sql = (s, ...args) =>
-    db.prepare(s.replace(/@(\w+)/g, '"dojang-core_$1"')).bind(...args);
+    db.prepare(s.replace(/(?<!\w)@(\w+)/g, '"dojang-core_$1"')).bind(...args);
   const { id } = await sql("SELECT id FROM @user WHERE email=?", email).first();
   const shot = async (name) => {
     await page.evaluate(() => document.fonts.ready);
@@ -90,6 +92,34 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     );
   };
   await checkHome("Alumnos");
+  async function serverPage(search, expected) {
+    const response = await page.request.get(origin + "/portal?" + search);
+    assert.equal(response.status(), 200);
+    assert.match(response.headers()["cache-control"] ?? "", /no-store/);
+    const markup = (await response.text()).replace(
+      /<script[^>]*>[\s\S]*?<\/script>/g,
+      "",
+    );
+    assert.ok(markup.includes(expected), search + " SSR missing " + expected);
+    assert.ok(
+      !markup.includes('data-slot="skeleton"'),
+      search + " SSR placeholder",
+    );
+    return markup;
+  }
+  const first = (
+    await sql("SELECT student_id FROM @registration WHERE person_id=1").first()
+  ).student_id;
+  for (const [path, label] of [
+    ["page=grupos", "Juvenil avanzado"],
+    ["page=clases&day=2040-03-02", "Sin clases para este período."],
+    ["page=ajustes", "America/Managua"],
+    ["page=expediente&id=" + first, "Sin ficha registrada."],
+    ["page=cuentas", "operator@example.test"],
+    ["page=grados", "Negro · 9.º Dan"],
+    ["page=turnos", "Aún no hay registros."],
+  ])
+    await serverPage(path, label);
   const original = page.viewportSize();
   for (const height of [750, 852, 725]) {
     await page.setViewportSize({ width: 393, height });
@@ -117,12 +147,14 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     return release;
   }
   const releaseRanks = await hold("**/rpc/v1/ranks/list");
+  const started = Date.now();
   await click("Nuevo alumno");
   const dialog = page.getByRole("dialog");
   let height;
   const field = dialog.locator('[data-loading="select"]');
   try {
     await field.waitFor();
+    assert.ok(Date.now() - started >= 200, "premature loading skeleton");
     height = await field.evaluate((node) => node.offsetHeight);
     assert.equal(
       await dialog.getByRole("button", { name: "Guardar" }).isDisabled(),
@@ -153,6 +185,9 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     await page.getByRole("button", { name: /^(Auditoría|Torneos)$/ }).count(),
     0,
   );
+  const prefetch = page.waitForRequest((r) => r.url().endsWith("/ranks/list"));
+  await page.getByRole("button", { name: "Requisitos de ascenso" }).focus();
+  await prefetch;
   await click("Requisitos de ascenso");
   await page.getByText("Negro · 9.º Dan", { exact: true }).waitFor();
   assert.equal(
@@ -186,8 +221,28 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .toString();
   await page.getByLabel("Fecha", { exact: true }).fill(date);
   await page.getByLabel(/Criterios y pesos/).fill("Técnica 60\nPoomsae 40");
-  await click("Guardar");
-  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  // A mutation refreshes this list. Keep both empty and populated results
+  // visible on the two browser passes until the updated request resolves.
+  const previous = page
+    .getByText(
+      phone ? "Prueba de escritorio" : "No hay exámenes programados.",
+      { exact: true },
+    )
+    .first();
+  await previous.waitFor();
+  const releaseRefresh = await hold("**/rpc/v1/examinations/list");
+  const refreshing = page.waitForRequest((r) =>
+    r.url().endsWith("/examinations/list"),
+  );
+  try {
+    await click("Guardar");
+    await refreshing;
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.ok(await previous.isVisible());
+    assert.equal(await page.locator(".canvas [data-loading]").count(), 0);
+  } finally {
+    releaseRefresh();
+  }
   assert.equal(
     (await sql("SELECT date FROM @examination WHERE name=?", title).first())
       .date,
@@ -222,6 +277,9 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await archived.click();
   assert.equal(await archived.isChecked(), false);
   await click("Filtros");
+  await page.getByLabel("Buscar alumno").fill("ZZZ-no-result");
+  await page.getByText("No se encontraron alumnos.", { exact: true }).waitFor();
+  assert.equal(await page.locator("[data-loading]").count(), 0);
   const lookup = page.waitForResponse(
     (r) =>
       r.url().endsWith("/students/list") &&
@@ -298,6 +356,15 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     );
     assert.ok(text.includes(label), view + " SSR missing");
     assert.ok(!text.includes("Camila Castillo"));
+    if (view === "guardian") {
+      const card = await serverPage("page=carne", "Código de barras");
+      assert.ok(!card.includes("Camila Castillo"));
+      assert.ok(
+        !(
+          await serverPage("page=cuentas", "Esta sección no está disponible")
+        ).includes("operator@example.test"),
+      );
+    }
   }
   await sql("UPDATE @user SET role='coach,guardian' WHERE id=?", id).run();
   await page.goto(origin + "/portal");

@@ -1,3 +1,4 @@
+import { medicalRecord } from "../client/client";
 import { Belt } from "../components/ui/belt";
 import { rankCode } from "../ranks";
 import { ConfirmButton, Confirmation } from "@/components/ui/confirmation";
@@ -147,12 +148,13 @@ function Medical(props: { studentId: string; close: () => void }) {
   const { can } = useView(),
     input = { studentId: props.studentId };
   const q = useQuery({
-    ...api.medical.get.queryOptions({ input }),
+    queryKey: ["medical-record", input.studentId],
+    queryFn: () => medicalRecord(rpc, input),
     retry: false,
     refetchOnWindowFocus: false,
     gcTime: 0,
   });
-  const absent = q.error && "status" in q.error && q.error.status === 404;
+  const absent = q.data === null;
   if (!q.data && !absent)
     return (
       <Modal title="Ficha médica" close={props.close}>
@@ -219,14 +221,14 @@ function Details(props: { studentId: string; close: () => void }) {
     enabled: can("students.getProfile"),
   });
   const medical = useQuery({
-    ...api.medical.get.queryOptions({ input }),
+    queryKey: ["medical-record", input.studentId],
+    queryFn: () => medicalRecord(rpc, input),
     enabled: expanded && can("medical.get"),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
-  const missing =
-    medical.error && "status" in medical.error && medical.error.status === 404;
+  const missing = medical.data === null;
   const basic = useQuery({
     ...api.students.get.queryOptions({ input }),
     enabled: !can("students.getProfile") && can("students.get"),
@@ -234,7 +236,7 @@ function Details(props: { studentId: string; close: () => void }) {
   const balance = useQuery({
     ...api.billing.getStudentBalance.queryOptions({ input }),
     enabled: can("billing.getStudentBalance"),
-    staleTime: 0,
+    staleTime: 15000,
   });
   const groups = useQuery({
     ...api.groups.list.queryOptions({ input: { limit: 100 } }),

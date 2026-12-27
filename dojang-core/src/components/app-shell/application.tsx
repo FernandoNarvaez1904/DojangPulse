@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { lazy, Suspense, useRef, useState, useEffect } from "react";
 import {
+  hydrate,
   QueryClientProvider,
   useQuery,
   useQueryClient,
@@ -33,7 +34,8 @@ import {
   BriefcaseBusiness,
   ChartColumn,
 } from "lucide-react";
-import { api, createCache, UserError } from "../../client/client";
+import { preparePage } from "../../client/prepare-page";
+import { rpc, api, createCache, UserError } from "../../client/client";
 import {
   roles,
   titles,
@@ -47,14 +49,22 @@ import {
 } from "../../lib/navigation";
 import { formats } from "../../lib/format";
 import { Avatar, Modal, Row, Heading, State, Empty } from "../ui/common";
-const Coach = lazy(() => import("../../modules/classes"));
-const Family = lazy(() => import("../../modules/family"));
-
-const Students = lazy(() => import("../../modules/students"));
-const Billing = lazy(() => import("../../modules/billing"));
-const Academy = lazy(() => import("../../modules/academy"));
-const Exams = lazy(() => import("../../modules/exams"));
-const Management = lazy(() => import("../../modules/management"));
+const modules = {
+  classes: () => import("../../modules/classes"),
+  family: () => import("../../modules/family"),
+  students: () => import("../../modules/students"),
+  billing: () => import("../../modules/billing"),
+  academy: () => import("../../modules/academy"),
+  exams: () => import("../../modules/exams"),
+  management: () => import("../../modules/management"),
+};
+const Coach = lazy(modules.classes);
+const Family = lazy(modules.family);
+const Students = lazy(modules.students);
+const Billing = lazy(modules.billing);
+const Academy = lazy(modules.academy);
+const Exams = lazy(modules.exams);
+const Management = lazy(modules.management);
 const icons = {
   hoy: Home,
   alumnos: Users,
@@ -181,21 +191,7 @@ function AccountScope(props: AuthProps) {
           api.me.getStudents.queryOptions({ input: {} }).queryKey,
           seed.linked,
         );
-      if (seed.classes)
-        cache.setQueryData(["classes", "coach", seed.classInput], {
-          pages: [seed.classes],
-          pageParams: [undefined],
-        });
-      if (seed.schedule)
-        cache.setQueryData(["schedule", seed.studentId, seed.today], {
-          pages: [seed.schedule],
-          pageParams: [undefined],
-        });
-      if (seed.directory)
-        cache.setQueryData(["directory", "", true, false], {
-          pages: [seed.directory],
-          pageParams: [undefined],
-        });
+      hydrate(cache, JSON.parse(seed.queries));
     }
     return cache;
   });
@@ -242,6 +238,7 @@ function Account(props: AuthProps) {
   const access = useQuery({
     ...api.me.getPermissions.queryOptions({ input: {} }),
     staleTime: 0,
+    refetchOnMount: !props.initial,
   });
   const allowed = access.data?.roles.filter(isRole) ?? [];
   const role =
@@ -259,7 +256,8 @@ function Account(props: AuthProps) {
   const [familyId, selectStudent] = useState("");
   const linked = useQuery({
     ...api.me.getStudents.queryOptions({ input: {} }),
-    enabled: role === "student" && can("me.getStudents"),
+    enabled:
+      (role === "student" || role === "guardian") && can("me.getStudents"),
   });
   const [now, setNow] = useState(() => props.initial?.now ?? Date.now());
   useEffect(() => {
@@ -313,7 +311,7 @@ function Account(props: AuthProps) {
     (role && can("me.getPortalContext") && context.isPending)
   )
     return <PortalLoading />;
-  if (!role || !context.data || context.error || access.error)
+  if (!role || !context.data || access.error || context.error)
     return (
       <main className="workspace gate">
         <div className="chooser">
@@ -369,7 +367,49 @@ function Account(props: AuthProps) {
   const home = nav[0] ?? "mas";
   const legacyHome = props.search.page === "hoy" && !nav.includes("hoy");
   const page = legacyHome ? home : (props.search.page ?? home);
+  const prepare = (destination: Destination) => {
+    if (!online || !role || !destination.page) return;
+    const target = destination.page;
+    const students = linked.data?.items.filter((s) =>
+      role === "student" ? s.self : s.dependent,
+    );
+    const student =
+      students?.find((s) => s.studentId === familyId) ?? students?.[0];
+    if (target !== "mas") {
+      const load = family
+        ? modules.family
+        : target === "alumnos" || target === "expediente"
+          ? modules.students
+          : target === "cobros"
+            ? modules.billing
+            : target === "exam"
+              ? modules.exams
+              : target === "clases" || target === "escanear"
+                ? modules.classes
+                : ["informes", "cuentas", "ajustes"].includes(target)
+                  ? modules.management
+                  : modules.academy;
+      void load().catch(() => undefined);
+    }
+    void preparePage({
+      cache: client,
+      rpc,
+      role,
+      can,
+      destination,
+      today: fmt.today,
+      student,
+    });
+  };
+  const intent = (target: Page) =>
+    target === page ? undefined : () => prepare({ page: target });
   const go = (page: Page, id?: string, day?: string) => {
+    if (
+      page !== props.search.page ||
+      id !== props.search.id ||
+      day !== props.search.day
+    )
+      prepare({ page, id, day });
     props.navigate({ page, id, day });
     canvas.current?.scrollTo(0, 0);
     window.scrollTo(0, 0);
@@ -400,6 +440,7 @@ function Account(props: AuthProps) {
                       {titles[p]}
                     </span>
                   }
+                  onIntent={intent(p)}
                   onClick={() => go(p)}
                 />
               );
@@ -474,6 +515,9 @@ function Account(props: AuthProps) {
                         ? "page"
                         : undefined
                     }
+                    onFocus={intent(p)}
+                    onPointerEnter={intent(p)}
+                    onTouchStart={intent(p)}
                     onClick={() => go(p)}
                   >
                     <Icon size={23} />

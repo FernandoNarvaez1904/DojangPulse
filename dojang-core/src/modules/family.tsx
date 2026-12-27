@@ -1,4 +1,4 @@
-import { Loading, PageLoading } from "../components/ui/loading";
+import { Delayed, Loading, PageLoading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -133,7 +133,7 @@ function Linked(props: { student: FamilyStudent }) {
   const balance = useQuery({
     ...api.billing.getStudentBalance.queryOptions({ input: { studentId } }),
     enabled: money && home,
-    staleTime: 0,
+    staleTime: 15000,
   });
   const current = classes.items.find((l) => l.endTime > Date.now());
 
@@ -165,11 +165,13 @@ function Linked(props: { student: FamilyStudent }) {
     <div className="split family">
       <div className="stack">
         {can("me.getSchedule") && classes.isPending ? (
-          <Skeleton
-            role="status"
-            aria-label="Cargando horario"
-            className="hero bg-border!"
-          />
+          <Delayed reserve={<div className="hero invisible" aria-hidden />}>
+            <Skeleton
+              role="status"
+              aria-label="Cargando horario"
+              className="hero bg-border!"
+            />
+          </Delayed>
         ) : (
           <Banner
             title={
@@ -240,14 +242,14 @@ export default function Family({
   const q = useQuery({
     ...api.me.getStudents.queryOptions({ input: {} }),
     enabled: can("me.getStudents"),
-    staleTime: 0,
+    staleTime: 15000,
   });
   const students =
     q.data?.items.filter((r) => (role === "student" ? r.self : r.dependent)) ??
     [];
   const student = students.find((s) => s.studentId === id) ?? students[0];
   if (q.isPending && can("me.getStudents")) return <PageLoading page={page} />;
-  if (q.error) return <State query={q} />;
+  if (q.error && !q.data) return <State query={q} />;
   if (!student)
     return (
       <Empty>

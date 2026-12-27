@@ -1,4 +1,3 @@
-import { PageLoading } from "../components/ui/loading";
 import { Button } from "@/components/ui/button";
 import {
   NativeSelect,
@@ -162,8 +161,7 @@ export default function Classes() {
     : scan && lessons.length === 1
       ? lessons[0]
       : undefined;
-  if (list.isPending) return <PageLoading page={page} id={id} />;
-  if (!list.data || list.error) return <State query={list} />;
+  if (id && !list.data) return <State query={list} shape="roster" />;
   if (current)
     return (
       <>
@@ -242,14 +240,15 @@ export default function Classes() {
           )}
         </div>
       )}
-      {!lessons.length && (
+      <State query={list} shape="agenda" />
+      {list.data && !lessons.length && (
         <Empty>
           {scan
             ? "Inicia una clase antes de escanear."
             : "Sin clases para este período."}
         </Empty>
       )}
-      {wide && !scan && days !== 1 ? (
+      {list.data && wide && !scan && days !== 1 ? (
         <Calendar lessons={lessons} from={from} to={to} />
       ) : (
         lessons.map((l) => (

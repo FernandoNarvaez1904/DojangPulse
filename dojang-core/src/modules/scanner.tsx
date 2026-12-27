@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Delayed } from "../components/ui/loading";
 import { Skeleton } from "../components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -87,11 +88,13 @@ export default function Scanner(props: ScannerProps) {
           onEmptied={() => setPlaying(false)}
         />
         {!playing && !error && online && (
-          <Skeleton
-            role="status"
-            aria-label="Iniciando cámara"
-            className="absolute inset-0 rounded-xl"
-          />
+          <Delayed>
+            <Skeleton
+              role="status"
+              aria-label="Iniciando cámara"
+              className="absolute inset-0 rounded-xl"
+            />
+          </Delayed>
         )}
       </div>
       <p>Centra el código QR o de barras del estudiante.</p>

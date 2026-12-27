@@ -1,3 +1,6 @@
+import { dehydrate, QueryClient } from "@tanstack/react-query";
+import { preparePage } from "../client/prepare-page";
+import { isRole, searchSchema } from "../lib/navigation";
 import { createRouterClient } from "@orpc/server";
 import { getRequest } from "@tanstack/react-start/server";
 import { redirect } from "@tanstack/react-router";
@@ -27,56 +30,46 @@ export async function loadPortal() {
     context: { headers: request.headers },
   });
   const access = await client.me.getPermissions({});
-  const page = new URL(request.url).searchParams.get("page");
-  const [school, directory] = await Promise.all([
-    access.operations.includes("me.getPortalContext")
-      ? client.me.getPortalContext({})
-      : undefined,
-    access.roles.length === 1 &&
-    access.roles[0] === "admin" &&
-    (!page || page === "alumnos") &&
-    access.operations.includes("students.list")
-      ? client.students.list({ sort: "asc", sortBy: "name", archived: false })
+
+  const can = (op: string) => access.operations.includes(op);
+  const roles = access.roles.filter(isRole);
+  const role = roles.length === 1 ? roles[0] : undefined;
+  const [school, linked] = await Promise.all([
+    can("me.getPortalContext") ? client.me.getPortalContext({}) : undefined,
+    (role === "student" || role === "guardian") && can("me.getStudents")
+      ? client.me.getStudents({})
       : undefined,
   ]);
   const now = Date.now();
-  const role = access.roles.length === 1 ? access.roles[0] : undefined;
-  const today = school ? localDate(school.timezone, now) : undefined;
-  const classInput = { startDate: today, endDate: today, limit: 100 };
-  const classes =
-    role === "coach" &&
-    today &&
-    (!page || page === "clases") &&
-    !new URL(request.url).searchParams.has("day") &&
-    access.operations.includes("me.getClasses")
-      ? await client.me.getClasses(classInput)
-      : undefined;
-  const linked =
-    (role === "guardian" || role === "student") &&
-    access.operations.includes("me.getStudents")
-      ? await client.me.getStudents({})
-      : undefined;
-  const studentId = linked?.items.find((s) =>
-    role === "student" ? s.self : s.dependent,
-  )?.studentId;
-  const schedule =
-    studentId &&
-    today &&
-    (!page || page === "hoy" || page === "horario") &&
-    access.operations.includes("me.getSchedule")
-      ? await client.me.getSchedule({ studentId, startDate: today })
-      : undefined;
+  // Never share a query cache across Worker requests. Only successful reads are serialized.
+  const cache = new QueryClient();
+  if (role && school) {
+    const destination = searchSchema.parse(
+      Object.fromEntries(new URL(request.url).searchParams),
+    );
+    if (destination.page === "hoy" && (role === "admin" || role === "coach")) {
+      destination.page = undefined;
+      destination.id = undefined;
+      destination.day = undefined;
+    }
+    await preparePage({
+      cache,
+      rpc: client,
+      role,
+      can,
+      destination,
+      today: localDate(school.timezone, now),
+      student: linked?.items.find((s) =>
+        role === "student" ? s.self : s.dependent,
+      ),
+    });
+  }
   return {
     session,
     access,
     school,
-    directory,
-    now,
-    classes,
-    classInput,
     linked,
-    schedule,
-    studentId,
-    today,
+    now,
+    queries: JSON.stringify(dehydrate(cache)),
   };
 }

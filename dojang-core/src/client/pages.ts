@@ -14,7 +14,7 @@ export function usePages<T>(
     getNextPageParam: (p) => p.nextCursor,
     enabled,
     refetchInterval: refresh,
-    staleTime: refresh ? 0 : 30000,
+    staleTime: refresh ?? 30000,
   });
   return {
     ...result,

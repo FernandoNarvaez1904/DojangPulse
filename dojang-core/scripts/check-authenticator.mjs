@@ -179,8 +179,14 @@ export async function checkAuthenticator(db, origin) {
       await screen("Alumnos");
       assert.equal(await page.locator('a[href^="/files/card/"]').count(), 0);
       // A signed-in visitor leaves the login document as soon as the session resolves.
-      await page.goto(origin + "/#class=unused", { waitUntil: "commit" });
-      await page.waitForURL(origin + "/portal");
+      const redirected = page.waitForEvent(
+        "framenavigated",
+        (frame) =>
+          frame === page.mainFrame() && frame.url() === origin + "/portal",
+      );
+      await page.evaluate(() => location.assign("/#class=unused"));
+      await redirected;
+      await page.waitForLoadState("load");
       await page.reload();
       await screen("Alumnos");
       assert.equal(await page.getByText("Confirmar asistencia").count(), 0);

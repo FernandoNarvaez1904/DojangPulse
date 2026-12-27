@@ -90,6 +90,9 @@ function Accounts() {
       <div>
         <h2>Personal y familias</h2>
         <State query={users} shape="people" />
+        {users.data && !users.items.length && (
+          <Empty>No hay cuentas registradas.</Empty>
+        )}
         {users.items.map((u) => (
           <Row
             key={u.id}
@@ -116,6 +119,9 @@ function Accounts() {
           </Button>
         </div>
         <State query={invites} shape="rows" count={2} />
+        {invites.data && !invites.items.length && (
+          <Empty>No hay invitaciones.</Empty>
+        )}
         {invites.items.map((i) => (
           <div key={i.id}>
             <Row

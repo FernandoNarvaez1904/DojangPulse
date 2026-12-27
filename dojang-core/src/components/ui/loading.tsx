@@ -1,5 +1,22 @@
+import { useState, useEffect, type ReactNode } from "react";
 import type { Page } from "../../lib/navigation";
 import { Skeleton } from "./skeleton";
+
+// Mount the timer only for a pending region. A completed request unmounts it.
+export function Delayed({
+  children,
+  reserve = null,
+}: {
+  children: ReactNode;
+  reserve?: ReactNode;
+}) {
+  const [visible, show] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => show(true), 200);
+    return () => clearTimeout(timer);
+  }, []);
+  return visible ? children : reserve;
+}
 
 export type Shape =
   | "rows"
@@ -237,13 +254,19 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
   }
 }
 
-export function Loading({
-  shape = "rows",
-  count,
-}: {
-  shape?: Shape;
-  count?: number;
-}) {
+type PlaceholderProps = { shape?: Shape; count?: number };
+export function Loading(props: PlaceholderProps) {
+  return (
+    <Delayed
+      reserve={
+        props.shape === "select" ? <div className="h-12" aria-hidden /> : null
+      }
+    >
+      <Placeholder {...props} />
+    </Delayed>
+  );
+}
+function Placeholder({ shape = "rows", count }: PlaceholderProps) {
   return (
     <div
       role="status"
@@ -255,7 +278,7 @@ export function Loading({
         <Layout
           shape={shape}
           count={
-            count ?? (shape === "balance" ? 1 : shape === "directory" ? 7 : 4)
+            count ?? (shape === "balance" ? 1 : shape === "directory" ? 3 : 2)
           }
         />
       </div>
@@ -287,56 +310,60 @@ export function PageLoading({ page, id }: { page: Page; id?: string }) {
         ? "exam"
         : (shapes[page] ?? "rows");
   return (
-    <div className="w-full" data-pending-page={page}>
-      {page !== "hoy" && (
-        <div className="heading">
-          <Skeleton className="h-6 w-32" />
-          {[
-            "alumnos",
-            "clases",
-            "exam",
-            "grupos",
-            "familia",
-            "instructores",
-          ].includes(page) && <Skeleton className="h-12 w-36" />}
-        </div>
-      )}
-      {["alumnos", "cobros", "pagos", "clases", "informes", "exam"].includes(
-        page,
-      ) &&
-        shape !== "roster" &&
-        shape !== "exam" && (
-          <div className="toolbar">
-            <Skeleton className="h-12 flex-1" />
-            <Skeleton className="size-12" />
+    <Delayed key={page}>
+      <div className="w-full" data-pending-page={page}>
+        {page !== "hoy" && (
+          <div className="heading">
+            <Skeleton className="h-6 w-32" />
+            {[
+              "alumnos",
+              "clases",
+              "exam",
+              "grupos",
+              "familia",
+              "instructores",
+            ].includes(page) && <Skeleton className="h-12 w-36" />}
           </div>
         )}
-      <Loading shape={shape} />
-    </div>
+        {["alumnos", "cobros", "pagos", "clases", "informes", "exam"].includes(
+          page,
+        ) &&
+          shape !== "roster" &&
+          shape !== "exam" && (
+            <div className="toolbar">
+              <Skeleton className="h-12 flex-1" />
+              <Skeleton className="size-12" />
+            </div>
+          )}
+        <Placeholder shape={shape} />
+      </div>
+    </Delayed>
   );
 }
 export function PortalLoading() {
   return (
-    <main className="workspace mx-auto w-full max-w-[1600px] px-4 lg:px-10">
-      <div className="flex h-[74px] items-center gap-4 border-b border-border">
-        <Skeleton className="w-16 h-10" />
-        <Skeleton className="w-32 h-5" />
-        <Skeleton className="ml-auto rounded-full size-10" />
-      </div>
-      <div
-        className="mt-6 grid gap-5"
-        role="status"
-        aria-label="Cargando el portal"
-      >
-        <Skeleton className="h-7 w-40" />
-        <Skeleton className="h-12" />
-        {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="flex items-center gap-3 py-3">
-            <Skeleton className="size-10 rounded-full" />
-            <Lines index={i} />
-          </div>
-        ))}
-      </div>
-    </main>
+    <Delayed>
+      <main className="workspace mx-auto w-full max-w-[1600px] px-4 lg:px-10">
+        <div className="flex h-[74px] items-center gap-4 border-b border-border">
+          <Skeleton className="w-16 h-10" />
+          <Skeleton className="w-32 h-5" />
+          <Skeleton className="ml-auto rounded-full size-10" />
+        </div>
+        <div
+          className="mt-6 grid gap-5"
+          role="status"
+          aria-label="Cargando el portal"
+        >
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-12" />
+          {[1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-3 py-3">
+              <Skeleton className="size-10 rounded-full" />
+              <Lines index={i} />
+            </div>
+          ))}
+        </div>
+      </main>
+    </Delayed>
   );
 }

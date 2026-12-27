@@ -258,8 +258,7 @@ export function Roster(props: RosterProps) {
     );
   if (!can("attendance.getRoster"))
     return <Empty>Sin acceso a la lista.</Empty>;
-  if (!roster.data || roster.error)
-    return <State query={roster} shape="roster" />;
+  if (!roster.data) return <State query={roster} shape="roster" />;
   const controls = active && (
     <div className="tools">
       {can("attendance.scanStudentId") && (
@@ -325,6 +324,7 @@ export function Roster(props: RosterProps) {
         <div>
           {controls}
           {counters}
+          {roster.error && <State query={roster} />}
           {active && !connected && <Loading shape="connection" />}
           {cancel && (
             <Button variant="link" onClick={() => show("cancel")}>

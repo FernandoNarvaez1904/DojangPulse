@@ -37,6 +37,7 @@ type RowProps = {
   end?: ReactNode;
   onClick?: () => void;
   avatar?: string;
+  onIntent?: () => void;
 };
 type HeadingProps = {
   title: string;
@@ -99,7 +100,14 @@ export function Row(props: RowProps) {
     </>
   );
   return props.onClick ? (
-    <Button variant="plain" className="line" onClick={props.onClick}>
+    <Button
+      variant="plain"
+      className="line"
+      onFocus={props.onIntent}
+      onPointerEnter={props.onIntent}
+      onTouchStart={props.onIntent}
+      onClick={props.onClick}
+    >
       {content}
     </Button>
   ) : (

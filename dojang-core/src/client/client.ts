@@ -62,3 +62,16 @@ export type FamilyStudent = Item<typeof rpc.me.getStudents>;
 export type Lesson = Item<typeof rpc.classes.list>;
 export type Mark = Item<typeof rpc.attendance.getRoster>;
 export type School = Awaited<ReturnType<typeof rpc.me.getPortalContext>>;
+
+// A missing medical file is a valid empty state. Keep other failures actionable.
+export async function medicalRecord(
+  client: SchoolClient,
+  input: { studentId: string },
+) {
+  try {
+    return await client.medical.get(input);
+  } catch (error) {
+    if (error instanceof ORPCError && error.code === "NOT_FOUND") return null;
+    throw error;
+  }
+}
