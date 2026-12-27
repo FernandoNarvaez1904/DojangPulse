@@ -1,10 +1,10 @@
+import { Skeleton } from "./skeleton";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import {
   CircleCheckIcon,
   InfoIcon,
   TriangleAlertIcon,
   OctagonXIcon,
-  LoaderCircleIcon,
 } from "lucide-react";
 export function Toaster(props: ToasterProps) {
   return (
@@ -20,7 +20,7 @@ export function Toaster(props: ToasterProps) {
         info: <InfoIcon className="size-4 text-primary" />,
         warning: <TriangleAlertIcon className="size-4 text-action" />,
         error: <OctagonXIcon className="size-4 text-destructive" />,
-        loading: <LoaderCircleIcon className="size-4 animate-spin" />,
+        loading: <Skeleton className="size-4 rounded-full" />,
       }}
       style={
         {

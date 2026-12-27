@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "cn";
-import { LoaderCircle } from "lucide-react";
+
 import type { ComponentProps } from "react";
 
 const buttonVariants = cva(
@@ -61,12 +61,15 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={shape}
-      className={cn(buttonVariants({ variant, size: shape }), className)}
+      className={cn(
+        buttonVariants({ variant, size: shape }),
+        busy && "motion-safe:animate-pulse",
+        className,
+      )}
       aria-busy={busy}
       disabled={disabled || busy}
       {...props}
     >
-      {busy && <LoaderCircle size={17} className="animate-spin" aria-hidden />}
       {children}
     </ButtonPrimitive>
   );

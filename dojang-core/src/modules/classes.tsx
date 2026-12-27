@@ -1,3 +1,4 @@
+import { PageLoading } from "../components/ui/loading";
 import { Button } from "@/components/ui/button";
 import {
   NativeSelect,
@@ -89,11 +90,13 @@ export function QuickClass(props: { close: () => void; day: string }) {
         {
           name: "group",
           label: "Grupo",
+          source: groups,
           options: groups.data?.items.map((r) => [r.id, r.name]) ?? [],
         },
         {
           name: "coach",
           label: "Instructor",
+          source: coaches,
           options: coaches.data?.items.map((r) => [r.studentId, full(r)]) ?? [],
         },
         { name: "day", label: "Día", type: "date", initial: props.day },
@@ -120,10 +123,7 @@ export function QuickClass(props: { close: () => void; day: string }) {
         });
         go("clases", undefined, v.day);
       }}
-    >
-      <State query={coaches} />
-      <State query={groups} />
-    </EditForm>
+    ></EditForm>
   );
 }
 export default function Classes() {
@@ -162,6 +162,7 @@ export default function Classes() {
     : scan && lessons.length === 1
       ? lessons[0]
       : undefined;
+  if (list.isPending) return <PageLoading page={page} id={id} />;
   if (!list.data || list.error) return <State query={list} />;
   if (current)
     return (

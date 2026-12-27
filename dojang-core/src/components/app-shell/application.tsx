@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { PortalLoading, PageLoading } from "../ui/loading";
 import { Toaster } from "@/components/ui/sonner";
 import { z } from "zod";
 import {
@@ -152,6 +153,7 @@ function SessionGate(props: ShellProps) {
     refetchOnMount: !props.initial,
     staleTime: 0,
   });
+  if (q.isPending) return <PortalLoading />;
   if (!q.data || q.error)
     return (
       <main className="workspace gate">
@@ -306,6 +308,11 @@ function Account(props: AuthProps) {
   const choices = allowed.map((r) => (
     <Row key={r} title={roles[r]} onClick={() => switchRole(r)} />
   ));
+  if (
+    access.isPending ||
+    (role && can("me.getPortalContext") && context.isPending)
+  )
+    return <PortalLoading />;
   if (!role || !context.data || context.error || access.error)
     return (
       <main className="workspace gate">
@@ -505,7 +512,9 @@ function Account(props: AuthProps) {
               </p>
             </div>
           )}
-          <Suspense fallback={<Empty>Cargando…</Empty>}>{screen()}</Suspense>
+          <Suspense fallback={<PageLoading page={page} id={props.search.id} />}>
+            {screen()}
+          </Suspense>
         </div>
         {menu && (
           <Modal title={user.name} close={() => setMenu(false)}>

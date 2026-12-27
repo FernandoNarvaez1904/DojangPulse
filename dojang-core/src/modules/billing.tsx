@@ -408,7 +408,7 @@ export default function Billing(props: { family?: string }) {
           )}
         </div>
       )}
-      <State query={query} />
+      <State query={query} shape="ledger" />
       {!studentId
         ? outstanding.items.map(row)
         : tab === "Cuotas"
@@ -462,7 +462,7 @@ export default function Billing(props: { family?: string }) {
                   }
                 />
               ))}
-      {!query.items.length && !query.isPending && (
+      {!query.items.length && !query.isPending && !query.error && (
         <Empty>No hay registros para esta selección.</Empty>
       )}
       <More {...query.more} />

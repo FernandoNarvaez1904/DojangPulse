@@ -52,7 +52,7 @@ function GroupRoster(props: { id: string; name: string; close: () => void }) {
     );
   return (
     <Modal title={props.name} close={props.close}>
-      <State query={roster} />
+      <State query={roster} shape="people" />
       {can("enrollment.create") && (
         <Button variant="default" onClick={() => start(true)}>
           Inscribir alumno
@@ -292,7 +292,18 @@ export default function Academy() {
             </Button>
           )}
       </Heading>
-      {query && <State query={query} />}
+      {query && (
+        <State
+          query={query}
+          shape={
+            page === "grados"
+              ? "belt"
+              : page === "instructores" || page === "familia"
+                ? "people"
+                : "rows"
+          }
+        />
+      )}
       {page === "grupos" &&
         groups.items.map((g) => (
           <Row
@@ -443,11 +454,13 @@ export default function Academy() {
             {
               name: "group",
               label: "Grupo",
+              source: groups,
               options: groups.items.map((g) => [g.id, g.name]),
             },
             {
               name: "coach",
               label: "Instructor",
+              source: instructors,
               options: instructors.items.map((r) => [r.studentId, full(r)]),
             },
             {

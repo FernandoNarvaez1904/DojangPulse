@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "../components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert } from "@/components/ui/alert";
@@ -14,6 +15,7 @@ export default function Scanner(props: ScannerProps) {
   const video = useRef<HTMLVideoElement>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
+    [playing, setPlaying] = useState(false),
     [attempt, setAttempt] = useState(0);
   const { online } = useView();
   const callback = useRef(props.onScan);
@@ -75,7 +77,23 @@ export default function Scanner(props: ScannerProps) {
   }, [attempt, online]);
   return (
     <Modal title="Escanear carné" busy={busy} close={props.close}>
-      <video className="video" muted playsInline ref={video} />
+      <div className="relative">
+        <video
+          className="video block"
+          muted
+          playsInline
+          ref={video}
+          onPlaying={() => setPlaying(true)}
+          onEmptied={() => setPlaying(false)}
+        />
+        {!playing && !error && online && (
+          <Skeleton
+            role="status"
+            aria-label="Iniciando cámara"
+            className="absolute inset-0 rounded-xl"
+          />
+        )}
+      </div>
       <p>Centra el código QR o de barras del estudiante.</p>
       <form
         className="edit"

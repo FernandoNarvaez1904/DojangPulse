@@ -911,3 +911,7 @@ main.workspace {
     margin-bottom: 6px;
   }
 }
+
+.hero[data-slot="skeleton"]::after {
+  content: none;
+}

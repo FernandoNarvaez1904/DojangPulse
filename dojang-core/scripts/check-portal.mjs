@@ -100,6 +100,51 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     if (height === 852 && phone) await shot("tabs-mobile");
   }
   await page.setViewportSize(original);
+  // Hold real responses so even a fast local D1 run exercises the pending UI.
+  async function hold(pattern) {
+    let release;
+    const ready = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      pattern,
+      async (route) => {
+        await ready;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    return release;
+  }
+  const releaseRanks = await hold("**/rpc/v1/ranks/list");
+  await click("Nuevo alumno");
+  const dialog = page.getByRole("dialog");
+  let height;
+  const field = dialog.locator('[data-loading="select"]');
+  try {
+    await field.waitFor();
+    height = (await field.boundingBox()).height;
+    assert.equal(
+      await dialog.getByRole("button", { name: "Guardar" }).isDisabled(),
+      true,
+    );
+    await dialog.locator('[name="firstName"]').fill("Prueba");
+    await field.scrollIntoViewIfNeeded();
+    await shot(phone ? "field-mobile" : "field-desktop");
+  } finally {
+    releaseRanks();
+  }
+
+  const rank = dialog.locator('select[name="rankId"]');
+  await rank.waitFor();
+  assert.ok(Math.abs((await rank.boundingBox()).height - height) <= 2);
+  assert.equal(
+    await dialog.locator('[name="firstName"]').inputValue(),
+    "Prueba",
+  );
+  await dialog.locator('[name="firstName"]').fill("");
+  await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await dialog.waitFor({ state: "hidden" });
   await click("Más");
   await page.getByRole("button", { name: "Exámenes", exact: true }).waitFor();
   assert.equal(
@@ -180,7 +225,14 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
       r.url().endsWith("/students/list") &&
       r.request().postData()?.includes("López"),
   );
-  await page.getByLabel("Buscar alumno").fill("López");
+  const releaseList = await hold("**/rpc/v1/students/list");
+  try {
+    await page.getByLabel("Buscar alumno").fill("López");
+    await page.locator('[data-loading="directory"]').waitFor();
+    await shot(phone ? "rows-mobile" : "rows-desktop");
+  } finally {
+    releaseList();
+  }
   await lookup;
   await page
     .getByRole("button", { name: /Lucía López/ })

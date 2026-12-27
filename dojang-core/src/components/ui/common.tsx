@@ -14,13 +14,13 @@ import {
 import { Avatar as AvatarRoot, AvatarFallback } from "./avatar";
 import { Badge } from "./badge";
 import { Alert } from "./alert";
-import { Skeleton } from "./skeleton";
+import { Loading, type Shape } from "./loading";
 import { toast } from "sonner";
 import { UserError, errorMessage } from "../../client/client";
 
 import { initials, label } from "../../lib/format";
 type Content = { children: ReactNode };
-type QueryState = {
+export type QueryState = {
   isPending: boolean;
   error: unknown;
   refetch: () => unknown;
@@ -113,7 +113,11 @@ export function Empty(props: Content) {
     </p>
   );
 }
-export function State(props: { query: QueryState }) {
+export function State(props: {
+  query: QueryState;
+  shape?: Shape;
+  count?: number;
+}) {
   const q = props.query;
   return q.error ? (
     <Alert variant="destructive" className="flex flex-wrap items-center gap-2">
@@ -123,11 +127,7 @@ export function State(props: { query: QueryState }) {
       </Button>
     </Alert>
   ) : q.isPending ? (
-    <div role="status" className="grid gap-2 py-5">
-      <span className="sr-only">Cargando…</span>
-      <Skeleton className="h-5 w-1/3" />
-      <Skeleton className="h-4 w-2/3" />
-    </div>
+    <Loading shape={props.shape} count={props.count} />
   ) : null;
 }
 export function Modal(props: ModalProps) {

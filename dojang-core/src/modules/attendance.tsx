@@ -1,10 +1,11 @@
+import { Loading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
 import { rankCode, type RankCode } from "../ranks";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Status } from "@/components/ui/common";
-import { lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CalendarDays, Ellipsis, ScanLine } from "lucide-react";
 import { z } from "zod";
@@ -164,7 +165,7 @@ export function Roster(props: RosterProps) {
         <div className="file-grid">
           <section className="file-emergency">
             <h2>Emergencias</h2>
-            <State query={profile} />
+            <State query={profile} shape="rows" count={2} />
             {profile.data && !profile.data.items.some((x) => x.contactName) && (
               <p>Sin contacto registrado.</p>
             )}
@@ -257,7 +258,8 @@ export function Roster(props: RosterProps) {
     );
   if (!can("attendance.getRoster"))
     return <Empty>Sin acceso a la lista.</Empty>;
-  if (!roster.data || roster.error) return <State query={roster} />;
+  if (!roster.data || roster.error)
+    return <State query={roster} shape="roster" />;
   const controls = active && (
     <div className="tools">
       {can("attendance.scanStudentId") && (
@@ -323,7 +325,7 @@ export function Roster(props: RosterProps) {
         <div>
           {controls}
           {counters}
-          {active && !connected && <Empty>Conectando la lista…</Empty>}
+          {active && !connected && <Loading shape="connection" />}
           {cancel && (
             <Button variant="link" onClick={() => show("cancel")}>
               Cancelar clase
@@ -503,7 +505,15 @@ export function Roster(props: RosterProps) {
         </Modal>
       )}
       {modal === "scan" && active && can("attendance.scanStudentId") && (
-        <Scanner close={close} onScan={scan} />
+        <Suspense
+          fallback={
+            <Modal title="Escanear carné" close={close}>
+              <Loading shape="scanner" />
+            </Modal>
+          }
+        >
+          <Scanner close={close} onScan={scan} />
+        </Suspense>
       )}
       {cancelModal}
     </>
@@ -527,6 +537,7 @@ function Evaluation(props: {
         {
           name: "requirementId",
           label: "Técnica",
+          source: q,
           options:
             q.data?.requirements
               .filter(
@@ -544,8 +555,6 @@ function Evaluation(props: {
           level: Number(v.level),
         })
       }
-    >
-      <State query={q} />
-    </EditForm>
+    ></EditForm>
   );
 }

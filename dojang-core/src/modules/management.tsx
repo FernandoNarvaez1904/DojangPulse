@@ -1,3 +1,4 @@
+import { Loading } from "../components/ui/loading";
 import { ConfirmButton } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -88,7 +89,7 @@ function Accounts() {
     <div className="split">
       <div>
         <h2>Personal y familias</h2>
-        <State query={users} />
+        <State query={users} shape="people" />
         {users.items.map((u) => (
           <Row
             key={u.id}
@@ -114,7 +115,7 @@ function Accounts() {
             Invitar
           </Button>
         </div>
-        <State query={invites} />
+        <State query={invites} shape="rows" count={2} />
         {invites.items.map((i) => (
           <div key={i.id}>
             <Row
@@ -227,7 +228,7 @@ function Reports() {
         </Label>
       </div>
       {from && to && from <= to ? (
-        <State query={q} />
+        <State query={q} shape="rows" />
       ) : (
         <Alert variant="destructive">Revisa el período seleccionado.</Alert>
       )}
@@ -244,7 +245,9 @@ function Reports() {
             Gráfico de asistencia
           </Button>
           {graph && (
-            <Suspense fallback={<Empty>Cargando gráfico…</Empty>}>
+            <Suspense
+              fallback={<Loading shape="chart" count={q.items.length} />}
+            >
               <AttendanceChart rows={q.items} />
             </Suspense>
           )}
@@ -283,7 +286,7 @@ function Settings() {
   const q = useQuery(api.settings.get.queryOptions({ input: {} })),
     [edit, set] = useState(false);
   const s = q.data;
-  if (!s) return <State query={q} />;
+  if (!s) return <State query={q} shape="settings" />;
   const fields: Field[] = [
     { name: "name", label: "Academia" },
     { name: "address", label: "Dirección" },

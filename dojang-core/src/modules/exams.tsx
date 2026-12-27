@@ -252,10 +252,10 @@ function RegisterStudent({ exam, close }: { exam: Exam; close: () => void }) {
   )
     return (
       <Modal title="Inscribir alumno" close={close}>
-        {can("students.get") && <State query={student} />}
+        {can("students.get") && <State query={student} shape="select" />}
         {!!exam.feeMinor &&
           (can("memberships.list") ? (
-            <State query={plans} />
+            <State query={plans} shape="select" />
           ) : (
             <Empty>Se necesita acceso a las membresías.</Empty>
           ))}
@@ -328,7 +328,7 @@ function ExamRoster({ examId }: { examId: string }) {
   const action = useAction();
   const exam = q.data,
     student = roster.items.find((r) => r.studentId === step);
-  if (!exam) return <State query={q} />;
+  if (!exam) return <State query={q} shape="exam" />;
   const { revision } = exam;
   return (
     <>
@@ -398,7 +398,7 @@ function ExamRoster({ examId }: { examId: string }) {
         {can("examinations.getRoster") && (
           <div>
             <h2>Participantes</h2>
-            <State query={roster} />
+            <State query={roster} shape="people" />
             {roster.items.map((r) => (
               <Row
                 key={r.studentId}
@@ -432,6 +432,7 @@ function ExamRoster({ examId }: { examId: string }) {
             {
               name: "coach",
               label: "Instructor",
+              source: coaches,
               options:
                 coaches.data?.items.map((r) => [r.studentId, full(r)]) ?? [],
             },
@@ -439,9 +440,7 @@ function ExamRoster({ examId }: { examId: string }) {
           submit={(v) =>
             rpc.examinations.assignExaminer({ examId, coachId: v.coach! })
           }
-        >
-          <State query={coaches} />
-        </EditForm>
+        ></EditForm>
       )}
       {step === "register" && <RegisterStudent exam={exam} close={close} />}
       {step === "move" && (
@@ -605,7 +604,7 @@ export default function Exams() {
           </Button>
         )}
       </div>
-      <State query={q} />
+      <State query={q} shape="agenda" />
       {q.items.map((r) => (
         <Row
           key={r.id}
@@ -667,7 +666,7 @@ export default function Exams() {
       )}
       {step === "rules" && (
         <Modal title="Ciclos por grado" close={close}>
-          <State query={rules} />
+          <State query={rules} shape="belt" />
           {rankPaths.map((r) => (
             <Row
               key={r.key}

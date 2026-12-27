@@ -1,3 +1,4 @@
+import { Loading, PageLoading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -5,7 +6,8 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
-import { lazy } from "react";
+import { Skeleton } from "../components/ui/skeleton";
+import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Download, IdCard } from "lucide-react";
 import { api, rpc, type FamilyStudent } from "../client/client";
@@ -134,18 +136,21 @@ function Linked(props: { student: FamilyStudent }) {
     staleTime: 0,
   });
   const current = classes.items.find((l) => l.endTime > Date.now());
+
   if (page === "carne") return <StudentCard studentId={studentId} />;
   if (page === "pagos")
     return money ? (
-      <Statement family={studentId} />
+      <Suspense fallback={<Loading shape="ledger" />}>
+        <Statement family={studentId} />
+      </Suspense>
     ) : (
       <Empty>Consulta con tu responsable.</Empty>
     );
   if (page === "horario")
     return (
       <>
-        <State query={classes} />
-        <Agenda items={classes.items} readOnly />
+        <State query={classes} shape="agenda" />
+        {classes.data && <Agenda items={classes.items} readOnly />}
         <More {...classes.more} />
       </>
     );
@@ -159,23 +164,33 @@ function Linked(props: { student: FamilyStudent }) {
   return (
     <div className="split family">
       <div className="stack">
-        <Banner
-          title={
-            current?.groupNames ??
-            (current ? "Próxima clase" : "Sin clases pendientes")
-          }
-          time={
-            current
-              ? fmt.date(localDate(school.timezone, current.startTime)) +
-                " · " +
-                fmt.time(current.startTime) +
-                " – " +
-                fmt.time(current.endTime)
-              : "Consulta tu horario de entrenamiento"
-          }
-          state={current?.state}
-        />
-        {can("me.getSchedule") && <State query={classes} />}
+        {can("me.getSchedule") && classes.isPending ? (
+          <Skeleton
+            role="status"
+            aria-label="Cargando horario"
+            className="hero bg-border!"
+          />
+        ) : (
+          <Banner
+            title={
+              current?.groupNames ??
+              (current ? "Próxima clase" : "Sin clases pendientes")
+            }
+            time={
+              current
+                ? fmt.date(localDate(school.timezone, current.startTime)) +
+                  " · " +
+                  fmt.time(current.startTime) +
+                  " – " +
+                  fmt.time(current.endTime)
+                : "Consulta tu horario de entrenamiento"
+            }
+            state={current?.state}
+          />
+        )}
+        {can("me.getSchedule") && classes.error && (
+          <State query={classes} shape="agenda" />
+        )}
         {can("identification.getStudentCard") && (
           <Button variant="outline" onClick={() => go("carne")}>
             <IdCard />
@@ -184,7 +199,7 @@ function Linked(props: { student: FamilyStudent }) {
         )}
         {money && (
           <section>
-            <State query={balance} />
+            <State query={balance} shape="balance" />
             {balance.data?.items.map((m) => (
               <Row
                 key={m.currency}
@@ -231,8 +246,8 @@ export default function Family({
     q.data?.items.filter((r) => (role === "student" ? r.self : r.dependent)) ??
     [];
   const student = students.find((s) => s.studentId === id) ?? students[0];
-  if (q.error || (q.isPending && can("me.getStudents")))
-    return <State query={q} />;
+  if (q.isPending && can("me.getStudents")) return <PageLoading page={page} />;
+  if (q.error) return <State query={q} />;
   if (!student)
     return (
       <Empty>

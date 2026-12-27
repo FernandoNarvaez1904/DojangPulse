@@ -1,6 +1,7 @@
 import { ButtonLink } from "@/components/ui/button";
 import { createFileRoute } from "@tanstack/react-router";
 import { searchSchema } from "../lib/navigation";
+import { PortalLoading } from "../components/ui/loading";
 import { Application } from "../components/app-shell/application";
 import "../styles/portal.css";
 export const Route = createFileRoute("/portal")({
@@ -12,7 +13,7 @@ export const Route = createFileRoute("/portal")({
   headers: () => ({ "Cache-Control": "private, no-store", Vary: "Cookie" }),
   validateSearch: searchSchema,
   component: Workspace,
-  pendingComponent: () => <main role="status">Abriendo el portal…</main>,
+  pendingComponent: PortalLoading,
   errorComponent: () => (
     <main>
       <ButtonLink href="/">Volver al portal</ButtonLink>

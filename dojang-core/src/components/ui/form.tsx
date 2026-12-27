@@ -12,7 +12,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { ReactNode } from "react";
-import { Modal, useAction } from "./common";
+import { Modal, useAction, State, type QueryState } from "./common";
 import { toMinor } from "../../lib/format";
 import { useView } from "../../lib/navigation";
 
@@ -35,6 +35,7 @@ export type Field = {
   optional?: boolean;
   showFor?: { name: string; values: string[] };
   initial?: string;
+  source?: QueryState;
   options?: [string, string][];
 };
 type FormProps = {
@@ -134,6 +135,13 @@ export function EditForm(props: FormProps) {
             !f.showFor.values.includes(values[f.showFor.name] ?? "")
           )
             return null;
+          if (f.source && (f.source.isPending || f.source.error))
+            return (
+              <div key={f.name} className="grid gap-1.5">
+                <span className="text-sm font-bold">{f.label}</span>
+                <State query={f.source} shape="select" />
+              </div>
+            );
           const input = {
             ...register(f.name),
             required: !f.optional,
@@ -180,7 +188,10 @@ export function EditForm(props: FormProps) {
         <Button
           type="submit"
           variant="action"
-          disabled={!online}
+          disabled={
+            !online ||
+            props.fields.some((f) => f.source?.isPending || !!f.source?.error)
+          }
           busy={act.busy}
         >
           {props.button ?? "Guardar"}

@@ -24,7 +24,7 @@ export default function StudentCard(props: { studentId: string }) {
   const card = query.data;
   return (
     <div className="stack digital-pass">
-      <State query={query} />
+      <State query={query} shape="card" />
       {card && (
         <>
           <div className="pass">

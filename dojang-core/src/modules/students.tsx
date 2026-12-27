@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 
-import { useRef, useEffect, useState, lazy } from "react";
+import { Loading } from "../components/ui/loading";
+import { useRef, useEffect, useState, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -91,6 +92,7 @@ export function StudentEditor(props: EditorProps) {
               {
                 name: "rankId",
                 label: "Grado",
+                source: ranks,
                 options:
                   ranks.data?.items.map(
                     (r) => [r.id, r.name] as [string, string],
@@ -138,9 +140,7 @@ export function StudentEditor(props: EditorProps) {
           created.current = result.studentId;
         }
       }}
-    >
-      {!p && <State query={ranks} />}
-    </EditForm>
+    ></EditForm>
   );
 }
 function Medical(props: { studentId: string; close: () => void }) {
@@ -156,7 +156,11 @@ function Medical(props: { studentId: string; close: () => void }) {
   if (!q.data && !absent)
     return (
       <Modal title="Ficha médica" close={props.close}>
-        <State query={q} />
+        <State
+          query={q}
+          shape={can("medical.update") ? "fields" : "rows"}
+          count={3}
+        />
       </Modal>
     );
   if (!can("medical.update"))
@@ -245,10 +249,17 @@ function Details(props: { studentId: string; close: () => void }) {
   if (!p)
     return (
       <>
-        <Button variant="outline" onClick={props.close}>
-          Volver
-        </Button>
-        <State query={can("students.getProfile") ? profile : basic} />
+        {expanded ? (
+          <Heading title="Expediente" back={props.close} />
+        ) : (
+          <Button variant="outline" onClick={props.close}>
+            Volver
+          </Button>
+        )}
+        <State
+          shape={expanded ? "record" : "summary"}
+          query={can("students.getProfile") ? profile : basic}
+        />
       </>
     );
   async function photo(file?: File) {
@@ -306,6 +317,9 @@ function Details(props: { studentId: string; close: () => void }) {
               />
             )}
           </>
+        )}
+        {can("billing.getStudentBalance") && (
+          <State query={balance} shape="balance" />
         )}
         {balance.data?.items.map((m) => (
           <Row
@@ -394,7 +408,7 @@ function Details(props: { studentId: string; close: () => void }) {
                 {missing ? (
                   <p>Sin ficha registrada.</p>
                 ) : (
-                  <State query={medical} />
+                  <State query={medical} shape="rows" count={3} />
                 )}
                 {medical.data && (
                   <>
@@ -552,6 +566,7 @@ function Details(props: { studentId: string; close: () => void }) {
             {
               name: "groupId",
               label: "Grupo",
+              source: groups,
               options: groups.data?.items.map((g) => [g.id, g.name]) ?? [],
             },
           ]}
@@ -559,9 +574,7 @@ function Details(props: { studentId: string; close: () => void }) {
           submit={(v) =>
             rpc.enrollment.create({ ...input, groupId: v.groupId! })
           }
-        >
-          <State query={groups} />
-        </EditForm>
+        ></EditForm>
       )}
       {panel === "guardian" && (
         <EditForm
@@ -570,6 +583,7 @@ function Details(props: { studentId: string; close: () => void }) {
             {
               name: "contactId",
               label: "Contacto",
+              source: contacts,
               options: contacts.data?.items.map((g) => [g.id, g.name]) ?? [],
             },
             { name: "relationship", label: "Parentesco" },
@@ -592,9 +606,7 @@ function Details(props: { studentId: string; close: () => void }) {
               guardian: true,
             })
           }
-        >
-          <State query={contacts} />
-        </EditForm>
+        ></EditForm>
       )}
       {panel.startsWith("invite") && (
         <EditForm
@@ -785,19 +797,21 @@ function Directory() {
                 </Button>
               </div>
             )}
-            <State query={q} />
+            <State query={q} shape="directory" />
             {q.data && !q.items.length && (
               <Empty>No se encontraron alumnos.</Empty>
             )}
             {q.items.length > 0 &&
               (wide ? (
-                <Table
-                  items={q.items}
-                  sort={() => sort(!asc)}
-                  selected={selected ?? undefined}
-                  ascending={asc}
-                  select={open}
-                />
+                <Suspense fallback={<Loading shape="directory" />}>
+                  <Table
+                    items={q.items}
+                    sort={() => sort(!asc)}
+                    selected={selected ?? undefined}
+                    ascending={asc}
+                    select={open}
+                  />
+                </Suspense>
               ) : (
                 q.items.map((r) => (
                   <Row

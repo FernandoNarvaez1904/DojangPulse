@@ -1,4 +1,5 @@
 import { Button, ButtonLink } from "@/components/ui/button";
+import { PortalLoading } from "../components/ui/loading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert } from "@/components/ui/alert";
@@ -108,7 +109,7 @@ function Portal() {
           <PasswordField />
           {message}
           <Button type="submit" busy={busy}>
-            {busy ? "Conectando…" : "Ingresar"}
+            Ingresar
             <ArrowRight size={20} />
           </Button>
         </form>
@@ -132,5 +133,5 @@ function EnterPortal() {
   useEffect(() => {
     location.replace("/portal");
   }, []);
-  return <main role="status">Abriendo el portal…</main>;
+  return <PortalLoading />;
 }
