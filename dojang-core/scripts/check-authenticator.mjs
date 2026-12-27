@@ -179,14 +179,25 @@ export async function checkAuthenticator(db, origin) {
       await screen("Alumnos");
       assert.equal(await page.locator('a[href^="/files/card/"]').count(), 0);
       // A signed-in visitor leaves the login document as soon as the session resolves.
-      const redirected = page.waitForEvent(
-        "framenavigated",
-        (frame) =>
-          frame === page.mainFrame() && frame.url() === origin + "/portal",
+      // A frame event can also be the previous page finishing hydration.
+      // Wait for the new document, then prove its event handlers are attached.
+      const redirected = page.waitForResponse(
+        (response) =>
+          response.request().isNavigationRequest() &&
+          response.url() === origin + "/portal",
       );
       await page.evaluate(() => location.assign("/#class=unused"));
-      await redirected;
-      await page.waitForLoadState("load");
+      const documentResponse = await redirected;
+      assert.equal(documentResponse.status(), 200);
+      await documentResponse.finished();
+      await page.waitForURL(origin + "/portal");
+      await screen("Alumnos");
+      await click("Mi cuenta");
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Cerrar", exact: true })
+        .click();
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
       await page.reload();
       await screen("Alumnos");
       assert.equal(await page.getByText("Confirmar asistencia").count(), 0);
