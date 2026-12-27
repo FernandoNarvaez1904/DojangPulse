@@ -1,4 +1,4 @@
-import { Delayed, Loading, PageLoading } from "../components/ui/loading";
+import { Delayed, PageLoading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
 import { Button, ButtonLink } from "@/components/ui/button";
 import {
@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "../components/ui/skeleton";
-import { lazy, Suspense } from "react";
+import Statement from "./billing";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Download, IdCard } from "lucide-react";
 import { api, rpc, type FamilyStudent } from "../client/client";
@@ -17,7 +17,7 @@ import { full, label, localDate } from "../lib/format";
 import { usePages } from "../client/pages";
 import { Agenda, Banner } from "./classes";
 import StudentCard from "./student-card";
-const Statement = lazy(() => import("./billing"));
+
 function FamilyRecords(props: { studentId: string }) {
   const { page, fmt, school } = useView(),
     { studentId } = props;
@@ -140,9 +140,7 @@ function Linked(props: { student: FamilyStudent }) {
   if (page === "carne") return <StudentCard studentId={studentId} />;
   if (page === "pagos")
     return money ? (
-      <Suspense fallback={<Loading shape="ledger" />}>
-        <Statement family={studentId} />
-      </Suspense>
+      <Statement family={studentId} />
     ) : (
       <Empty>Consulta con tu responsable.</Empty>
     );
@@ -248,7 +246,13 @@ export default function Family({
     q.data?.items.filter((r) => (role === "student" ? r.self : r.dependent)) ??
     [];
   const student = students.find((s) => s.studentId === id) ?? students[0];
-  if (q.isPending && can("me.getStudents")) return <PageLoading page={page} />;
+  if (q.isPending && can("me.getStudents"))
+    return (
+      <div className={page === "hoy" ? "" : "reading"}>
+        {page !== "hoy" && <Heading title={titles[page]} />}
+        <PageLoading page={page} />
+      </div>
+    );
   if (q.error && !q.data) return <State query={q} />;
   if (!student)
     return (

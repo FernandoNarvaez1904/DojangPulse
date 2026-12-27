@@ -149,14 +149,38 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   // Direct entry on Más starts with a cold directory cache.
   await page.goto(origin + "/portal?page=mas");
   await page.getByRole("heading", { name: "Más", exact: true }).waitFor();
+  const releaseClasses = await hold("**/rpc/v1/classes/list");
+  try {
+    await click("Clases");
+    await checkHome("Clases");
+    await page.locator('[data-loading="agenda"]').waitFor();
+    assert.ok(await page.getByLabel("Fecha", { exact: true }).isEnabled());
+    await click("Más");
+    await checkHome("Más");
+  } finally {
+    releaseClasses();
+  }
   const releaseDirectory = await hold("**/rpc/v1/students/list");
   try {
     await click("Alumnos");
-    await page.getByRole("status", { name: "Abriendo Alumnos" }).waitFor();
+    await checkHome("Alumnos");
     assert.ok(
-      await page.getByRole("heading", { name: "Más", exact: true }).isVisible(),
+      await page.getByRole("button", { name: "Nuevo alumno" }).isEnabled(),
     );
-    assert.equal(await page.locator('[data-slot="skeleton"]').count(), 0);
+    assert.ok(await page.getByLabel("Buscar alumno").isEditable());
+    assert.ok(await page.getByRole("button", { name: "Filtros" }).isEnabled());
+    await page.locator('[data-loading="directory"]').waitFor();
+    assert.equal(
+      await page
+        .locator(
+          '.heading [data-slot="skeleton"], .toolbar [data-slot="skeleton"], .shell [data-slot="skeleton"]',
+        )
+        .count(),
+      0,
+    );
+    await shot(
+      phone ? "directory-pending-mobile" : "directory-pending-desktop",
+    );
   } finally {
     releaseDirectory();
   }

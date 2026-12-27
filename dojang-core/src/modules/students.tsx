@@ -7,8 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 
-import { Loading } from "../components/ui/loading";
-import { useRef, useEffect, useState, lazy, Suspense } from "react";
+import { useRef, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -35,7 +34,7 @@ import {
 } from "../components/ui/common";
 import { EditForm, type Field } from "../components/ui/form";
 import StudentCard from "./student-card";
-const Table = lazy(() => import("./student-table"));
+import Table from "./student-table";
 type Profile = Awaited<ReturnType<typeof rpc.students.get>>;
 type EditorProps = {
   profile?: Profile;
@@ -805,15 +804,13 @@ function Directory() {
             )}
             {q.items.length > 0 &&
               (wide ? (
-                <Suspense fallback={<Loading shape="directory" />}>
-                  <Table
-                    items={q.items}
-                    sort={() => sort(!asc)}
-                    selected={selected ?? undefined}
-                    ascending={asc}
-                    select={open}
-                  />
-                </Suspense>
+                <Table
+                  items={q.items}
+                  sort={() => sort(!asc)}
+                  selected={selected ?? undefined}
+                  ascending={asc}
+                  select={open}
+                />
               ) : (
                 q.items.map((r) => (
                   <Row

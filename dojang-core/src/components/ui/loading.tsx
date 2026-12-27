@@ -113,7 +113,6 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
       return (
         <div className="reading">
           <Rows shape={shape} count={12} />
-          <Skeleton className="mt-5 h-12 w-48" />
         </div>
       );
     case "record":
@@ -190,7 +189,6 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
     case "exam":
       return (
         <>
-          <Skeleton className="w-2/3 h-7 mb-5" />
           <div className="split">
             <div>
               <Rows shape="rows" count={4} />
@@ -200,18 +198,6 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
             </div>
           </div>
         </>
-      );
-    case "roster":
-      return (
-        <div className="split roster-view">
-          <div>
-            <Skeleton className="h-16 mb-4" />
-            <Skeleton className="h-12 mb-4" />
-          </div>
-          <div>
-            <Rows shape={shape} count={count} />
-          </div>
-        </div>
       );
     case "directory":
       return (
@@ -302,66 +288,15 @@ const shapes: Partial<Record<Page, Shape>> = {
   cuentas: "people",
   informes: "people",
 };
-export function PageLoading({ page, id }: { page: Page; id?: string }) {
-  const shape =
-    page === "clases" && id
-      ? "roster"
-      : page === "exam" && id
-        ? "exam"
-        : (shapes[page] ?? "rows");
-  return (
-    <Delayed key={page}>
-      <div className="w-full" data-pending-page={page}>
-        {page !== "hoy" && (
-          <div className="heading">
-            <Skeleton className="h-6 w-32" />
-            {[
-              "alumnos",
-              "clases",
-              "exam",
-              "grupos",
-              "familia",
-              "instructores",
-            ].includes(page) && <Skeleton className="h-12 w-36" />}
-          </div>
-        )}
-        {["alumnos", "cobros", "pagos", "clases", "informes", "exam"].includes(
-          page,
-        ) &&
-          shape !== "roster" &&
-          shape !== "exam" && (
-            <div className="toolbar">
-              <Skeleton className="h-12 flex-1" />
-              <Skeleton className="size-12" />
-            </div>
-          )}
-        <Placeholder shape={shape} />
-      </div>
-    </Delayed>
-  );
+export function PageLoading({ page }: { page: Page }) {
+  return <Loading key={page} shape={shapes[page] ?? "rows"} />;
 }
 export function PortalLoading() {
   return (
     <Delayed>
       <main className="workspace mx-auto w-full max-w-[1600px] px-4 lg:px-10">
-        <div className="flex h-[74px] items-center gap-4 border-b border-border">
-          <Skeleton className="w-16 h-10" />
-          <Skeleton className="w-32 h-5" />
-          <Skeleton className="ml-auto rounded-full size-10" />
-        </div>
-        <div
-          className="mt-6 grid gap-5"
-          role="status"
-          aria-label="Cargando el portal"
-        >
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="h-12" />
-          {[1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-3 py-3">
-              <Skeleton className="size-10 rounded-full" />
-              <Lines index={i} />
-            </div>
-          ))}
+        <div role="status" className="py-8 text-muted-foreground">
+          Cargando el portal…
         </div>
       </main>
     </Delayed>

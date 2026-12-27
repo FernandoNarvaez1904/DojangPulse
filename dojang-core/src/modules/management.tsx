@@ -292,7 +292,23 @@ function Settings() {
   const q = useQuery(api.settings.get.queryOptions({ input: {} })),
     [edit, set] = useState(false);
   const s = q.data;
-  if (!s) return <State query={q} shape="settings" />;
+  const editButton = (
+    <Button
+      className="mt-5"
+      variant="default"
+      disabled={!s}
+      onClick={() => set(true)}
+    >
+      Editar configuración
+    </Button>
+  );
+  if (!s)
+    return (
+      <div className="reading">
+        <State query={q} shape="settings" />
+        {editButton}
+      </div>
+    );
   const fields: Field[] = [
     { name: "name", label: "Academia" },
     { name: "address", label: "Dirección" },
@@ -348,9 +364,7 @@ function Settings() {
           }
         />
       ))}
-      <Button className="mt-5" variant="default" onClick={() => set(true)}>
-        Editar configuración
-      </Button>
+      {editButton}
       {edit && (
         <EditForm
           title="Configuración"

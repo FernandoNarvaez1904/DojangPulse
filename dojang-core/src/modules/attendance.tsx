@@ -104,7 +104,7 @@ export function Roster(props: RosterProps) {
   const rows = roster.data?.items ?? [],
     left = rows.filter((r) => !r.status);
   const active = lesson.state === "active",
-    ready = online && connected && active && !roster.error;
+    ready = !!roster.data && online && connected && active && !roster.error;
   const complete = rows.length > 0 && !left.length;
   const close = () => {
     show(null);
@@ -258,7 +258,7 @@ export function Roster(props: RosterProps) {
     );
   if (!can("attendance.getRoster"))
     return <Empty>Sin acceso a la lista.</Empty>;
-  if (!roster.data) return <State query={roster} shape="roster" />;
+
   const controls = active && (
     <div className="tools">
       {can("attendance.scanStudentId") && (
@@ -323,9 +323,11 @@ export function Roster(props: RosterProps) {
       <div className="split roster-view">
         <div>
           {controls}
-          {counters}
-          {roster.error && <State query={roster} />}
-          {active && !connected && <Loading shape="connection" />}
+          {roster.data && counters}
+          {roster.data && roster.error && <State query={roster} />}
+          {roster.data && active && !connected && (
+            <Loading shape="connection" />
+          )}
           {cancel && (
             <Button variant="link" onClick={() => show("cancel")}>
               Cancelar clase
@@ -344,10 +346,14 @@ export function Roster(props: RosterProps) {
           >
             <ToggleGroupItem value="all">Todos</ToggleGroupItem>
             <ToggleGroupItem value="pending">
-              Sin marcar ({left.length})
+              Sin marcar{roster.data && ` (${left.length})`}
             </ToggleGroupItem>
           </ToggleGroup>
-          {!rows.length && <Empty>No hay estudiantes en la lista.</Empty>}
+          {!roster.data ? (
+            <State query={roster} shape="roster" />
+          ) : (
+            !rows.length && <Empty>No hay estudiantes en la lista.</Empty>
+          )}
           {(pending ? left : rows).map((r) => (
             <div key={r.studentId} className="mark-row">
               <div className="spread">
@@ -474,7 +480,7 @@ export function Roster(props: RosterProps) {
       )}
       {modal === "review" && (
         <Modal title="Revisar y cerrar" close={close} busy={action.busy}>
-          {counters}
+          {roster.data && counters}
           <p>
             {left.length
               ? "Al cerrar, se marcarán como ausentes los " +

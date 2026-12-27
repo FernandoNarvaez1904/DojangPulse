@@ -161,7 +161,13 @@ export default function Classes() {
     : scan && lessons.length === 1
       ? lessons[0]
       : undefined;
-  if (id && !list.data) return <State query={list} shape="roster" />;
+  if (id && !list.data)
+    return (
+      <>
+        <Heading title="Clase" back={() => go("clases", undefined, date)} />
+        <State query={list} shape="roster" />
+      </>
+    );
   if (current)
     return (
       <>

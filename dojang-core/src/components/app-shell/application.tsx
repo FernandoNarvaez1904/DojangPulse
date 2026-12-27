@@ -1,13 +1,13 @@
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { lazy, Suspense, useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import {
   hydrate,
   QueryClientProvider,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { PortalLoading, Delayed } from "../ui/loading";
+import { PortalLoading } from "../ui/loading";
 import { Toaster } from "@/components/ui/sonner";
 import { z } from "zod";
 import {
@@ -49,22 +49,13 @@ import {
 } from "../../lib/navigation";
 import { formats } from "../../lib/format";
 import { Avatar, Modal, Row, Heading, State, Empty } from "../ui/common";
-const modules = {
-  classes: () => import("../../modules/classes"),
-  family: () => import("../../modules/family"),
-  students: () => import("../../modules/students"),
-  billing: () => import("../../modules/billing"),
-  academy: () => import("../../modules/academy"),
-  exams: () => import("../../modules/exams"),
-  management: () => import("../../modules/management"),
-};
-const Coach = lazy(modules.classes);
-const Family = lazy(modules.family);
-const Students = lazy(modules.students);
-const Billing = lazy(modules.billing);
-const Academy = lazy(modules.academy);
-const Exams = lazy(modules.exams);
-const Management = lazy(modules.management);
+import Coach from "../../modules/classes";
+import Family from "../../modules/family";
+import Students from "../../modules/students";
+import Billing from "../../modules/billing";
+import Academy from "../../modules/academy";
+import Exams from "../../modules/exams";
+import Management from "../../modules/management";
 const icons = {
   hoy: Home,
   alumnos: Users,
@@ -212,20 +203,6 @@ function Account(props: AuthProps) {
   const [menu, setMenu] = useState(false),
     [logoutError, setLogoutError] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
-  const navigation = useRef(0);
-  const [pendingTab, setPendingTab] = useState<Page>();
-  function cancelNavigation() {
-    navigation.current++;
-    setPendingTab(undefined);
-  }
-  useEffect(() => {
-    const cancel = () => cancelNavigation();
-    window.addEventListener("popstate", cancel);
-    return () => {
-      navigation.current++;
-      window.removeEventListener("popstate", cancel);
-    };
-  }, []);
   const [online, setOnline] = useState(true),
     [wide, setWide] = useState(false);
   useEffect(() => {
@@ -279,7 +256,6 @@ function Account(props: AuthProps) {
     return () => clearInterval(interval);
   }, []);
   async function logout() {
-    cancelNavigation();
     try {
       const res = await fetch("/auth/sign-out", {
         method: "POST",
@@ -295,7 +271,6 @@ function Account(props: AuthProps) {
     }
   }
   function switchRole(next: Role) {
-    cancelNavigation();
     sessionStorage.setItem("view:" + id, next);
     setMenu(false);
     selectStudent("");
@@ -383,85 +358,34 @@ function Account(props: AuthProps) {
   const home = nav[0] ?? "mas";
   const legacyHome = props.search.page === "hoy" && !nav.includes("hoy");
   const page = legacyHome ? home : (props.search.page ?? home);
-  const prepare = async (destination: Destination) => {
+  const prepare = (destination: Destination) => {
     if (!online || !role || !destination.page) return;
-    const target = destination.page;
+
     const students = linked.data?.items.filter((s) =>
       role === "student" ? s.self : s.dependent,
     );
     const student =
       students?.find((s) => s.studentId === familyId) ?? students?.[0];
-    const work: Promise<unknown>[] = [];
-    if (target !== "mas") {
-      const load = family
-        ? modules.family
-        : target === "alumnos" || target === "expediente"
-          ? modules.students
-          : target === "cobros"
-            ? modules.billing
-            : target === "exam"
-              ? modules.exams
-              : target === "clases" || target === "escanear"
-                ? modules.classes
-                : ["informes", "cuentas", "ajustes"].includes(target)
-                  ? modules.management
-                  : modules.academy;
-      work.push(load());
-      if (target === "alumnos" && wide)
-        work.push(import("../../modules/student-table"));
-      if (family && target === "pagos") work.push(modules.billing());
-    }
-    work.push(
-      preparePage({
-        cache: client,
-        rpc,
-        role,
-        can,
-        destination,
-        today: fmt.today,
-        student,
-      }),
-    );
-    await Promise.allSettled(work);
+    void preparePage({
+      cache: client,
+      rpc,
+      role,
+      can,
+      destination,
+      today: fmt.today,
+      student,
+    });
   };
   const intent = (target: Page) =>
     target === page ? undefined : () => prepare({ page: target });
-  const navigate = (destination: Destination) => {
-    props.navigate(destination);
+  const go = (target: Page, id?: string, day?: string) => {
+    const destination = { page: target, id, day };
+    if (target !== page || id !== props.search.id || day !== props.search.day) {
+      prepare(destination);
+      props.navigate(destination);
+    }
     canvas.current?.scrollTo(0, 0);
     window.scrollTo(0, 0);
-  };
-  // Keep the current page mounted until the next tab has code and first-page data.
-  // A later click, history change or account switch supersedes an earlier request.
-  const openTab = async (target: Page) => {
-    const ticket = ++navigation.current;
-    if (target === page && !props.search.id && !props.search.day) {
-      setPendingTab(undefined);
-      canvas.current?.scrollTo(0, 0);
-      window.scrollTo(0, 0);
-      return;
-    }
-    setPendingTab(target);
-    try {
-      await prepare({ page: target });
-    } finally {
-      if (ticket === navigation.current) {
-        setPendingTab(undefined);
-        navigate({ page: target });
-      }
-    }
-  };
-  const go = (page: Page, id?: string, day?: string) => {
-    if (!id && !day && (nav.includes(page) || more.includes(page)))
-      return void openTab(page);
-    cancelNavigation();
-    if (
-      page !== props.search.page ||
-      id !== props.search.id ||
-      day !== props.search.day
-    )
-      void prepare({ page, id, day });
-    navigate({ page, id, day });
   };
   function screen() {
     if (
@@ -490,7 +414,7 @@ function Account(props: AuthProps) {
                     </span>
                   }
                   onIntent={intent(p)}
-                  onClick={() => void openTab(p)}
+                  onClick={() => go(p)}
                 />
               );
             })}
@@ -525,15 +449,6 @@ function Account(props: AuthProps) {
     >
       <main className="workspace" key={role}>
         <header className="shell">
-          {pendingTab && (
-            <Delayed>
-              <div
-                role="status"
-                aria-label={"Abriendo " + titles[pendingTab]}
-                className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-primary motion-safe:animate-pulse"
-              />
-            </Delayed>
-          )}
           <div className="shell-in">
             <Button
               variant="plain"
@@ -576,7 +491,7 @@ function Account(props: AuthProps) {
                     onFocus={intent(p)}
                     onPointerEnter={intent(p)}
                     onTouchStart={intent(p)}
-                    onClick={() => void openTab(p)}
+                    onClick={() => go(p)}
                   >
                     <Icon size={23} />
                     {titles[p]}
@@ -614,7 +529,7 @@ function Account(props: AuthProps) {
               </p>
             </div>
           )}
-          <Suspense fallback={null}>{screen()}</Suspense>
+          {screen()}
         </div>
         {menu && (
           <Modal title={user.name} close={() => setMenu(false)}>

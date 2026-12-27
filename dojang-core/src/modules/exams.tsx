@@ -328,7 +328,13 @@ function ExamRoster({ examId }: { examId: string }) {
   const action = useAction();
   const exam = q.data,
     student = roster.items.find((r) => r.studentId === step);
-  if (!exam) return <State query={q} shape="exam" />;
+  if (!exam)
+    return (
+      <>
+        <Heading title="Examen" back={() => go("exam")} />
+        <State query={q} shape="exam" />
+      </>
+    );
   const { revision } = exam;
   return (
     <>
