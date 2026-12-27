@@ -146,6 +146,30 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     );
     return release;
   }
+  // Direct entry on Más starts with a cold directory cache.
+  await page.goto(origin + "/portal?page=mas");
+  await page.getByRole("heading", { name: "Más", exact: true }).waitFor();
+  const releaseDirectory = await hold("**/rpc/v1/students/list");
+  try {
+    await click("Alumnos");
+    await page.getByRole("status", { name: "Abriendo Alumnos" }).waitFor();
+    assert.ok(
+      await page.getByRole("heading", { name: "Más", exact: true }).isVisible(),
+    );
+    assert.equal(await page.locator('[data-slot="skeleton"]').count(), 0);
+  } finally {
+    releaseDirectory();
+  }
+  await checkHome("Alumnos");
+  await page
+    .getByRole("button", { name: /Camila Castillo/ })
+    .first()
+    .waitFor();
+  await click("Más");
+  await page.getByRole("heading", { name: "Más", exact: true }).waitFor();
+  await click("Alumnos");
+  await checkHome("Alumnos");
+  assert.equal(await page.locator('[data-slot="skeleton"]').count(), 0);
   const releaseRanks = await hold("**/rpc/v1/ranks/list");
   const started = Date.now();
   await click("Nuevo alumno");

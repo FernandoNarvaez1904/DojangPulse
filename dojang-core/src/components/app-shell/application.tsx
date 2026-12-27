@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { PortalLoading, PageLoading } from "../ui/loading";
+import { PortalLoading, Delayed } from "../ui/loading";
 import { Toaster } from "@/components/ui/sonner";
 import { z } from "zod";
 import {
@@ -212,6 +212,20 @@ function Account(props: AuthProps) {
   const [menu, setMenu] = useState(false),
     [logoutError, setLogoutError] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
+  const navigation = useRef(0);
+  const [pendingTab, setPendingTab] = useState<Page>();
+  function cancelNavigation() {
+    navigation.current++;
+    setPendingTab(undefined);
+  }
+  useEffect(() => {
+    const cancel = () => cancelNavigation();
+    window.addEventListener("popstate", cancel);
+    return () => {
+      navigation.current++;
+      window.removeEventListener("popstate", cancel);
+    };
+  }, []);
   const [online, setOnline] = useState(true),
     [wide, setWide] = useState(false);
   useEffect(() => {
@@ -265,6 +279,7 @@ function Account(props: AuthProps) {
     return () => clearInterval(interval);
   }, []);
   async function logout() {
+    cancelNavigation();
     try {
       const res = await fetch("/auth/sign-out", {
         method: "POST",
@@ -280,6 +295,7 @@ function Account(props: AuthProps) {
     }
   }
   function switchRole(next: Role) {
+    cancelNavigation();
     sessionStorage.setItem("view:" + id, next);
     setMenu(false);
     selectStudent("");
@@ -367,7 +383,7 @@ function Account(props: AuthProps) {
   const home = nav[0] ?? "mas";
   const legacyHome = props.search.page === "hoy" && !nav.includes("hoy");
   const page = legacyHome ? home : (props.search.page ?? home);
-  const prepare = (destination: Destination) => {
+  const prepare = async (destination: Destination) => {
     if (!online || !role || !destination.page) return;
     const target = destination.page;
     const students = linked.data?.items.filter((s) =>
@@ -375,6 +391,7 @@ function Account(props: AuthProps) {
     );
     const student =
       students?.find((s) => s.studentId === familyId) ?? students?.[0];
+    const work: Promise<unknown>[] = [];
     if (target !== "mas") {
       const load = family
         ? modules.family
@@ -389,30 +406,62 @@ function Account(props: AuthProps) {
                 : ["informes", "cuentas", "ajustes"].includes(target)
                   ? modules.management
                   : modules.academy;
-      void load().catch(() => undefined);
+      work.push(load());
+      if (target === "alumnos" && wide)
+        work.push(import("../../modules/student-table"));
+      if (family && target === "pagos") work.push(modules.billing());
     }
-    void preparePage({
-      cache: client,
-      rpc,
-      role,
-      can,
-      destination,
-      today: fmt.today,
-      student,
-    });
+    work.push(
+      preparePage({
+        cache: client,
+        rpc,
+        role,
+        can,
+        destination,
+        today: fmt.today,
+        student,
+      }),
+    );
+    await Promise.allSettled(work);
   };
   const intent = (target: Page) =>
     target === page ? undefined : () => prepare({ page: target });
+  const navigate = (destination: Destination) => {
+    props.navigate(destination);
+    canvas.current?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
+  };
+  // Keep the current page mounted until the next tab has code and first-page data.
+  // A later click, history change or account switch supersedes an earlier request.
+  const openTab = async (target: Page) => {
+    const ticket = ++navigation.current;
+    if (target === page && !props.search.id && !props.search.day) {
+      setPendingTab(undefined);
+      canvas.current?.scrollTo(0, 0);
+      window.scrollTo(0, 0);
+      return;
+    }
+    setPendingTab(target);
+    try {
+      await prepare({ page: target });
+    } finally {
+      if (ticket === navigation.current) {
+        setPendingTab(undefined);
+        navigate({ page: target });
+      }
+    }
+  };
   const go = (page: Page, id?: string, day?: string) => {
+    if (!id && !day && (nav.includes(page) || more.includes(page)))
+      return void openTab(page);
+    cancelNavigation();
     if (
       page !== props.search.page ||
       id !== props.search.id ||
       day !== props.search.day
     )
-      prepare({ page, id, day });
-    props.navigate({ page, id, day });
-    canvas.current?.scrollTo(0, 0);
-    window.scrollTo(0, 0);
+      void prepare({ page, id, day });
+    navigate({ page, id, day });
   };
   function screen() {
     if (
@@ -441,7 +490,7 @@ function Account(props: AuthProps) {
                     </span>
                   }
                   onIntent={intent(p)}
-                  onClick={() => go(p)}
+                  onClick={() => void openTab(p)}
                 />
               );
             })}
@@ -476,6 +525,15 @@ function Account(props: AuthProps) {
     >
       <main className="workspace" key={role}>
         <header className="shell">
+          {pendingTab && (
+            <Delayed>
+              <div
+                role="status"
+                aria-label={"Abriendo " + titles[pendingTab]}
+                className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-primary motion-safe:animate-pulse"
+              />
+            </Delayed>
+          )}
           <div className="shell-in">
             <Button
               variant="plain"
@@ -518,7 +576,7 @@ function Account(props: AuthProps) {
                     onFocus={intent(p)}
                     onPointerEnter={intent(p)}
                     onTouchStart={intent(p)}
-                    onClick={() => go(p)}
+                    onClick={() => void openTab(p)}
                   >
                     <Icon size={23} />
                     {titles[p]}
@@ -556,9 +614,7 @@ function Account(props: AuthProps) {
               </p>
             </div>
           )}
-          <Suspense fallback={<PageLoading page={page} id={props.search.id} />}>
-            {screen()}
-          </Suspense>
+          <Suspense fallback={null}>{screen()}</Suspense>
         </div>
         {menu && (
           <Modal title={user.name} close={() => setMenu(false)}>
