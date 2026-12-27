@@ -178,7 +178,9 @@ export async function checkAuthenticator(db, origin) {
       await click("Verificar código");
       await screen("Alumnos");
       assert.equal(await page.locator('a[href^="/files/card/"]').count(), 0);
-      await page.goto(origin + "/#class=unused");
+      // A signed-in visitor leaves the login document as soon as the session resolves.
+      await page.goto(origin + "/#class=unused", { waitUntil: "commit" });
+      await page.waitForURL(origin + "/portal");
       await page.reload();
       await screen("Alumnos");
       assert.equal(await page.getByText("Confirmar asistencia").count(), 0);

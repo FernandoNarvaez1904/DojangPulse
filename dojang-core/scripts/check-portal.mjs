@@ -123,7 +123,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   const field = dialog.locator('[data-loading="select"]');
   try {
     await field.waitFor();
-    height = (await field.boundingBox()).height;
+    height = await field.evaluate((node) => node.offsetHeight);
     assert.equal(
       await dialog.getByRole("button", { name: "Guardar" }).isDisabled(),
       true,
@@ -137,7 +137,9 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
 
   const rank = dialog.locator('select[name="rankId"]');
   await rank.waitFor();
-  assert.ok(Math.abs((await rank.boundingBox()).height - height) <= 2);
+  assert.ok(
+    Math.abs((await rank.evaluate((node) => node.offsetHeight)) - height) <= 2,
+  );
   assert.equal(
     await dialog.locator('[name="firstName"]').inputValue(),
     "Prueba",
