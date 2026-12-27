@@ -77,11 +77,13 @@ with a full snapshot. The Worker checks the session, permission, assignment
 and D1 revision every three seconds. It sends snapshots on change and ends
 the connection after about 20 seconds. EventSource reconnects automatically.
 Close the stream when leaving a class. Use `attendance.getRoster` for a
-one-time read.
+one-time read. For student self-check-in, submit the token from
+`attendance.getClassQr` as `classToken` with an `idempotencyKey` to
+`attendance.selfCheckIn`. The portal ignores the `#class` URL fragment.
 
 `GET /files/card/{studentId}` returns a private, two-page PDF for printing.
-The signed-in **Carné de estudiante** screen lets the office search by name
-or ID. Students and guardians choose from their linked profiles. The file
+Office staff can search by name or ID with `students.list`. Students and
+guardians can retrieve linked profiles with `me.getStudents`. The file
 route independently checks card permission and the student relationship.
 
 The Trazo front shows the student's name, birth date (DD/MM/YYYY), current

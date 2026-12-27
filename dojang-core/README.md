@@ -36,7 +36,9 @@ not migrate a database. Tests are the reproducible in-memory setup.
 
 The Worker exposes /auth, /rpc/v1, /invite/accept, /files, /version, /health
 and /ready. The remaining paths go to TanStack Start. The portal is login-only
-apart from invitation, recovery, two-factor authentication and check-in links.
+apart from invitations, recovery, two-factor authentication and sign-out.
+Student search, printable IDs, student QR and barcode generation, and
+student self-check-in are available through the API only.
 There is no public account creation or administrator dashboard.
 
 [Operation inventory](../docs/api.md) and [engineering rules](../AGENTS.md).

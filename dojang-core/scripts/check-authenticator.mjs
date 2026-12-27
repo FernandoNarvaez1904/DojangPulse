@@ -73,12 +73,12 @@ export async function checkAuthenticator(db, origin) {
           Date.now() + 600000,
         )
         .run();
-      const activation = await page.request.post(origin + "/invite/accept", {
-        headers: { origin },
-        data: { token, name: "Test", password },
-      });
-      assert.equal(activation.status(), 200);
-      await page.goto(origin);
+      await page.goto(origin + "/#invite=" + token);
+      await page.getByLabel("Nombre").fill("Test");
+      await page.getByLabel("Contraseña").fill(password);
+      await page.getByRole("button", { name: "Aceptar invitación" }).click();
+      await page.getByText("Acceso activado. Inicia sesión.").waitFor();
+      await page.getByRole("link", { name: "Volver" }).click();
       const fillPassword = () =>
         page.locator("input[name=password]").fill(password);
       async function login() {
@@ -159,7 +159,7 @@ export async function checkAuthenticator(db, origin) {
         .allTextContents();
       assert.ok(backups.length > 0);
       await click("Ya guardé mis códigos");
-      await screen("Carné de estudiante");
+      await screen("Logged in");
       assert.equal(
         (
           await db
@@ -178,13 +178,25 @@ export async function checkAuthenticator(db, origin) {
       await click("Usar un código de recuperación");
       await code.fill(backups[0]);
       await click("Verificar código");
-      await screen("Carné de estudiante");
-      await page.getByLabel("Buscar estudiante").fill("López");
-      await page.getByLabel("Formato de impresión").selectOption("letter");
-      const link = page.getByRole("link", { name: "Descargar carné" });
-      await link.waitFor();
-      const href = await link.getAttribute("href");
-      assert.match(href, /^\/files\/card\/JDK-[0-9A-Z]{8}\?format=letter$/);
+      await screen("Logged in");
+      assert.equal(
+        await page.locator('input, select, a[href^="/files/card/"]').count(),
+        0,
+      );
+      await page.goto(origin + "/#class=unused");
+      await page.reload();
+      await screen("Logged in");
+      assert.equal(await page.getByText("Confirmar asistencia").count(), 0);
+
+      // Search and PDF download remain available to authorized API clients.
+      const search = await page.request.post(origin + "/rpc/v1/students/list", {
+        headers: { origin },
+        data: { json: { search: "López" } },
+      });
+      assert.equal(search.status(), 200);
+      const { items } = (await search.json()).json;
+      assert.equal(items.length, 1);
+      const href = "/files/card/" + items[0].studentId + "?format=letter";
       const download = await page.request.get(origin + href);
       assert.equal(download.status(), 200);
       assert.match(download.headers()["content-type"], /application\/pdf/);
@@ -193,16 +205,11 @@ export async function checkAuthenticator(db, origin) {
       assert.equal(text.length, 2);
       assert.match(text[0], /Lucía/);
       assert.match(text[1], /Fecha de emisión/);
-      await screen("Carné de estudiante");
-      await page.screenshot({
-        fullPage: true,
-        path: ".cloudflare/trazo-" + engine.name() + ".png",
-      });
       await click("Cerrar sesión");
       await page.locator("main.login input[name=email]").waitFor();
       console.log(
         engine.name(),
-        "QR scan, enrollment, recovery, sign-in, card download and sign-out passed",
+        "Invitation, authenticator QR, recovery, sign-in, API-only student features and sign-out passed",
       );
     } finally {
       await browser.close();

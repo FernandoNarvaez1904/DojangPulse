@@ -1,9 +1,8 @@
-import { StudentCards } from "../student-cards";
 import { SecurityForm, type Challenge } from "../security-form";
 import { PrivateLink } from "../private-link";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, type FormEvent } from "react";
-import { ArrowRight, Mail } from "lucide-react";
+import { ArrowRight, LogOut, Mail } from "lucide-react";
 import { PasswordField, PortalPanel } from "../portal-panel";
 
 export const Route = createFileRoute("/")({ component: Portal });
@@ -78,15 +77,31 @@ function Portal() {
       return <SecurityForm mode="reset" token={hash.get("reset")!} />;
     if (hash.has("recover")) return <SecurityForm mode="recover" />;
     if (challenge) return <SecurityForm mode={challenge} />;
-    const invite = hash.get("invite"),
-      lesson = hash.get("class");
-    if (invite)
-      return <PrivateLink mode="invite" token={invite} signedIn={loggedIn} />;
-    if (lesson && loggedIn)
-      return <PrivateLink mode="class" token={lesson} signedIn={true} />;
+    const invite = hash.get("invite");
+    if (invite) return <PrivateLink token={invite} signedIn={loggedIn} />;
   }
-  if (loggedIn) return <StudentCards />;
   const message = error && <p role="alert">{error}</p>;
+  if (loggedIn)
+    return (
+      <main>
+        <PortalPanel>
+          <h1 lang="en">Logged in</h1>
+          {message}
+          <button
+            className="security-link exit"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await call("/auth/sign-out", {});
+                location.replace("/");
+              })
+            }
+          >
+            <LogOut aria-hidden /> Cerrar sesión
+          </button>
+        </PortalPanel>
+      </main>
+    );
   return (
     <main className={loggedIn === false ? "login" : ""}>
       <PortalPanel>

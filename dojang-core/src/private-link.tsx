@@ -1,10 +1,8 @@
 import { useState } from "react";
 export function PrivateLink({
-  mode,
   token,
   signedIn,
 }: {
-  mode: "invite" | "class";
   token: string;
   signedIn: boolean;
 }) {
@@ -14,9 +12,7 @@ export function PrivateLink({
     <main className="login">
       <section>
         <div className="panel">
-          <h1>
-            {mode === "invite" ? "Activar acceso" : "Registrar asistencia"}
-          </h1>
+          <h1>Activar acceso</h1>
           <form
             onSubmit={async (event) => {
               event.preventDefault();
@@ -26,32 +22,14 @@ export function PrivateLink({
                 const input = Object.fromEntries(
                   new FormData(event.currentTarget),
                 );
-                const res = await fetch(
-                  mode === "invite"
-                    ? "/invite/accept"
-                    : "/rpc/attendance/selfCheckIn",
-                  {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(
-                      mode === "invite"
-                        ? { token, ...input }
-                        : {
-                            json: {
-                              classToken: token,
-                              idempotencyKey: crypto.randomUUID(),
-                            },
-                          },
-                    ),
-                  },
-                );
+                const res = await fetch("/invite/accept", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ token, ...input }),
+                });
                 if (!res.ok) throw new Error();
                 history.replaceState(null, "", "/");
-                setState(
-                  mode === "invite"
-                    ? "Acceso activado. Inicia sesión."
-                    : "Asistencia registrada.",
-                );
+                setState("Acceso activado. Inicia sesión.");
               } catch {
                 setState(
                   "No se pudo completar la solicitud. Verifica tu cuenta y el enlace.",
@@ -60,7 +38,7 @@ export function PrivateLink({
               }
             }}
           >
-            {mode === "invite" && !signedIn && (
+            {!signedIn && (
               <>
                 <label>
                   Nombre
@@ -83,11 +61,7 @@ export function PrivateLink({
                 </p>
               </>
             )}
-            <button disabled={busy}>
-              {mode === "invite"
-                ? "Aceptar invitación"
-                : "Confirmar asistencia"}
-            </button>
+            <button disabled={busy}>Aceptar invitación</button>
             {state && (
               <p role="status">
                 {state} <a href="/">Volver</a>
