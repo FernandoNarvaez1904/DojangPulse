@@ -86,13 +86,11 @@ export const contact = group.extend({
     instructions: optionalText,
     conditions: optionalText,
   }),
-  emergency = medical
-    .omit({ conditions: true })
-    .extend({
-      contactName: optionalText,
-      phone: optionalText,
-      relationship: optionalText,
-    });
+  emergency = medical.omit({ conditions: true }).extend({
+    contactName: optionalText,
+    phone: optionalText,
+    relationship: optionalText,
+  });
 export const session = created.extend({
     revision: num,
     startTime: num,
