@@ -90,6 +90,16 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     );
   };
   await checkHome("Alumnos");
+  const original = page.viewportSize();
+  for (const height of [750, 852, 725]) {
+    await page.setViewportSize({ width: 393, height });
+    const tabs = await page.locator("nav").boundingBox();
+    const content = await page.locator(".canvas").boundingBox();
+    assert.ok(Math.abs(tabs.y + tabs.height - height) <= 1);
+    assert.ok(Math.abs(content.y + content.height - tabs.y) <= 1);
+    if (height === 852 && phone) await shot("tabs-mobile");
+  }
+  await page.setViewportSize(original);
   await click("Más");
   await page.getByRole("button", { name: "Exámenes", exact: true }).waitFor();
   assert.equal(

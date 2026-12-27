@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense, useRef, useState, useEffect } from "react";
 import {
   QueryClientProvider,
   useQuery,
@@ -173,6 +173,7 @@ function Account(props: AuthProps) {
   const [chosen, choose] = useState(() => currentRole(id));
   const [menu, setMenu] = useState(false),
     [logoutError, setLogoutError] = useState(false);
+  const canvas = useRef<HTMLDivElement>(null);
   const [online, setOnline] = useState(navigator.onLine),
     [wide, setWide] = useState(() => matchMedia("(min-width: 1024px)").matches);
   useEffect(() => {
@@ -320,6 +321,7 @@ function Account(props: AuthProps) {
   const page = legacyHome ? home : (props.search.page ?? home);
   const go = (page: Page, id?: string, day?: string) => {
     props.navigate({ page, id, day });
+    canvas.current?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   };
   function screen() {
@@ -447,7 +449,7 @@ function Account(props: AuthProps) {
             Sin conexión. Vuelve a conectarte para guardar cambios.
           </Alert>
         )}
-        <div className="canvas">
+        <div ref={canvas} className="canvas">
           {page === "hoy" && (
             <div className="desk-title">
               <h1>Hoy</h1>

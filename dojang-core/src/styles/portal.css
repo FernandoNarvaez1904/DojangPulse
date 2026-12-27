@@ -111,14 +111,14 @@ main.workspace {
   display: none;
 }
 .workspace nav {
-  position: fixed;
+  position: absolute;
   bottom: 0;
   left: 0;
   right: 0;
   background: var(--background);
   border-top: 1px solid var(--border);
   gap: 0;
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: var(--home-inset);
   justify-content: space-evenly;
 }
 .workspace nav button {
@@ -145,8 +145,32 @@ main.workspace {
   top: 0;
   inset-inline: 25%;
 }
-.canvas {
-  padding-block: 20px calc(100px + env(safe-area-inset-bottom));
+@media (width < 1024px) {
+  /* Keep the tabs in the dynamic viewport as Safari collapses its toolbars. */
+  main.workspace:not(.gate) {
+    --home-inset: min(env(safe-area-inset-bottom, 0px), 34px);
+    --tab-height: 70px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+    padding-bottom: calc(var(--tab-height) + var(--home-inset));
+  }
+  .shell {
+    position: static;
+    flex: none;
+  }
+  .workspace nav {
+    height: calc(var(--tab-height) + var(--home-inset));
+  }
+  .canvas {
+    width: 100%;
+    min-height: 0;
+    flex: 1;
+    overflow-y: auto;
+    padding-block: 20px;
+  }
 }
 .heading,
 .spread {
