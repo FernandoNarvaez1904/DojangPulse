@@ -232,6 +232,20 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   ).run();
   await sql("UPDATE @persons SET user_id=? WHERE id=2", id).run();
   await sql("INSERT INTO @guardian_access VALUES(?,1,1)", id).run();
+  for (const [view, label] of [
+    ["coach", "Clases"],
+    ["guardian", "Ver carné"],
+  ]) {
+    await sql("UPDATE @user SET role=? WHERE id=?", view, id).run();
+    const response = await page.request.get(origin + "/portal");
+    const text = (await response.text()).replace(
+      /<script[^>]*>[\s\S]*?<\/script>/g,
+      "",
+    );
+    assert.ok(text.includes(label), view + " SSR missing");
+    assert.ok(!text.includes("Camila Castillo"));
+  }
+  await sql("UPDATE @user SET role='coach,guardian' WHERE id=?", id).run();
   await page.goto(origin + "/portal");
   await page
     .getByRole("button", { name: "Responsable", exact: true })

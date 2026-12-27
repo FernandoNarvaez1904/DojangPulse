@@ -100,6 +100,9 @@ const needs: Partial<Record<Page, string>> = {
   membresias: "memberships.list",
 };
 type ShellProps = {
+  initial?: Awaited<
+    ReturnType<typeof import("../../server/portal.server").loadPortal>
+  >;
   search: Destination;
   navigate: (next: Destination) => void;
 };
@@ -145,6 +148,8 @@ function SessionGate(props: ShellProps) {
   const q = useQuery({
     queryKey: ["session"],
     queryFn: getSession,
+    initialData: props.initial?.session,
+    refetchOnMount: !props.initial,
     staleTime: 0,
   });
   if (!q.data || q.error)
@@ -156,7 +161,42 @@ function SessionGate(props: ShellProps) {
   return <AccountScope key={q.data.session.id} {...props} session={q.data} />;
 }
 function AccountScope(props: AuthProps) {
-  const [client] = useState(createCache);
+  const [client] = useState(() => {
+    const cache = createCache();
+    const seed = props.initial;
+    if (seed && seed.session.session.id === props.session.session.id) {
+      cache.setQueryData(
+        api.me.getPermissions.queryOptions({ input: {} }).queryKey,
+        seed.access,
+      );
+      if (seed.school)
+        cache.setQueryData(
+          api.me.getPortalContext.queryOptions({ input: {} }).queryKey,
+          seed.school,
+        );
+      if (seed.linked)
+        cache.setQueryData(
+          api.me.getStudents.queryOptions({ input: {} }).queryKey,
+          seed.linked,
+        );
+      if (seed.classes)
+        cache.setQueryData(["classes", "coach", seed.classInput], {
+          pages: [seed.classes],
+          pageParams: [undefined],
+        });
+      if (seed.schedule)
+        cache.setQueryData(["schedule", seed.studentId, seed.today], {
+          pages: [seed.schedule],
+          pageParams: [undefined],
+        });
+      if (seed.directory)
+        cache.setQueryData(["directory", "", true, false], {
+          pages: [seed.directory],
+          pageParams: [undefined],
+        });
+    }
+    return cache;
+  });
   useEffect(() => () => client.clear(), [client]);
   return (
     <QueryClientProvider client={client}>
@@ -170,16 +210,19 @@ function Account(props: AuthProps) {
       session: { id },
       user,
     } = props.session;
-  const [chosen, choose] = useState(() => currentRole(id));
+  const [chosen, choose] = useState<Role | undefined>();
   const [menu, setMenu] = useState(false),
     [logoutError, setLogoutError] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
-  const [online, setOnline] = useState(navigator.onLine),
-    [wide, setWide] = useState(() => matchMedia("(min-width: 1024px)").matches);
+  const [online, setOnline] = useState(true),
+    [wide, setWide] = useState(false);
   useEffect(() => {
     const connection = () => setOnline(navigator.onLine);
     const media = matchMedia("(min-width: 1024px)"),
       change = () => setWide(media.matches);
+    connection();
+    change();
+    choose(currentRole(id));
     const restore = (e: PageTransitionEvent) => {
       if (e.persisted) location.reload();
     };
@@ -193,7 +236,7 @@ function Account(props: AuthProps) {
       removeEventListener("offline", connection);
       media.removeEventListener("change", change);
     };
-  }, []);
+  }, [id]);
   const access = useQuery({
     ...api.me.getPermissions.queryOptions({ input: {} }),
     staleTime: 0,
@@ -216,7 +259,7 @@ function Account(props: AuthProps) {
     ...api.me.getStudents.queryOptions({ input: {} }),
     enabled: role === "student" && can("me.getStudents"),
   });
-  const [now, setNow] = useState(Date.now);
+  const [now, setNow] = useState(() => props.initial?.now ?? Date.now());
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 60000);
     return () => clearInterval(interval);

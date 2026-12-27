@@ -4,7 +4,12 @@ import { searchSchema } from "../lib/navigation";
 import { Application } from "../components/app-shell/application";
 import "../styles/portal.css";
 export const Route = createFileRoute("/portal")({
-  ssr: false,
+  loader: async () => {
+    if (import.meta.env.SSR)
+      return (await import("../server/portal.server")).loadPortal();
+    return undefined;
+  },
+  headers: () => ({ "Cache-Control": "private, no-store", Vary: "Cookie" }),
   validateSearch: searchSchema,
   component: Workspace,
   pendingComponent: () => <main role="status">Abriendo el portal…</main>,
@@ -19,6 +24,7 @@ function Workspace() {
     navigate = Route.useNavigate();
   return (
     <Application
+      initial={Route.useLoaderData()}
       search={search}
       navigate={(next) => void navigate({ search: next })}
     />

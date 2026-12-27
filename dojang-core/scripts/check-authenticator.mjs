@@ -38,6 +38,11 @@ export async function checkAuthenticator(db, origin) {
         hasTouch: phone,
       });
       const page = await context.newPage();
+      const hydrationErrors = [];
+      page.on("pageerror", (e) => {
+        if (/hydrat|Minified React error/i.test(e.message))
+          hydrationErrors.push(e.message);
+      });
       page.setDefaultTimeout(8500);
       await page.route(
         /\/((assets|photography|icons)\/[^/]+|manifest\.webmanifest|trazos\.svg|ji-do-kwan\.png)$/,
@@ -178,6 +183,19 @@ export async function checkAuthenticator(db, origin) {
       await screen("Alumnos");
       assert.equal(await page.getByText("Confirmar asistencia").count(), 0);
 
+      const html = await page.request.get(origin + "/portal");
+      assert.equal(html.status(), 200);
+      assert.match(html.headers()["cache-control"] ?? "", /no-store/);
+      const markup = (await html.text()).replace(
+        /<script[^>]*>[\s\S]*?<\/script>/g,
+        "",
+      );
+      assert.ok(
+        markup.includes('aria-label="Principal"'),
+        "SSR navigation missing",
+      );
+      assert.ok(markup.includes("Camila Castillo"), "SSR directory missing");
+      assert.deepEqual(hydrationErrors, []);
       // Compare the API and portal with the same student.
       const search = await page.request.post(origin + "/rpc/v1/students/list", {
         headers: { origin },
@@ -196,6 +214,7 @@ export async function checkAuthenticator(db, origin) {
       assert.match(text[0], /Lucía/);
       assert.match(text[1], /Fecha de emisión/);
       await checkPortal({ page, email, phone, db, click, origin });
+      assert.deepEqual(hydrationErrors, []);
       await click("Mi cuenta");
       await click("Cerrar sesión");
       await page.locator("main.login input[name=email]").waitFor();

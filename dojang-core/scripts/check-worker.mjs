@@ -43,6 +43,14 @@ try {
       .filter((s) => s.trim());
     await db.batch(sql.map((s) => db.prepare(s)));
   }
+  const anonymous = await mf.dispatchFetch(origin + "/portal", {
+    redirect: "manual",
+  });
+  assert.ok([302, 307].includes(anonymous.status), String(anonymous.status));
+  assert.equal(
+    new URL(anonymous.headers.get("location"), origin).pathname,
+    "/",
+  );
   for (const path of [
     "/health",
     "/ready",
