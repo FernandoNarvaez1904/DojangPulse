@@ -1,3 +1,5 @@
+import type { R2Bucket } from "@cloudflare/workers-types";
+import { Buffer } from "node:buffer";
 import type { Database } from "../db";
 import { beltByName, beltColor } from "../../ranks";
 export function cardUrl(origin: string, token: unknown) {
@@ -11,40 +13,103 @@ const escape = (s: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-export async function publicCard(db: Database, req: Request) {
+export async function publicCard(db: Database, req: Request, files?: R2Bucket) {
   const headers = {
     "Cache-Control": "private, no-store",
     "X-Robots-Tag": "noindex, nofollow, noarchive",
     "Referrer-Policy": "no-referrer",
     "Content-Type": "text/html; charset=utf-8",
     "Content-Security-Policy":
-      "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+      "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
   };
   const token = /^\/id\/([a-f0-9]{32})$/.exec(new URL(req.url).pathname)?.[1];
   const card =
     token && req.method === "GET"
       ? await db.$client
           .prepare(
-            `SELECT trim(p.firstName) AS given,substr(trim(p.lastName),1,1) AS initial,substr(g.student_id,-4) AS suffix,r.name AS rank
- FROM "dojang-core_persons" p JOIN "dojang-core_registration" g ON g.person_id=p.id JOIN "dojang-core_ranks" r ON r.id=p.currentRank
+            `SELECT p.firstName,p.lastName,p.birthDate,p.photo_key,r.name AS rank,
+ m.allergies,m.conditions,m.instructions,m.emergency_name,m.emergency_relationship,m.emergency_phone,
+ (SELECT json_group_array(json_object('name',c.name,'relationship',pc.relationship,'phone',c.phone))
+ FROM "dojang-core_personContact" pc JOIN "dojang-core_contacts" c ON c.id=pc.contact_id
+ WHERE pc.person_id=p.id AND pc.emergency=1 AND c.archived_at IS NULL) AS contacts
+ FROM "dojang-core_persons" p JOIN "dojang-core_ranks" r ON r.id=p.currentRank
+ JOIN "dojang-core_registration" g ON g.person_id=p.id
+ LEFT JOIN "dojang-core_medical" m ON m.person_id=p.id
  WHERE p.card_token=? AND p.archived_at IS NULL`,
           )
           .bind(token)
           .first<{
-            given: string;
-            initial: string;
-            suffix: string;
+            firstName: string;
+            lastName: string;
+            birthDate: string;
             rank: string;
+            photo_key: string | null;
+            contacts: string;
+            emergency_name: string | null;
+            emergency_relationship: string | null;
+            emergency_phone: string | null;
+            allergies: string | null;
+            conditions: string | null;
+            instructions: string | null;
           }>()
       : null;
   if (!card)
     return new Response("Carné no disponible", { status: 404, headers });
   const belt = beltByName(card.rank);
+  const photo =
+    card.photo_key && files ? await files.get(card.photo_key) : null;
+  const date = new Intl.DateTimeFormat("es-NI", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(card.birthDate + "T12:00:00Z"));
+  const contacts: {
+    name: string | null;
+    phone: string | null;
+    relationship: string | null;
+  }[] = JSON.parse(card.contacts);
+  if (
+    card.emergency_name ||
+    card.emergency_phone ||
+    card.emergency_relationship
+  )
+    contacts.unshift({
+      name: card.emergency_name,
+      phone: card.emergency_phone,
+      relationship: card.emergency_relationship,
+    });
+  const rows = contacts.map(({ name, phone, relationship }) => {
+    const number = phone?.replace(/[^+0-9]/g, "");
+    return `<div class="contact"><div><b>${escape(name || "Contacto de emergencia")}</b><small>${escape(relationship || "")}</small></div>${number && phone ? `<a href="tel:${number}">${escape(phone)}</a>` : "Sin teléfono"}</div>`;
+  });
   return new Response(
     `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Carné digital · Ji Do Kwan</title>
- <style>*{box-sizing:border-box}body{margin:0;background:white;color:#102552;font:16px system-ui;min-height:100svh;display:grid;place-items:center;padding:18px}main{width:min(100%,390px);background:white;text-align:center;}img{width:115px;margin:32px 0 14px}h1{font-size:28px;margin:12px 0;overflow-wrap:anywhere}small{display:block;color:#123e99;font-weight:700;letter-spacing:.13em}i{display:block;border:1px solid #0003;border-radius:3px;margin:22px auto 8px;width:68px;height:23px;box-shadow:inset 0 3px #ffffff40,inset 0 -3px #0001}footer{margin-top:30px;padding:18px 0;border-top:1px solid #e1e6ef;color:#50617c;font-size:14px}</style>
- <main><img src="/ji-do-kwan.png" alt="Ji Do Kwan"><small>CARNÉ DIGITAL</small><h1>${escape(card.given.split(/\s+/)[0] ?? "")} ${escape(card.initial)}.</h1><code>JDK-••••${escape(card.suffix)}</code>
- <i style="background:${belt ? beltColor(belt) : "#eee"}"></i>${escape(card.rank)}<footer>Ji Do Kwan · Ciudad El Doral</footer></main></html>`,
+<style>*{box-sizing:border-box}body{margin:0;min-height:100svh;padding:16px;display:grid;place-items:center;background:#edf1f7;font:16px system-ui,sans-serif;color:#101f39}
+main{width:min(100%,448px);background:white;border-radius:18px;overflow:hidden;box-shadow:0 12px 38px #0a224311,0 0 0 1px #17386912;text-align:center}
+header{display:flex;align-items:center;text-align:left;gap:12px;padding:20px 6%}header img{width:68px}strong{font-size:20px;letter-spacing:-.7px}small{display:block;font-size:13px;color:#53627b;margin-top:3px}
+section{background:#102957;position:relative;isolation:isolate;overflow:hidden;color:white;padding:24px 16px 28px}
+section:before,section:after{content:"";position:absolute;z-index:-1;inset:-90% -63% auto auto;border:44px solid #16376d;width:420px;height:420px;transform:rotate(36deg)}
+section:after{inset:auto auto -108% -72%}
+.face{width:148px;aspect-ratio:1;object-fit:cover;border:4px solid white;border-radius:50%;display:block;margin:0 auto 18px}
+h1{font-size:27px;letter-spacing:-.9px;margin:0;line-height:1.12}
+article{display:flex;justify-content:space-between;padding:22px 6%;text-align:left;gap:10px;font-weight:650;font-size:clamp(13px,3.6vw,16px)}
+article small{font-weight:500;margin:0 0 8px}
+i{display:inline-block;background:#141823;border-block:2px solid #343843;border-radius:2px;width:28px;height:11px;margin-right:6px}
+
+.face{width:116px;margin-bottom:12px}section{padding:18px}h1{font-size:24px}article{padding-block:16px}
+footer{text-align:left;padding:0 6% 22px;font-size:15px;line-height:1.4}
+h2{font-size:18px;border-top:1px solid #d7dfea;padding-top:16px;margin:0 0 4px}
+.contact{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e6ebf2}
+.contact small{margin:0}
+a{color:#1749ac;font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:10px 0}
+dl{margin:0}dt{font-weight:700;margin-top:14px;font-size:14px}dd{margin:3px 0 0}dt:first-child{color:#a7282d}
+@media(max-width:380px){header{gap:7px}header img{width:48px}label{max-width:60px}article{flex-wrap:wrap}}
+label{margin-left:auto;font-size:10px;letter-spacing:1.4px;color:#234f9f;font-weight:750}
+main{overflow-wrap:anywhere}dd{white-space:pre-wrap}i{background:${belt ? beltColor(belt) : "#eee"};border:1px solid #0003}</style>
+<main><header><img src="/ji-do-kwan.png" alt=""><div><strong>Ji Do Kwan</strong><small>Ciudad El Doral</small></div><label>CARNÉ DIGITAL</label></header>
+<section>${photo ? `<img class="face" alt="" src="data:image/jpeg;base64,${Buffer.from(await photo.arrayBuffer()).toString("base64")}">` : ""}<h1>${escape(card.firstName)}<br>${escape(card.lastName)}</h1></section>
+<article><div><small>Fecha de nacimiento</small>${escape(date)}</div><div><small>Grado</small><i></i>${escape(card.rank)}</div></article>
+<footer><h2>Emergencias</h2>${rows.length ? [...new Set(rows)].join("") : "<p>Sin contactos registrados</p>"}
+<dl><dt>Alergias</dt><dd>${escape(card.allergies || "Sin datos")}</dd><dt>Condiciones médicas</dt><dd>${escape(card.conditions || "Sin datos")}</dd><dt>Indicaciones de emergencia</dt><dd>${escape(card.instructions || "Sin datos")}</dd></dl></footer></main></html>`,
     { headers },
   );
 }

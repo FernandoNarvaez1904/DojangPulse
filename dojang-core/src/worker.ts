@@ -40,7 +40,7 @@ const app = {
       if (path.startsWith("/id/"))
         return await (
           await import("./server/services/public-card")
-        ).publicCard(db, request);
+        ).publicCard(db, request, bindings.PRIVATE_FILES);
       const ratePath = path.replace(/^\/rpc\/v1\//, "/rpc/");
       if (
         request.method === "POST" &&

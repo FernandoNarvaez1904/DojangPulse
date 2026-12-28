@@ -65,7 +65,8 @@ export default function StudentCard(props: { studentId: string }) {
             <div>
               <h3>Verificación</h3>
               <p>
-                El QR muestra tu grado, tu nombre abreviado y parte del código.
+                Cualquier persona con el QR puede ver tu foto, nombre, fecha de
+                nacimiento, grado, datos médicos y contactos de emergencia.
               </p>
               <a href={card.url} target="_blank" rel="noreferrer">
                 Abrir carné público <ArrowUpRight size={16} aria-hidden />

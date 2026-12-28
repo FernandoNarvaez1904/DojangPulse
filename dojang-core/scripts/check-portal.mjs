@@ -630,7 +630,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     headers: { cookie: "" },
   });
   assert.equal(idResponse.status(), 200);
-  assert.match(await idResponse.text(), /Lucía L\./);
+  assert.match(await idResponse.text(), /Lucía<br>López/);
   assert.equal(
     (
       await page.request.get(

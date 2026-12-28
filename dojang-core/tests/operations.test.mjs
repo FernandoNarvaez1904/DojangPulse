@@ -202,10 +202,29 @@ test("School lifecycle and permission boundaries", async (t) => {
 
   const digital = await student.identification.getStudentCard({ studentId });
   const { publicCard } = await import("../src/server/services/public-card.ts");
+  await sql(
+    "UPDATE @medical SET emergency_name=?,emergency_phone=?,allergies=? WHERE person_id=(SELECT person_id FROM @registration WHERE student_id=?)",
+    "A & B",
+    "+1 202 555 0101",
+    "<test>",
+    studentId,
+  );
   const publicView = await publicCard(db, new Request(digital.url));
   assert.equal(publicView.status, 200);
   const html = await publicView.text();
-  assert.ok(!html.includes(studentId) && !html.includes(profile.birthDate));
+  assert.ok(!html.includes(studentId) && !html.includes("JDK-"));
+  assert.match(html, /Fecha de nacimiento/);
+  assert.match(html, /Emergencias/);
+  assert.ok(
+    html.includes("A &amp; B") &&
+      html.includes("&lt;test&gt;") &&
+      html.includes("tel:+12025550101") &&
+      html.includes("1 de enero de 2015"),
+  );
+  await sql(
+    "UPDATE @medical SET emergency_name=NULL,emergency_phone=NULL,allergies=NULL WHERE person_id=(SELECT person_id FROM @registration WHERE student_id=?)",
+    studentId,
+  );
   await assert.rejects(
     student.identification.rotateCard({ studentId, url: digital.url }),
   );
