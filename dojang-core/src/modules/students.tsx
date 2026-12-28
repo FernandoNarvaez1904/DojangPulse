@@ -1,3 +1,4 @@
+import { bloodType } from "../lib/blood-type";
 import { StudentName } from "./student-name";
 
 import { Belt } from "../components/ui/belt";
@@ -152,13 +153,14 @@ function Medical(props: { studentId: string; close: () => void }) {
         <State
           query={q}
           shape={can("medical.update") ? "fields" : "rows"}
-          count={3}
+          count={4}
         />
       </Modal>
     );
   if (!can("medical.update"))
     return (
       <Modal title="Ficha médica" close={props.close}>
+        <Row title="Tipo de sangre" detail={q.data.bloodType ?? "Sin datos"} />
         <Row title="Alergias" detail={q.data.allergies ?? "—"} />
         <Row title="Condiciones" detail={q.data.conditions ?? "—"} />
         <Row title="Indicaciones" detail={q.data.instructions ?? "—"} />
@@ -169,6 +171,13 @@ function Medical(props: { studentId: string; close: () => void }) {
       title="Ficha médica"
       close={props.close}
       fields={[
+        {
+          name: "bloodType",
+          label: "Tipo de sangre",
+          options: bloodType.options.map((type) => [type, type]),
+          initial: q.data.bloodType ?? "",
+          optional: true,
+        },
         {
           name: "allergies",
           label: "Alergias",
@@ -191,6 +200,7 @@ function Medical(props: { studentId: string; close: () => void }) {
       submit={(v) =>
         rpc.medical.update({
           ...input,
+          bloodType: v.bloodType ? bloodType.parse(v.bloodType) : null,
           allergies: v.allergies || null,
           conditions: v.conditions || null,
           instructions: v.instructions || null,
@@ -360,9 +370,13 @@ function Details(props: { studentId: string; close: () => void }) {
           {can("medical.get") && (
             <section>
               <h2>Ficha médica</h2>
-              <State query={medical} shape="rows" count={3} />
+              <State query={medical} shape="rows" count={4} />
               {medical.data && (
                 <>
+                  <Row
+                    title="Tipo de sangre"
+                    detail={medical.data.bloodType ?? "Sin datos"}
+                  />
                   <Row
                     title="Alergias"
                     detail={medical.data.allergies || "Sin datos"}

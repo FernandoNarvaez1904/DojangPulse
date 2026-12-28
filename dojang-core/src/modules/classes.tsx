@@ -179,9 +179,9 @@ export default function Classes() {
   const [add, setAdd] = useState(false);
   const scan = page === "escanear",
     date = day ?? fmt.today;
-  const [span, setSpan] = useState<"day" | "week" | "month">("day");
+  const [span, setSpan] = useState<"day" | "week" | "month">("month");
   const days =
-    scan || id || !wide || span === "day" ? 1 : span === "week" ? 7 : 0;
+    scan || id ? 1 : !wide || span === "month" ? 0 : span === "week" ? 7 : 1;
   const anchor = new Date(date + "T12:00:00Z");
   const shift = (n: number) =>
     new Date(anchor.getTime() + n * 86400000).toISOString().slice(0, 10);
@@ -333,8 +333,8 @@ export default function Classes() {
             : "Sin clases para este período."}
         </Empty>
       )}
-      {list.data && wide && !scan && days !== 1 ? (
-        <Calendar lessons={lessons} from={from} to={to} />
+      {list.data && !scan && days !== 1 ? (
+        <Calendar lessons={lessons} from={from} to={to} selected={date} />
       ) : (
         lessons.map((l) => (
           <Row
@@ -375,12 +375,14 @@ function Calendar({
   lessons,
   from,
   to,
+  selected,
 }: {
+  selected: string;
   lessons: Lesson[];
   from: string;
   to: string;
 }) {
-  const { fmt, school, go } = useView();
+  const { fmt, school, go, wide } = useView();
   const start = Date.parse(from + "T12:00:00Z");
   const count =
     Math.round((Date.parse(to + "T12:00:00Z") - start) / 86400000) + 1;
@@ -403,19 +405,70 @@ function Calendar({
       variant="plain"
       key={l.id}
       className={"lesson " + l.state}
-      aria-label={[
-        l.groupNames || "Clase",
-        heading(day),
-        slot(l),
-        label(l.state),
-      ].join(", ")}
       onClick={() => go("clases", l.id, day)}
     >
       {count !== 7 && <time>{clock.format(l.startTime)}</time>}
       <strong>{l.groupNames || "Clase"}</strong>
       {l.state !== "scheduled" && <span>{label(l.state)}</span>}
+      <span className="sr-only">
+        {" "}
+        {heading(day)} ·{" "}
+        {count === 7 ? slot(l) : "hasta " + clock.format(l.endTime)}{" "}
+        {l.state === "scheduled" && label(l.state)}
+      </span>
     </Button>
   );
+  if (!wide)
+    return (
+      <>
+        <div className="compact-month">
+          {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((d) => (
+            <strong key={d}>{d}</strong>
+          ))}
+          {days.map((day, i) => {
+            const total = byDay.get(day)?.length ?? 0;
+            return (
+              <Button
+                key={day}
+                variant="ghost"
+                style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
+                aria-label={
+                  heading(day) +
+                  ", " +
+                  total +
+                  (total === 1 ? " clase" : " clases")
+                }
+                aria-pressed={day === selected}
+                aria-current={day === fmt.today ? "date" : undefined}
+                data-lessons={total > 0}
+                onClick={() => go("clases", undefined, day)}
+              >
+                {i + 1}
+              </Button>
+            );
+          })}
+        </div>
+        <h3>
+          {fmt.date(selected, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          })}
+        </h3>
+        {byDay.get(selected)?.map((l) => (
+          <Row
+            key={l.id}
+            title={l.groupNames ?? "Clase"}
+            detail={slot(l)}
+            end={<Status value={l.state} />}
+            onClick={() => go("clases", l.id, selected)}
+          />
+        ))}
+        {!byDay.has(selected) && lessons.length > 0 && (
+          <p>Sin clases para este día.</p>
+        )}
+      </>
+    );
   if (count === 7)
     return (
       <div className="calendar">

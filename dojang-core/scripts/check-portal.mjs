@@ -521,7 +521,17 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await recordName.waitFor();
   await page.getByRole("heading", { name: "Ficha médica" }).waitFor();
   await page.getByRole("heading", { name: "Emergencias" }).waitFor();
-  await page.getByText("Editar ficha médica").waitFor();
+  await click("Editar ficha médica");
+  await page
+    .getByRole("dialog")
+    .getByLabel("Tipo de sangre")
+    .selectOption("O-");
+  await click("Guardar");
+  await page.getByText("O-", { exact: true }).waitFor();
+  await click("Editar ficha médica");
+  await page.getByRole("dialog").getByLabel("Tipo de sangre").selectOption("");
+  await click("Guardar");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
   await click("Editar contacto de emergencia");
   const emergencyForm = page.getByRole("dialog");
   await emergencyForm.getByLabel("Nombre").fill("Contacto de prueba");
@@ -680,6 +690,14 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await sql("UPDATE @user SET role='admin' WHERE id=?", id).run();
   await page.goto(origin + "/portal?page=clases");
   await checkHome("Clases");
+  await page.locator(phone ? ".compact-month" : ".month-grid").waitFor();
+  if (phone) {
+    const other = page
+      .locator('.compact-month button[aria-pressed="false"]')
+      .first();
+    await other.click();
+    await page.locator(".class-date").getByText("Hoy").click();
+  } else assert.equal(await page.getByLabel("Período").inputValue(), "month");
   const sizes = phone
     ? [
         [320, 640],

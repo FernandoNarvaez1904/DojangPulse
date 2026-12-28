@@ -132,7 +132,9 @@ export async function preparePage({
         const input =
           page === "escanear"
             ? { state: "active" as const, limit: 100 }
-            : { startDate: day ?? today, endDate: day ?? today, limit: 100 };
+            : id
+              ? { startDate: day ?? today, endDate: day ?? today, limit: 100 }
+              : scheduleMonth(day ?? today);
         const key = ["classes", role, input];
         list(key, () => rpc.classes.list(input));
         if ((id || page === "escanear") && can("attendance.getRoster")) {

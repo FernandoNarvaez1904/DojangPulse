@@ -14,7 +14,7 @@ export async function medicalGet(
   });
   return one(
     c,
-    "SELECT allergies,conditions,instructions,emergency_name,emergency_relationship,emergency_phone FROM @medical WHERE person_id=?",
+    "SELECT blood_type,allergies,conditions,instructions,emergency_name,emergency_relationship,emergency_phone FROM @medical WHERE person_id=?",
     p,
   );
 }

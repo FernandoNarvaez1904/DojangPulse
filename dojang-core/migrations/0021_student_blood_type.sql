@@ -1,0 +1,1 @@
+ALTER TABLE `dojang-core_medical` ADD `blood_type` text;

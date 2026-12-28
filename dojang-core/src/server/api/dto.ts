@@ -1,3 +1,4 @@
+import { bloodType } from "../../lib/blood-type";
 import { rankCode } from "../../ranks";
 import { metric, windowUnit } from "../services/milestone";
 import { rubric } from "../services/exam";
@@ -79,6 +80,7 @@ export const contact = group.extend({
     emergency: flag,
   }),
   medical = z.object({
+    bloodType: bloodType.nullable(),
     emergencyName: optionalText,
     emergencyRelationship: optionalText,
     emergencyPhone: optionalText,

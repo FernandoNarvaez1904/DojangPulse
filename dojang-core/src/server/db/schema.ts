@@ -395,6 +395,7 @@ export const medical = createTable("medical", {
   emergencyRelationship: text("emergency_relationship"),
   emergencyPhone: text("emergency_phone"),
   personId: personRef().primaryKey(),
+  bloodType: text("blood_type"),
   allergies: text("allergies"),
   conditions: text("conditions"),
   instructions: text("instructions"),

@@ -120,6 +120,26 @@ export async function management({
   assert.equal((await first("SELECT count(*) n FROM @guardian_access")).n, 0);
   assert.equal((await parentApi.me.getStudents({})).items.length, 0);
   const blank = await admin.medical.get({ studentId });
+  assert.equal(blank.bloodType, null);
+  const info = {
+    studentId,
+    allergies: null,
+    conditions: null,
+    instructions: null,
+  };
+  for (const bloodType of ["O-", "AB+"]) {
+    await admin.medical.update({ ...info, bloodType });
+    assert.equal(
+      (
+        await first(
+          "SELECT blood_type FROM @medical JOIN @registration USING(person_id) WHERE student_id=?",
+          studentId,
+        )
+      ).blood_type,
+      bloodType,
+    );
+  }
+  await assert.rejects(admin.medical.update({ ...info, bloodType: "X+" }));
   assert.ok(Object.values(blank).every((value) => value === null));
   await admin.medical.update({
     studentId,
@@ -133,6 +153,14 @@ export async function management({
     conditions: null,
     instructions: "Sample only",
   });
+  assert.equal((await admin.medical.get({ studentId })).bloodType, "AB+");
+  await admin.medical.update({
+    ...info,
+    allergies: "Test allergy",
+    instructions: "Sample only",
+    bloodType: null,
+  });
+  assert.equal((await admin.medical.get({ studentId })).bloodType, null);
   assert.equal(
     (await admin.medical.get({ studentId })).allergies,
     "Test allergy",
