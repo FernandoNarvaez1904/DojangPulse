@@ -1,5 +1,7 @@
+import { lazy, Suspense } from "react";
 import {
   BookOpen,
+  Footprints,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -7,6 +9,8 @@ import {
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PoomsaeLevels } from "./poomsae";
 import { useView } from "../lib/navigation";
+
+const TechniqueIndex = lazy(() => import("./technique-index"));
 
 const forms = [
   {
@@ -219,6 +223,15 @@ export function PoomsaeLibrary() {
       Todos los poomsae
     </Button>
   );
+  if (id === "tecnicas")
+    return (
+      <article className="grid gap-4 pb-6">
+        {back}
+        <Suspense fallback={<p role="status">Cargando técnicas…</p>}>
+          <TechniqueIndex forms={forms} />
+        </Suspense>
+      </article>
+    );
   if (id === "niveles")
     return (
       <article className="mx-auto grid w-full max-w-3xl gap-4 pb-6">
@@ -289,11 +302,20 @@ export function PoomsaeLibrary() {
     <div className="grid items-start gap-6 lg:grid-cols-2">
       <Button
         variant="outline"
-        className="h-auto justify-start gap-3 p-4 text-left lg:col-span-2"
+        className="h-auto justify-start gap-3 p-4 text-left"
         onClick={() => go("poomsae", "niveles")}
       >
         <BookOpen className="text-primary" size={20} />
         Niveles de poomsae
+        <ChevronRight className="ml-auto" size={18} />
+      </Button>
+      <Button
+        variant="outline"
+        className="h-auto justify-start gap-3 p-4 text-left"
+        onClick={() => go("poomsae", "tecnicas")}
+      >
+        <Footprints className="text-primary" size={20} />
+        Técnicas de poomsae
         <ChevronRight className="ml-auto" size={18} />
       </Button>
       {collections.map(({ title, items }) => (
