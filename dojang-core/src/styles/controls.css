@@ -201,8 +201,8 @@
   font-variant-numeric: tabular-nums;
 }
 .workspace [data-slot="table-head"] {
-  color: #465770;
-  background: #f2f5fa;
+  color: #30435f;
+  background: var(--table-heading);
   font-size: 12px;
   letter-spacing: 0.015em;
   padding-inline: 14px;
@@ -230,7 +230,7 @@
   cursor: pointer;
 }
 .workspace .scroll-table tbody tr[data-index]:is(:hover, :focus-within) {
-  background: #f4f8ff;
+  background: #eff5ff;
 }
 .workspace .scroll-table tbody tr[data-state="selected"] {
   background: var(--secondary);
@@ -448,22 +448,6 @@
   font-weight: 590;
   font-size: 14px;
 }
-.workspace .digital-pass .pass {
-  padding: 0 0 16px;
-  gap: 14px;
-}
-.pass .pass-title {
-  width: 100%;
-  padding: 12px 0 18px;
-  border-bottom: 1px solid var(--border);
-}
-.pass .pass-title h2 {
-  font-size: 18px;
-  font-weight: 650;
-}
-.workspace .pass code {
-  font-size: 15px;
-}
 .workspace .exam-tools {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--border);
@@ -504,10 +488,6 @@
   .workspace [data-slot="toggle-group-item"] {
     padding-inline: 8px;
     flex: auto;
-  }
-  .workspace .file-summary .stack {
-    gap: 6px;
-    flex-wrap: wrap;
   }
 }
 /* Preserve space for the bottom bar on tablets. */

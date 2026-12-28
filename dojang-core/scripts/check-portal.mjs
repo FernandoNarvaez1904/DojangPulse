@@ -423,18 +423,29 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .getByRole("button", { name: /Lucía López/ })
     .first()
     .click();
-  await page.getByText("Vista rápida").waitFor();
-  await page.getByText("Ana García").waitFor();
-  await shot(phone ? "student-phone" : "students");
-  if (phone) {
-    await click("Cerrar ficha");
-    const entry = page.getByRole("button", { name: /Lucía López/ }).first();
-    await entry.waitFor();
+  const recordName = page.getByRole("heading", {
+    name: "Lucía López",
+    exact: true,
+  });
+  await recordName.waitFor();
+  assert.equal(new URL(page.url()).searchParams.get("page"), "expediente");
+  assert.equal(await page.getByText("Vista rápida").count(), 0);
+  await page.getByText("Ana García", { exact: true }).first().waitFor();
+  await click("Volver");
+  const entry = page.getByRole("button", { name: /Lucía López/ }).first();
+  await entry.waitFor();
+  if (phone)
     assert.ok(await entry.evaluate((node) => node === document.activeElement));
-    assert.equal(await page.getByLabel("Buscar alumno").inputValue(), "López");
-    await entry.click();
-  }
-  await click("Abrir expediente");
+  assert.equal(await page.getByLabel("Buscar alumno").inputValue(), "López");
+  if (phone) await entry.click();
+  else
+    await page
+      .getByRole("row")
+      .filter({ hasText: "Lucía López" })
+      .getByRole("cell")
+      .nth(1)
+      .click();
+  await recordName.waitFor();
   await page.getByRole("heading", { name: "Ficha médica" }).waitFor();
   await page.getByRole("heading", { name: "Emergencias" }).waitFor();
   await page.getByText("Sin ficha registrada.").waitFor();
@@ -511,6 +522,17 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .getByRole("img", { name: "Código de barras" })
     .evaluate((img) => img.decode());
   assert.equal(await page.locator('a[href^="/files/card/"]').count(), 0);
+  assert.equal(
+    await page.locator(".digital-pass .pass-title [data-slot=avatar]").count(),
+    1,
+  );
+  assert.equal(
+    await page
+      .locator(".digital-pass")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    true,
+  );
+  await page.getByText("Registro de asistencia", { exact: true }).waitFor();
   const publicLink = await page
     .getByText("Abrir carné público")
     .getAttribute("href");
@@ -645,7 +667,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await click("Opciones de Lucía López");
   await click("Expediente · Emergencias");
   await page
-    .locator(".file-emergency")
+    .locator(".record-safety")
     .getByText("Ana García", { exact: true })
     .waitFor();
   await page

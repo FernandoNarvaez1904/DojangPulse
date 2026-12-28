@@ -26,7 +26,6 @@ import type { Student } from "../client/client";
 import { full } from "../lib/format";
 type TableProps = {
   items: Student[];
-  selected?: string;
   sort: () => void;
   ascending: boolean;
   select: (id: string) => void;
@@ -57,7 +56,6 @@ export default function StudentTable(props: TableProps) {
         <Button
           variant="plain"
           className="student-link"
-          aria-pressed={row.id === props.selected}
           onClick={() => props.select(row.original.studentId)}
         >
           <Avatar name={full(row.original)} image={row.original.photoUrl} />
@@ -174,7 +172,6 @@ export default function StudentTable(props: TableProps) {
               }}
               data-index={part.index}
               key={row.id}
-              data-state={row.id === props.selected ? "selected" : undefined}
             >
               {row.getVisibleCells().map((cell) => (
                 <TableCell key={cell.id}>

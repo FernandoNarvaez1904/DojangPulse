@@ -60,8 +60,11 @@ function GroupRoster(props: { id: string; name: string; close: () => void }) {
         <Row
           key={r.studentId}
           title={
-            can("students.list") ? (
-              <Button variant="link" onClick={() => go("alumnos", r.studentId)}>
+            can("students.get") ? (
+              <Button
+                variant="link"
+                onClick={() => go("expediente", r.studentId)}
+              >
                 {full(r)}
               </Button>
             ) : (

@@ -6,10 +6,10 @@ import {
 } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { useQuery } from "@tanstack/react-query";
-import { Download } from "lucide-react";
+import { Download, ArrowUpRight } from "lucide-react";
 import { useView } from "../lib/navigation";
 import { ConfirmButton } from "../components/ui/confirmation";
-import { useAction } from "../components/ui/common";
+import { Avatar, useAction } from "../components/ui/common";
 import { rpc, api } from "../client/client";
 import { useState } from "react";
 import { State } from "../components/ui/common";
@@ -27,43 +27,51 @@ export default function StudentCard(props: { studentId: string }) {
       <State query={query} shape="card" />
       {card && (
         <>
-          <div className="pass">
-            <div className="pass-title">
-              <img width={68} src="/ji-do-kwan.png" alt="Ji Do Kwan" />
-              <div>
-                <h2>{full(card)}</h2>
-                <Belt name={card.rankName} />
-              </div>
+          <div className="pass-title">
+            <Avatar
+              name={full(card)}
+              image={
+                can("students.get") ? "/files/photo/" + props.studentId : null
+              }
+            />
+            <div>
+              <h2>
+                {card.firstName}
+                <br />
+                {card.lastName}
+              </h2>
+              <Belt name={card.rankName} />
             </div>
-            {(
-              [
-                ["QR", card.qr],
-                ["Código de barras", card.barcode],
-              ] as const
-            ).map(([alt, svg]) => (
-              <img
-                key={alt}
-                className="symbol"
-                src={
-                  "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg)
-                }
-                alt={alt}
-              />
-            ))}
-            <code>{props.studentId}</code>
           </div>
-          <ButtonLink
-            variant="outline"
-            href={card.url}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Abrir carné público
-          </ButtonLink>
-          <small>
-            El QR muestra el primer nombre, la inicial del apellido, el grado y
-            las últimas cuatro letras o cifras del código.
-          </small>
+          <figure className="pass-attendance">
+            <figcaption>Registro de asistencia</figcaption>
+            <img
+              src={
+                "data:image/svg+xml;charset=utf-8," +
+                encodeURIComponent(card.barcode)
+              }
+              alt="Código de barras"
+            />
+            <code>{props.studentId}</code>
+          </figure>
+          <div className="pass-verification">
+            <img
+              src={
+                "data:image/svg+xml;charset=utf-8," +
+                encodeURIComponent(card.qr)
+              }
+              alt="QR"
+            />
+            <div>
+              <h3>Verificación</h3>
+              <p>
+                El QR muestra tu grado, tu nombre abreviado y parte del código.
+              </p>
+              <a href={card.url} target="_blank" rel="noreferrer">
+                Abrir carné público <ArrowUpRight size={16} aria-hidden />
+              </a>
+            </div>
+          </div>
           {role === "admin" && (
             <>
               <Label>

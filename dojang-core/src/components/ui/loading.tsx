@@ -23,7 +23,6 @@ export type Shape =
   | "directory"
   | "people"
   | "record"
-  | "summary"
   | "fields"
   | "settings"
   | "card"
@@ -114,45 +113,40 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
         </div>
       );
     case "record":
-    case "summary":
       return (
-        <div className={shape === "record" ? "student-file" : "detail"}>
-          <div className={shape === "record" ? "file-summary" : ""}>
-            <div className="record-name">
-              <Skeleton className="size-16 rounded-full" />
-              <Lines />
-            </div>
-            <Rows shape="summaryRow" count={shape === "record" ? 2 : 3} />
-            <div className="stack">
-              {shape === "summary" && <Skeleton className="h-11 flex-auto" />}
-              <Skeleton className="h-11 flex-auto" />
-            </div>
+        <div className="student-file">
+          <div className="file-summary">
+            <Skeleton className="size-20" />
+            <Lines />
           </div>
-          {shape === "record" && (
-            <div className="file-grid">
-              {[4, 3, 3, 2].map((n, i) => (
-                <section key={i}>
+          <div className="file-grid">
+            {[2, 3].map((n) => (
+              <div key={n}>
+                <section>
                   <Skeleton className="h-5 w-36 mb-3" />
                   <Rows shape="summaryRow" count={n} />
                 </section>
-              ))}
-            </div>
-          )}
+              </div>
+            ))}
+          </div>
         </div>
       );
     case "card":
       return (
         <div className="stack digital-pass">
-          <div className="pass">
-            <div className="pass-title w-4/5">
-              <Skeleton className="size-14" />
-              <Lines />
-            </div>
-            <Skeleton className="symbol aspect-square" />
-            <Skeleton className="h-[54px] w-full max-w-[300px]" />
-            <Skeleton className="w-32 h-5" />
+          <div className="pass-title">
+            <Skeleton className="aspect-square w-full" />
+            <Lines />
           </div>
-          <Skeleton className="h-11" />
+          <div className="pass-attendance">
+            <Skeleton className="mx-auto h-5 w-40" />
+            <Skeleton className="mx-auto my-4 h-16 w-11/12" />
+            <Skeleton className="mx-auto h-5 w-32" />
+          </div>
+          <div className="pass-verification">
+            <Skeleton className="aspect-square w-full" />
+            <Lines />
+          </div>
         </div>
       );
     case "chart":

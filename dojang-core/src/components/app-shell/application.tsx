@@ -399,7 +399,7 @@ function Account(props: AuthProps) {
       page === "expediente" &&
       role === "admin" &&
       props.search.id &&
-      can("students.getProfile")
+      can("students.get")
     )
       return <Students />;
     if (!nav.includes(page) && !more.includes(page))
