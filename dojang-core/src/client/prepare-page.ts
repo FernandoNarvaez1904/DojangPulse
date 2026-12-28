@@ -1,6 +1,6 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { SchoolClient } from "../server/router";
-import { api, medicalRecord, type FamilyStudent } from "./client";
+import { api, type FamilyStudent } from "./client";
 import { tabs, extra, type Destination, type Role } from "../lib/navigation";
 
 type Options = {
@@ -110,7 +110,7 @@ export async function preparePage({
             can("students.getProfile")
           )
             read(["medical-record", input.studentId], () =>
-              medicalRecord(rpc, input),
+              rpc.medical.get(input),
             );
         }
         break;

@@ -1,4 +1,3 @@
-import { medicalRecord } from "../client/client";
 import { Belt } from "../components/ui/belt";
 import {
   NativeSelect,
@@ -140,13 +139,12 @@ function Medical(props: { studentId: string; close: () => void }) {
     input = { studentId: props.studentId };
   const q = useQuery({
     queryKey: ["medical-record", input.studentId],
-    queryFn: () => medicalRecord(rpc, input),
+    queryFn: () => rpc.medical.get(input),
     retry: false,
     refetchOnWindowFocus: false,
     gcTime: 0,
   });
-  const absent = q.data === null;
-  if (!q.data && !absent)
+  if (!q.data)
     return (
       <Modal title="Ficha médica" close={props.close}>
         <State
@@ -159,9 +157,9 @@ function Medical(props: { studentId: string; close: () => void }) {
   if (!can("medical.update"))
     return (
       <Modal title="Ficha médica" close={props.close}>
-        <Row title="Alergias" detail={q.data?.allergies ?? "—"} />
-        <Row title="Condiciones" detail={q.data?.conditions ?? "—"} />
-        <Row title="Indicaciones" detail={q.data?.instructions ?? "—"} />
+        <Row title="Alergias" detail={q.data.allergies ?? "—"} />
+        <Row title="Condiciones" detail={q.data.conditions ?? "—"} />
+        <Row title="Indicaciones" detail={q.data.instructions ?? "—"} />
       </Modal>
     );
   return (
@@ -172,19 +170,19 @@ function Medical(props: { studentId: string; close: () => void }) {
         {
           name: "allergies",
           label: "Alergias",
-          initial: q.data?.allergies ?? "",
+          initial: q.data.allergies ?? "",
           optional: true,
         },
         {
           name: "conditions",
           label: "Condiciones",
-          initial: q.data?.conditions ?? "",
+          initial: q.data.conditions ?? "",
           optional: true,
         },
         {
           name: "instructions",
           label: "Indicaciones",
-          initial: q.data?.instructions ?? "",
+          initial: q.data.instructions ?? "",
           optional: true,
         },
       ]}
@@ -212,13 +210,13 @@ function Details(props: { studentId: string; close: () => void }) {
   });
   const medical = useQuery({
     queryKey: ["medical-record", input.studentId],
-    queryFn: () => medicalRecord(rpc, input),
+    queryFn: () => rpc.medical.get(input),
     enabled: can("medical.get"),
     retry: false,
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
-  const missing = medical.data === null;
+
   const basic = useQuery({
     ...api.students.get.queryOptions({ input }),
     enabled: !can("students.getProfile") && can("students.get"),
@@ -297,8 +295,43 @@ function Details(props: { studentId: string; close: () => void }) {
         <div className="record-safety">
           <section>
             <h2>Emergencias</h2>
-            {profile.data && !linkedContacts.some((g) => g.emergency) && (
-              <p>Sin contacto de emergencia registrado.</p>
+            {medical.data && (
+              <>
+                <Row
+                  title="Nombre"
+                  detail={medical.data.emergencyName || "Sin datos"}
+                />
+                <Row
+                  title="Parentesco"
+                  detail={medical.data.emergencyRelationship || "Sin datos"}
+                />
+                <Row
+                  title="Teléfono"
+                  detail={
+                    medical.data.emergencyPhone ? (
+                      <a
+                        className="text-primary font-semibold"
+                        href={
+                          "tel:" +
+                          medical.data.emergencyPhone.replace(/[^+0-9]/g, "")
+                        }
+                      >
+                        {medical.data.emergencyPhone}
+                      </a>
+                    ) : (
+                      "Sin datos"
+                    )
+                  }
+                />
+                {can("medical.update") && (
+                  <Button variant="link" onClick={() => set("emergency")}>
+                    Editar contacto de emergencia
+                  </Button>
+                )}
+              </>
+            )}
+            {linkedContacts.some((g) => g.emergency) && (
+              <h3>Contactos vinculados</h3>
             )}
             {linkedContacts
               .filter((g) => g.emergency)
@@ -325,11 +358,7 @@ function Details(props: { studentId: string; close: () => void }) {
           {can("medical.get") && (
             <section>
               <h2>Ficha médica</h2>
-              {missing ? (
-                <p>Sin ficha registrada.</p>
-              ) : (
-                <State query={medical} shape="rows" count={3} />
-              )}
+              <State query={medical} shape="rows" count={3} />
               {medical.data && (
                 <>
                   <Row
@@ -350,7 +379,7 @@ function Details(props: { studentId: string; close: () => void }) {
                 !medical.error &&
                 !medical.isPending && (
                   <Button variant="link" onClick={() => set("medical")}>
-                    {missing ? "Crear ficha médica" : "Editar ficha médica"}
+                    Editar ficha médica
                   </Button>
                 )}
             </section>
@@ -466,6 +495,40 @@ function Details(props: { studentId: string; close: () => void }) {
         </ConfirmButton>
       )}
       {panel === "edit" && <StudentEditor profile={p} close={close} />}
+      {panel === "emergency" && medical.data && can("medical.update") && (
+        <EditForm
+          title="Contacto de emergencia"
+          close={close}
+          fields={[
+            {
+              name: "name",
+              label: "Nombre",
+              optional: true,
+              initial: medical.data.emergencyName ?? "",
+            },
+            {
+              name: "relationship",
+              label: "Parentesco",
+              optional: true,
+              initial: medical.data.emergencyRelationship ?? "",
+            },
+            {
+              name: "phone",
+              label: "Teléfono",
+              optional: true,
+              initial: medical.data.emergencyPhone ?? "",
+            },
+          ]}
+          submit={(v) =>
+            rpc.medical.update({
+              ...input,
+              emergencyName: v.name?.trim() || null,
+              emergencyRelationship: v.relationship?.trim() || null,
+              emergencyPhone: v.phone?.trim() || null,
+            })
+          }
+        />
+      )}
       {panel === "medical" && <Medical studentId={studentId} close={close} />}
       {panel === "photo" && (
         <Modal title="Foto del alumno" close={close} busy={action.busy}>

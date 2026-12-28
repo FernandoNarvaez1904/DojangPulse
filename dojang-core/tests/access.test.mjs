@@ -71,36 +71,41 @@ test("Every v1 school procedure rejects a missing session and enforces role or M
   assert.deepEqual([...contracts.keys()].sort(), [...operations].sort());
   for (const [op, { input }] of contracts) {
     const [domain, operation] = op.split(".");
-    const schema = input.toJSONSchema({ io: "input" });
-    const request = Object.fromEntries(
-      (schema.required ?? []).map((k) => [k, sample(schema.properties[k], k)]),
-    );
-    if (op === "attendance.scanStudentId") request.studentId = studentId;
-    if (op === "schedules.create") request.weekdays = [1, 3];
-    assert.ok(
-      input.safeParse(request).success,
-      op + " " + input.safeParse(request).error,
-    );
-    const invoke = () => api[domain][operation](request);
-    user = null;
-    await assert.rejects(invoke, { code: "UNAUTHORIZED" }, op);
-    user = { id: "admin", role: "admin", twoFactorEnabled: false };
-    await assert.rejects(invoke, { code: "FORBIDDEN" }, op);
-    user = {
-      id: "blocked",
-      role: "admin",
-      twoFactorEnabled: true,
-      banned: true,
-    };
-    await assert.rejects(invoke, { code: "FORBIDDEN" }, op);
-    if (
-      !["me.getProfile", "me.getPermissions", "me.getStudents"].includes(op)
-    ) {
-      user = { id: "unassigned", role: "user" };
+    const root = input.toJSONSchema({ io: "input" });
+    for (const schema of root.anyOf ?? [root]) {
+      const request = Object.fromEntries(
+        (schema.required ?? []).map((k) => [
+          k,
+          sample(schema.properties[k], k),
+        ]),
+      );
+      if (op === "attendance.scanStudentId") request.studentId = studentId;
+      if (op === "schedules.create") request.weekdays = [1, 3];
+      assert.ok(
+        input.safeParse(request).success,
+        op + " " + input.safeParse(request).error,
+      );
+      const invoke = () => api[domain][operation](request);
+      user = null;
+      await assert.rejects(invoke, { code: "UNAUTHORIZED" }, op);
+      user = { id: "admin", role: "admin", twoFactorEnabled: false };
       await assert.rejects(invoke, { code: "FORBIDDEN" }, op);
-    }
-    for (const role of allowedRoles[op]) {
-      assert.equal(permitted([role], op, new Set(["deny:" + op])), false, op);
+      user = {
+        id: "blocked",
+        role: "admin",
+        twoFactorEnabled: true,
+        banned: true,
+      };
+      await assert.rejects(invoke, { code: "FORBIDDEN" }, op);
+      if (
+        !["me.getProfile", "me.getPermissions", "me.getStudents"].includes(op)
+      ) {
+        user = { id: "unassigned", role: "user" };
+        await assert.rejects(invoke, { code: "FORBIDDEN" }, op);
+      }
+      for (const role of allowedRoles[op]) {
+        assert.equal(permitted([role], op, new Set(["deny:" + op])), false, op);
+      }
     }
   }
 });

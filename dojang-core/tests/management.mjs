@@ -87,6 +87,14 @@ export async function management({
   });
   assert.equal((await first("SELECT count(*) n FROM @guardian_access")).n, 0);
   assert.equal((await parentApi.me.getStudents({})).items.length, 0);
+  const blank = await admin.medical.get({ studentId });
+  assert.ok(Object.values(blank).every((value) => value === null));
+  await admin.medical.update({
+    studentId,
+    emergencyName: "Primary",
+    emergencyRelationship: null,
+    emergencyPhone: "12345678",
+  });
   await admin.medical.update({
     studentId,
     allergies: "Test allergy",
@@ -96,6 +104,20 @@ export async function management({
   assert.equal(
     (await admin.medical.get({ studentId })).allergies,
     "Test allergy",
+  );
+  assert.equal(
+    (
+      await first(
+        "SELECT emergency_name FROM @medical JOIN @registration USING(person_id) WHERE student_id=?",
+        studentId,
+      )
+    ).emergency_name,
+    "Primary",
+  );
+  assert.equal(
+    (await admin.medical.getEmergencySummary({ studentId, classId })).items
+      .length,
+    2,
   );
   const emergency = (
     await admin.medical.getEmergencySummary({ studentId, classId })

@@ -391,6 +391,9 @@ export const personContacts = createTable(
   (t) => [unique().on(t.personId, t.contactId)],
 );
 export const medical = createTable("medical", {
+  emergencyName: text("emergency_name"),
+  emergencyRelationship: text("emergency_relationship"),
+  emergencyPhone: text("emergency_phone"),
   personId: personRef().primaryKey(),
   allergies: text("allergies"),
   conditions: text("conditions"),

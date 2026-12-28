@@ -141,6 +141,13 @@
       "when": 1798420142498,
       "tag": "0019_weekly_days",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798423752849,
+      "tag": "0020_student_safety_defaults",
+      "breakpoints": true
     }
   ]
 }

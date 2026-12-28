@@ -118,7 +118,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     ["page=grupos", "Juvenil avanzado"],
     ["page=clases&day=2040-03-02", "Sin clases para este período."],
     ["page=ajustes", "America/Managua"],
-    ["page=expediente&id=" + first, "Sin ficha registrada."],
+    ["page=expediente&id=" + first, "Editar ficha médica"],
     ["page=cuentas", "operator@example.test"],
     ["page=grados", "Negro · 9.º Dan"],
     ["page=turnos", phone ? "Juvenil avanzado" : "Aún no hay registros."],
@@ -490,7 +490,25 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await recordName.waitFor();
   await page.getByRole("heading", { name: "Ficha médica" }).waitFor();
   await page.getByRole("heading", { name: "Emergencias" }).waitFor();
-  await page.getByText("Sin ficha registrada.").waitFor();
+  await page.getByText("Editar ficha médica").waitFor();
+  await click("Editar contacto de emergencia");
+  const emergencyForm = page.getByRole("dialog");
+  await emergencyForm.getByLabel("Nombre").fill("Contacto de prueba");
+  await emergencyForm.getByLabel("Teléfono").fill("88880000");
+  await click("Guardar");
+  await page
+    .locator(".record-safety")
+    .getByText("Contacto de prueba")
+    .waitFor();
+  await click("Editar contacto de emergencia");
+  await emergencyForm.getByLabel("Nombre").fill("");
+  await emergencyForm.getByLabel("Teléfono").fill("");
+  await click("Guardar");
+  await emergencyForm.waitFor({ state: "hidden" });
+  await page
+    .locator(".record-safety")
+    .getByText("Contacto de prueba")
+    .waitFor({ state: "hidden" });
   assert.equal(new URL(page.url()).searchParams.get("page"), "expediente");
   if (process.env.PORTAL_SHOTS)
     await page

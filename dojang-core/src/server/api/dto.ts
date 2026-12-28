@@ -79,11 +79,14 @@ export const contact = group.extend({
     emergency: flag,
   }),
   medical = z.object({
+    emergencyName: optionalText,
+    emergencyRelationship: optionalText,
+    emergencyPhone: optionalText,
     allergies: optionalText,
     instructions: optionalText,
     conditions: optionalText,
   }),
-  emergency = medical.omit({ conditions: true }).extend({
+  emergency = medical.pick({ allergies: true, instructions: true }).extend({
     contactName: optionalText,
     phone: optionalText,
     relationship: optionalText,

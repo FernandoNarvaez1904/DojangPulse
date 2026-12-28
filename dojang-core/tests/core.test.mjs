@@ -447,6 +447,25 @@ test("school upgrade preserves records and assigns stable random school IDs", as
   for (const file of readdirSync("migrations")
     .filter((f) => f.endsWith(".sql") && f >= "0006")
     .sort()) {
+    if (file.startsWith("0020_")) {
+      await run(
+        `INSERT INTO "dojang-core_medical"(person_id,allergies) VALUES(2,'Test')`,
+      );
+      await migrate(file);
+      assert.deepEqual(
+        await run(
+          `SELECT allergies FROM "dojang-core_medical" WHERE person_id=2`,
+        ),
+        [{ allergies: "Test" }],
+      );
+      assert.deepEqual(
+        await run(
+          `SELECT id FROM "dojang-core_persons" WHERE id NOT IN (SELECT person_id FROM "dojang-core_medical")`,
+        ),
+        [],
+      );
+      continue;
+    }
     if (file.startsWith("0018_")) {
       await run(
         `INSERT INTO "dojang-core_examination"(public_id,name,date) VALUES('legacy','Legacy','2025-02-01')`,
