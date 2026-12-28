@@ -278,7 +278,10 @@ function Details(props: { studentId: string; close: () => void }) {
       )}
       <div className={expanded ? "file-summary" : ""}>
         <div className="record-name">
-          <Avatar name={full(p)} />
+          <Avatar
+            name={full(p)}
+            image={can("students.get") ? "/files/photo/" + studentId : null}
+          />
           <div>
             <h2>{full(p)}</h2>
             <code>{studentId}</code>
@@ -791,6 +794,7 @@ function Directory() {
                 <Row
                   key={r.studentId}
                   avatar={full(r)}
+                  avatarImage={can("students.get") ? r.photoUrl : null}
                   title={
                     <span className="student-name">
                       <span>{full(r)}</span>

@@ -39,6 +39,20 @@ export async function management({
     (await student.me.getPermissions({})).operations.includes("students.get"),
   );
   assert.ok((await student.me.getSchedule({ studentId })).items.length);
+  const entry = async () =>
+    (await admin.students.list({ search: studentId })).items[0];
+  assert.equal((await entry()).photoUrl, null);
+  const setPhoto = (key) =>
+    sql(
+      "UPDATE @persons SET photo_key=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?)",
+      key,
+      studentId,
+    );
+  await setPhoto("private/test.jpg");
+  const portrait = await entry();
+  assert.equal(portrait.photoUrl, "/files/photo/" + studentId);
+  assert.ok(!JSON.stringify(portrait).includes("private/test.jpg"));
+  await setPhoto(null);
   const full = await admin.students.getProfile({ studentId });
   assert.equal(full.rankName, "Blanco Avanzado · 9.º Gup");
   assert.equal(full.groups[0].id, group.id);

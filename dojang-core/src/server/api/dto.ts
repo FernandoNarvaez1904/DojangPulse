@@ -50,6 +50,7 @@ export const group = created.extend({ name: text }),
     address: optionalText,
   });
 export const directoryStudent = summary.extend({
+  photoUrl: optionalText.optional(),
   rankName: optionalText,
   groupNames: optionalText,
 });

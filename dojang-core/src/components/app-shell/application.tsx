@@ -100,6 +100,7 @@ const sessionSchema = z.object({
   user: z.object({
     id: z.string(),
     name: z.string(),
+    image: z.string().nullish(),
     role: z.string().nullish(),
     twoFactorEnabled: z.boolean().optional(),
   }),
@@ -556,7 +557,8 @@ function Account(props: AuthProps) {
               onClick={() => setMenu(true)}
             >
               <b className="sr-only">Mi cuenta</b>
-              <Avatar profile name={user.name} /> <span>{user.name}</span>
+              <Avatar profile name={user.name} image={user.image} />{" "}
+              <span>{user.name}</span>
               <ChevronDown size={16} />
             </Button>
           </div>

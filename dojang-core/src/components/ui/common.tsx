@@ -17,7 +17,7 @@ import {
   DialogTitle,
   DialogClose,
 } from "./dialog";
-import { Avatar as AvatarRoot, AvatarFallback } from "./avatar";
+import { Avatar as AvatarRoot, AvatarImage, AvatarFallback } from "./avatar";
 import { Badge } from "./badge";
 import { Alert } from "./alert";
 import { Loading, type Shape } from "./loading";
@@ -43,6 +43,7 @@ type RowProps = {
   end?: ReactNode;
   onClick?: (button: HTMLButtonElement) => void;
   avatar?: string;
+  avatarImage?: string | null;
   onIntent?: () => void;
 };
 type HeadingProps = {
@@ -57,9 +58,17 @@ const avatarColors = [
   "bg-[#efebfc] text-[#614898]",
   "bg-[#fbecdf] text-[#88481e]",
 ];
-export function Avatar(props: { name: string; profile?: boolean }) {
+export function Avatar(props: {
+  name: string;
+  image?: string | null;
+  profile?: boolean;
+}) {
   return (
     <AvatarRoot aria-hidden={!props.profile} className="size-9">
+      {props.image &&
+        /^\/files\/photo\/JDK-[0-9A-HJKMNP-TV-Z]{8}$/.test(props.image) && (
+          <AvatarImage loading="lazy" alt="" src={props.image} />
+        )}
       <AvatarFallback
         className={
           props.profile
@@ -102,7 +111,7 @@ export function Heading(props: HeadingProps) {
 export function Row(props: RowProps) {
   const content = (
     <>
-      {props.avatar && <Avatar name={props.avatar} />}
+      {props.avatar && <Avatar name={props.avatar} image={props.avatarImage} />}
       <span className="flex-1 min-w-0">
         <strong>{props.title}</strong>
         {props.detail && <small>{props.detail}</small>}

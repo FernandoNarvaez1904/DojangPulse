@@ -24,8 +24,11 @@ export async function loadPortal() {
       !current.user.twoFactorEnabled)
   )
     throw redirect({ to: "/" });
-  const { id, name } = current.user;
-  const session = { user: { id, name }, session: { id: current.session.id } };
+  const { id, name, image } = current.user;
+  const session = {
+    user: { id, name, image },
+    session: { id: current.session.id },
+  };
   const client = createRouterClient(createRouter(db, auth, config), {
     context: { headers: request.headers },
   });
