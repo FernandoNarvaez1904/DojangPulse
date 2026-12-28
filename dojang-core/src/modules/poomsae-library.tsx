@@ -1,5 +1,11 @@
-import { ChevronLeft, ChevronRight, ExternalLink } from "lucide-react";
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+} from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { PoomsaeLevels } from "./poomsae";
 import { useView } from "../lib/navigation";
 
 const forms = [
@@ -202,6 +208,34 @@ const collections = [
 
 export function PoomsaeLibrary() {
   const { id, go } = useView();
+  const back = (
+    <Button
+      variant="link"
+      size="inline"
+      className="justify-self-start"
+      onClick={() => go("poomsae")}
+    >
+      <ChevronLeft size={16} />
+      Todos los poomsae
+    </Button>
+  );
+  if (id === "niveles")
+    return (
+      <article className="mx-auto grid w-full max-w-3xl gap-4 pb-6">
+        {back}
+        <h2 className="text-2xl font-bold tracking-tight">
+          Niveles de poomsae
+        </h2>
+        <p className="leading-relaxed">
+          El instructor evalúa cada forma del 0 al 10. El nivel 8 indica que ya
+          puedes ejecutarla completa con errores menores. El examen de ascenso
+          se califica por separado.
+        </p>
+        <div className="rounded-xl border bg-background">
+          <PoomsaeLevels />
+        </div>
+      </article>
+    );
   const form = forms.find((item) => item.id === id);
   if (form) {
     const collection = collections.find((group) => group.items.includes(form));
@@ -210,15 +244,7 @@ export function PoomsaeLibrary() {
         key={form.id}
         className="mx-auto grid w-full max-w-3xl gap-5 pb-6"
       >
-        <Button
-          variant="link"
-          size="inline"
-          className="justify-self-start"
-          onClick={() => go("poomsae")}
-        >
-          <ChevronLeft size={16} />
-          Todos los poomsae
-        </Button>
+        {back}
         <header className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm text-muted-foreground">{collection?.title}</p>
@@ -261,6 +287,15 @@ export function PoomsaeLibrary() {
   }
   return (
     <div className="grid items-start gap-6 lg:grid-cols-2">
+      <Button
+        variant="outline"
+        className="h-auto justify-start gap-3 p-4 text-left lg:col-span-2"
+        onClick={() => go("poomsae", "niveles")}
+      >
+        <BookOpen className="text-primary" size={20} />
+        Niveles de poomsae
+        <ChevronRight className="ml-auto" size={18} />
+      </Button>
       {collections.map(({ title, items }) => (
         <section key={title}>
           <h2 className="mb-3 text-lg font-semibold">{title}</h2>

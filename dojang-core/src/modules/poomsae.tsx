@@ -31,19 +31,27 @@ export function PoomsaeGuide() {
         Niveles de poomsae
         <ChevronDown className="ml-auto group-open:rotate-180" size={18} />
       </summary>
-      <ol start={0} className="divide-y border-t">
-        {levels.map(([name, description], index) => (
-          <li key={name} className="flex items-center gap-3 px-4 py-2 text-sm">
-            <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary font-bold text-primary">
-              {index}
-            </span>
-            <span className="grid flex-1 gap-0.5 md:grid-cols-[10rem_1fr] md:items-center">
-              <strong className="font-semibold">{name}</strong>
-              <span className="text-muted-foreground">{description}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
+      <div className="border-t">
+        <PoomsaeLevels />
+      </div>
     </details>
+  );
+}
+
+export function PoomsaeLevels() {
+  return (
+    <ol start={0} className="divide-y">
+      {levels.map(([name, description], index) => (
+        <li key={name} className="flex items-center gap-3 px-4 py-2 text-sm">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-secondary font-bold text-primary">
+            {index}
+          </span>
+          <span className="grid flex-1 gap-0.5 md:grid-cols-[10rem_1fr] md:items-center">
+            <strong className="font-semibold">{name}</strong>
+            <span className="text-muted-foreground">{description}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
