@@ -755,6 +755,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await weekForm.getByRole("button", { name: "Guardar" }).click();
   const scheduleTable = page.getByRole("table", { name: "Horarios" });
   await scheduleTable.getByText("17:00–18:00").first().waitFor();
+  assert.equal(await scheduleTable.locator("thead th").count(), 5);
+  assert.equal(await scheduleTable.getByText("Generar clases").count(), 0);
   await page.getByLabel("Buscar horario").fill("no-such-group");
   await page.getByText("No se encontraron resultados.").waitFor();
   await page.getByLabel("Buscar horario").fill("Juvenil");

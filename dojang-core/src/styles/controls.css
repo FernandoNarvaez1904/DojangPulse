@@ -705,20 +705,11 @@
   .workspace .schedule-list th:nth-child(3) {
     width: 122px;
   }
-  .workspace .schedule-list th:nth-child(6) {
-    width: 154px;
-  }
 }
 @media (max-width: 767px) {
   .workspace table.schedule-list tbody tr td:nth-child(4) {
     grid-column: 2;
     grid-row: 1;
     padding-left: 0;
-  }
-  .workspace table.schedule-list tbody tr td:nth-child(6) {
-    text-align: left;
-  }
-  .workspace table.schedule-list tbody tr td:nth-child(6) button {
-    padding-inline: 0;
   }
 }

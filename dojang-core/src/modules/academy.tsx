@@ -275,7 +275,6 @@ export default function Academy() {
   const [modal, set] = useState(""),
     [selected, select] = useState({ id: "", name: "" });
   const close = () => set("");
-  const action = useAction();
   const [lookup, setLookup] = useState({ page, text: "" });
   const [debounced, commitLookup] = useState(lookup);
   useEffect(() => {
@@ -553,11 +552,6 @@ export default function Academy() {
                   {h}
                 </TableHead>
               ))}
-              {can("schedules.generate") && (
-                <TableHead scope="col" className="text-right">
-                  Acciones
-                </TableHead>
-              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -584,21 +578,6 @@ export default function Academy() {
                     ? fmt.date(r.startsOn) + " – " + fmt.date(r.endsOn)
                     : "Desde " + fmt.date(r.startsOn)}
                 </TableCell>
-                {can("schedules.generate") && (
-                  <TableCell className="text-right">
-                    <Button
-                      variant="link"
-                      busy={action.busy}
-                      onClick={() =>
-                        void action.run(async () => {
-                          await rpc.schedules.generate({ id: r.id });
-                        }, "Clases generadas")
-                      }
-                    >
-                      Generar clases
-                    </Button>
-                  </TableCell>
-                )}
               </TableRow>
             ))}
           </TableBody>
