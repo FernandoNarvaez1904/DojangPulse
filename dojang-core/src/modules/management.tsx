@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ChartNoAxesColumn, Mail } from "lucide-react";
 import { Loading } from "../components/ui/loading";
 import { ConfirmButton } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
@@ -29,10 +38,7 @@ function AccountOptions({ user, close }: { user: Account; close: () => void }) {
     restore: "Restaurar cuenta",
     suspend: "Suspender cuenta",
     revokeSessions: "Cerrar todas las sesiones",
-    grantPermission: "Otorgar permiso",
-    revokePermission: "Revocar permiso",
   } as const;
-  const auth = step === "grantPermission" || step === "revokePermission";
   if (!step)
     return (
       <Modal close={close} title={user.name}>
@@ -46,26 +52,13 @@ function AccountOptions({ user, close }: { user: Account; close: () => void }) {
           ))}
       </Modal>
     );
-  const fields: Field[] = [];
-  if (auth)
-    fields.push({
-      name: "permission",
-      label: "Permiso",
-      options: [["promotions.approve", "Aprobar ascensos"]],
-    });
   return (
     <EditForm
       title={actions[step as keyof typeof actions]}
-      fields={[...fields, reason]}
+      fields={[reason]}
       close={close}
       submit={async (v) => {
-        if (step === "grantPermission" || step === "revokePermission")
-          await rpc.accounts[step]({
-            userId: user.id,
-            permission: v.permission as "promotions.approve",
-            reason: v.reason!,
-          });
-        else if (
+        if (
           step === "restore" ||
           step === "suspend" ||
           step === "revokeSessions"
@@ -120,7 +113,7 @@ function Accounts() {
         </div>
         <State query={invites} shape="rows" count={2} />
         {invites.data && !invites.items.length && (
-          <Empty>No hay invitaciones.</Empty>
+          <Empty icon={Mail}>No hay invitaciones.</Empty>
         )}
         {invites.items.map((i) => (
           <div key={i.id}>
@@ -165,33 +158,15 @@ function Accounts() {
       {user && <AccountOptions user={user} close={() => set(undefined)} />}
       {invite && (
         <EditForm
-          title="Invitar al personal"
+          title="Invitar administrador"
           button="Verifiqué la identidad · Enviar"
-          fields={[
-            { name: "email", label: "Correo", type: "email" },
-            {
-              name: "role",
-              label: "Rol",
-              options: [
-                ["admin", "Administración"],
-
-                ["coach", "Entrenador"],
-              ],
-            },
-            {
-              name: "id",
-              label: "Código JDK del instructor",
-              showFor: { name: "role", values: ["coach"] },
-              optional: true,
-            },
-          ]}
+          fields={[{ name: "email", label: "Correo", type: "email" }]}
           close={() => show(false)}
           submit={(v) =>
             rpc.accounts.invite({
               email: v.email!,
-              role: v.role as "admin" | "coach",
+              role: "admin",
               verified: true,
-              studentId: v.role === "coach" ? v.id?.toUpperCase() : undefined,
             })
           }
         >
@@ -239,7 +214,12 @@ function Reports() {
         <Alert variant="destructive">Revisa el período seleccionado.</Alert>
       )}
       {q.data && !q.items.length && (
-        <Empty>Sin asistencia en este período.</Empty>
+        <Empty
+          icon={ChartNoAxesColumn}
+          hint="Selecciona otro intervalo de fechas para consultar el informe."
+        >
+          Sin asistencia en este período.
+        </Empty>
       )}
       {!!q.items.length && (
         <>
@@ -259,31 +239,60 @@ function Reports() {
           )}
         </>
       )}
-      {q.items.map((r) => (
-        <div key={r.studentId}>
-          <Row
-            title={full(r)}
-            detail={
-              r.present +
-              " presentes · " +
-              r.absent +
-              " ausentes · " +
-              r.excused +
-              " justificadas"
-            }
-            end={
-              r.attendancePercent === null ? "—" : r.attendancePercent + " %"
-            }
-          />
-          {r.attendancePercent !== null && (
-            <Progress
-              max={100}
-              value={r.attendancePercent}
-              aria-label={full(r)}
-            />
-          )}
-        </div>
-      ))}
+      {q.items.length > 0 && (
+        <Table className="report-table" aria-label="Asistencia por alumno">
+          <TableHeader>
+            <TableRow>
+              {[
+                "Alumno",
+                "Presentes",
+                "Ausentes",
+                "Justificadas",
+                "Asistencia",
+              ].map((label) => (
+                <TableHead scope="col" key={label}>
+                  {label}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {q.items.map((r) => (
+              <TableRow key={r.studentId}>
+                <TableCell>
+                  <strong>{full(r)}</strong>
+                </TableCell>
+                <TableCell>
+                  {r.present}
+                  <span> presentes</span>
+                </TableCell>
+                <TableCell>
+                  {r.absent}
+                  <span> ausentes</span>
+                </TableCell>
+                <TableCell>
+                  {r.excused}
+                  <span> justificadas</span>
+                </TableCell>
+                <TableCell>
+                  {r.attendancePercent === null ? (
+                    "—"
+                  ) : (
+                    <>
+                      <strong>{r.attendancePercent} %</strong>
+                      <Progress
+                        max={100}
+                        value={r.attendancePercent}
+                        aria-label={full(r)}
+                      />
+                    </>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
       <More {...q.more} />
     </div>
   );
@@ -310,31 +319,15 @@ function Settings() {
       </div>
     );
   const fields: Field[] = [
-    { name: "name", label: "Academia" },
+    { name: "name", section: "Datos de la academia", label: "Academia" },
     { name: "address", label: "Dirección" },
     { name: "phone", label: "Teléfono" },
-    { name: "timezone", label: "Zona horaria" },
-    { name: "locale", label: "Idioma y región" },
-    {
-      name: "billingDay",
-      label: "Día de cobro",
-      type: "number",
-      min: 1,
-      max: 31,
-    },
-    { name: "graceDays", label: "Días de gracia", type: "number", max: 90 },
-    {
-      name: "firstMonth",
-      label: "Primer mes",
-      options: [
-        ["full", "Completo"],
-        ["next", "Mes siguiente"],
-        ["prorated", "Proporcional"],
-      ],
-    },
-    { name: "receiptPrefix", label: "Prefijo del recibo" },
+    { name: "timezone", section: "Región", half: true, label: "Zona horaria" },
+    { name: "locale", half: true, label: "Idioma y región" },
     {
       name: "adultAge",
+      section: "Reglas de la academia",
+      half: true,
       label: "Mayoría de edad",
       type: "number",
       min: 1,
@@ -342,6 +335,7 @@ function Settings() {
     },
     {
       name: "correctionHours",
+      half: true,
       label: "Horas para corregir asistencia",
       type: "number",
       max: 720,
@@ -353,16 +347,17 @@ function Settings() {
   }));
   return (
     <div className="reading">
-      <Row title="Moneda" end={s.currency} />
       {values.map((f) => (
-        <Row
-          key={f.name}
-          title={f.label}
-          end={
-            f.options?.find((o) => o[0] === f.initial)?.[1] ??
-            (f.initial || "—")
-          }
-        />
+        <div key={f.name}>
+          {f.section && <h3 className="field-heading">{f.section}</h3>}
+          <Row
+            title={f.label}
+            end={
+              f.options?.find((o) => o[0] === f.initial)?.[1] ??
+              (f.initial || "—")
+            }
+          />
+        </div>
       ))}
       {editButton}
       {edit && (
@@ -379,10 +374,6 @@ function Settings() {
                 phone: v.phone!,
                 timezone: v.timezone!,
                 locale: v.locale!,
-                billingDay: Number(v.billingDay),
-                graceDays: Number(v.graceDays),
-                firstMonth: v.firstMonth as typeof s.firstMonth,
-                receiptPrefix: v.receiptPrefix!,
                 adultAge: Number(v.adultAge),
                 correctionHours: Number(v.correctionHours),
               },

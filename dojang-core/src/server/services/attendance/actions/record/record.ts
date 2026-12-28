@@ -10,6 +10,6 @@ export async function attendanceRecord(
   c: Context,
   i: z.output<typeof attendanceRecordInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   return record(c, await lesson(c, i.classId), [i], "manual");
 }

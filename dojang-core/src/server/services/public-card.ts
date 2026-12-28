@@ -27,7 +27,7 @@ export async function publicCard(db: Database, req: Request) {
           .prepare(
             `SELECT trim(p.firstName) AS given,substr(trim(p.lastName),1,1) AS initial,substr(g.student_id,-4) AS suffix,r.name AS rank
  FROM "dojang-core_persons" p JOIN "dojang-core_registration" g ON g.person_id=p.id JOIN "dojang-core_ranks" r ON r.id=p.currentRank
- WHERE p.card_token=? AND p.archived_at IS NULL AND p.isCoach=0`,
+ WHERE p.card_token=? AND p.archived_at IS NULL`,
           )
           .bind(token)
           .first<{

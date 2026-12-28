@@ -15,16 +15,12 @@ export function list<T extends z.ZodType>(row: T) {
   return z.object({ items: z.array(row), nextCursor: text.nullable() });
 }
 export const settings = schoolInput;
-export const portalContext = schoolInput
-  .pick({
-    name: true,
-    timezone: true,
-    locale: true,
-    currency: true,
-    precision: true,
-    correctionHours: true,
-  })
-  .extend({ coachId: student.nullable() });
+export const portalContext = schoolInput.pick({
+  name: true,
+  timezone: true,
+  locale: true,
+  correctionHours: true,
+});
 export const profile = z.object({
     id: text,
     name: text,
@@ -98,13 +94,11 @@ export const session = created.extend({
     state: text,
   }),
   lesson = session.extend({
-    coachId: student,
     scheduleId: publicId.nullable(),
     reason: optionalText,
   });
 export const namedSession = session.extend({
   groupNames: optionalText,
-  coachName: optionalText,
 });
 const dates = { startsOn: text, endsOn: optionalText },
   timing = z.object({
@@ -117,7 +111,6 @@ const dates = { startsOn: text, endsOn: optionalText },
   });
 export const schedule = timing.extend({
     id: publicId,
-    coachId: student,
     groupId: publicId,
   }),
   enrollment = person.extend({
@@ -205,76 +198,10 @@ const promotionBase = created.extend({
 });
 export const promotion = promotionBase.extend({
     observations: optionalText,
-    coachId: student,
     studentId: student,
     correction: optionalText,
   }),
   myPromotion = promotionBase.extend({ corrected: flag });
-const terms = z.object({
-  ...dates,
-  plan: text,
-  monthlyFeeMinor: num,
-  currency: text,
-  paused: flag,
-});
-export const membership = terms.extend({
-    revision: num,
-    id: publicId,
-    studentId: student,
-  }),
-  term = z.object({
-    membershipId: publicId,
-    period: text,
-    monthlyFeeMinor: num,
-    actor: text,
-  });
-export const generated = created.extend({ amountMinor: num }).nullable(),
-  fee = created.extend({
-    source: text,
-    overdue: flag,
-    membershipId: publicId,
-    period: text,
-    dueOn: text,
-    amountMinor: num,
-    outstanding: num,
-  }),
-  outstanding = fee.extend({
-    studentId: student,
-    currency: text,
-    studentName: optionalText,
-  }),
-  statement = fee.extend({ currency: text }),
-  balance = z.object({ currency: text, outstanding: num }),
-  billing = balance.extend({ fees: num });
-export const posted = z.object({ paymentId: publicId, receiptId: publicId }),
-  recorded = z.object({ recorded: z.literal(true) });
-const transaction = created.extend({
-  amountMinor: num,
-  method: text,
-  reference: optionalText,
-  recordedAt: num,
-});
-export const payment = transaction.extend({ feeId: publicId }),
-  paymentRow = transaction.extend({ period: text }),
-  receiptRow = created.extend({
-    amountMinor: num,
-    recordedAt: num,
-    reversed: num,
-  }),
-  receipt = person.extend({
-    source: text.optional(),
-    school: text,
-    prefix: text,
-    number: text,
-    student: text,
-    currency: text,
-    precision: num,
-    period: text,
-    amount: num,
-    balance: num,
-    method: text,
-    time: num,
-  });
 export const rosterEvent = list(roster).extend({
   revision: z.number().int(),
   state: z.string(),
@@ -296,12 +223,6 @@ export const studentProfile = details.extend({
   rankName: text,
   groups: z.array(group),
   guardians: z.array(guardianContact),
-  memberships: z.array(membership),
-});
-export const assignments = z.object({
-  classId: publicId,
-  groups: z.array(group),
-  instructors: z.array(studentName.extend({ primary: flag })),
 });
 export const invitation = created.extend({
   email: text,
@@ -319,26 +240,10 @@ export const attendanceReport = studentName.extend({
   attendancePercent: z.number().nullable(),
 });
 export const dashboard = z.object({
-  period: text,
-  activeStudents: num,
   upcomingClasses: num,
-  balances: z.array(balance.extend({ overdueMinor: num, revenueMinor: num })),
-});
-export const ledger = z.object({
-  kind: z.enum(["payment", "reversal", "adjustment"]),
-  feeId: publicId,
-  paymentId: publicId.nullable(),
-  receiptId: publicId.nullable(),
-  period: text,
-  currency: text,
-  amountMinor: num,
-  reason: optionalText,
-  method: optionalText,
-  actor: optionalText,
-  recordedAt: num,
+  activeStudents: num,
 });
 export const imported = z.object({ studentIds: z.array(student) });
-export const billingBatch = z.object({ generated: num, skipped: num });
 
 const examBase = group.extend({
   date: z.iso.date(),
@@ -346,7 +251,7 @@ const examBase = group.extend({
   cycle: nullableNumber,
   state: z.enum(["scheduled", "completed", "cancelled"]),
 });
-const examOptions = { revision: num, feeMinor: num, rubric: rubric.nullable() };
+const examOptions = { revision: num, rubric: rubric.nullable() };
 export const exam = examBase.extend(examOptions),
   examSeries = group.extend({
     ...examOptions,
@@ -360,15 +265,9 @@ export const exam = examBase.extend(examOptions),
     minimumCycles: num,
     revision: num,
   }),
-  examRegistration = z.object({ feeId: publicId.nullable() }),
-  examDetail = exam.extend({
-    examiners: z.array(
-      z.object({ coachId: student, firstName: text, lastName: text }),
-    ),
-  }),
+  examDetail = exam,
   examScore = z.object({ score: z.number() }),
   examGrade = examScore.extend({
-    coachId: student,
     scores: z.array(num),
     recordedAt: num,
   });
@@ -383,7 +282,6 @@ const examResult = {
 export const myExam = examBase.extend(examResult),
   examCandidate = studentName.extend({
     ...examResult,
-    feeId: publicId.nullable(),
     gradeCount: num,
   });
 

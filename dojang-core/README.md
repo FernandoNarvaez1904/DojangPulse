@@ -43,15 +43,14 @@ Registration remains closed. An administrator invites each new user.
 
 ## Portal
 
-- Administrators manage students, contacts, groups, classes,
-  memberships, balances and payments. Administrators can also manage staff
-  and change school settings.
-- Coaches see assigned classes and the live roster. They can mark attendance
+- Administrators manage students, contacts, groups, classes, accounts
+  and school settings.
+- Administrators use the live roster to mark attendance
   manually or scan the QR or Code 128 on a student card.
   The roster must be connected before taking attendance. The app never queues
   offline writes.
 - Students and guardians see linked schedules, history, exams, badges and
-  progress. Guardians and adult students can see financial records. Student
+  progress. Student
   cards include the JDK barcode and a public verification QR. Only administrators can download the two-sided PDF.
 - Multi-role users choose a view per sign-in. This choice only affects
   presentation. The server checks the account's combined permissions and
@@ -65,7 +64,7 @@ search parameters preserve the section, selected public record and day.
 
 ### Portal design system
 
-Sign-in and all four portal views share shadcn/ui with Base UI (`base-nova`).
+Sign-in and all three portal views share shadcn/ui with Base UI (`base-nova`).
 Import components from `@/components/ui`. Add a missing primitive with
 `pnpm exec shadcn add <component>` and review its diff to preserve the school
 variants. Keep the semantic colors, font families and radii in
@@ -84,13 +83,12 @@ D1 uses numeric relationships internally. The public contract uses opaque
 string IDs and permanent JDK codes. Read the [v1 migration guide](../docs/api.md)
 before connecting a client.
 
-Drizzle tracks the D1 tables and declares the SQL-managed balance view.
-Disposable D1 tests compare table names, column names and types, and the
-balance view columns after migration. SQL owns triggers and view definitions.
-Review table rebuilds against these objects and existing constraints.
+Drizzle tracks the D1 tables.
+Disposable D1 tests compare table names, columns and types after migration.
+Review table rebuilds against SQL triggers and existing constraints.
 Migration 0006 records the existing operations schema in the Drizzle snapshot
 and adds the attendance feed and its triggers. Migration 0007 adds revision counters for concurrent edits. Apply both before the v1 Worker.
-Migrations 0008 through 0011 add [examinations, cycle credit and milestones](../docs/examinations.md). Apply them before updating the execution, scheduler and application Workers together. The fee uniqueness index now includes the billing source. Older Workers using the original two-column conflict target cannot generate monthly fees after migration 0009.
+Migrations 0008 through 0011 add [examinations, cycle credit and milestones](../docs/examinations.md). Apply them before updating the execution, scheduler and application Workers together.
 Run pnpm db:generate and review SQL. Never rewrite an applied migration.
 Apply in filename order with the Cloudflare CLI. The SQL-only history guard
 migration must precede 0003_operations on existing installations. The

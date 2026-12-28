@@ -6,5 +6,5 @@ export async function classesList(
   i: z.output<typeof classesListInput>,
 ) {
   allow(c);
-  return sessions(c, i, false);
+  return sessions(c, i);
 }

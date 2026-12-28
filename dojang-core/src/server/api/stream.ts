@@ -61,7 +61,7 @@ export async function attendanceStream(
         }
         if (!closed) controller.enqueue(encoder.encode(message));
       } catch {
-        // Session expiry, permission changes and removed assignments end the stream.
+        // Session expiry and permission changes end the stream.
         if (!closed) controller.close();
       }
     },

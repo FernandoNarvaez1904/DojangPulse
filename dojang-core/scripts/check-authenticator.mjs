@@ -12,12 +12,6 @@ export async function checkAuthenticator(db, origin) {
     phone: "12345678",
     timezone: "America/Managua",
     locale: "es-NI",
-    currency: "USD",
-    precision: 2,
-    billingDay: 1,
-    graceDays: 5,
-    firstMonth: "full",
-    receiptPrefix: "JDK",
     adultAge: 18,
     correctionHours: 24,
   };
@@ -45,7 +39,7 @@ export async function checkAuthenticator(db, origin) {
       });
       page.setDefaultTimeout(8500);
       await page.route(
-        /\/((assets|photography|icons)\/[^/]+|manifest\.webmanifest|trazos\.svg|ji-do-kwan\.png)$/,
+        /\/((assets|photography|icons|fonts)\/[^/]+|manifest\.webmanifest|trazos\.svg|ji-do-kwan\.png)$/,
         (route) =>
           route.fulfill({
             path:
@@ -81,6 +75,14 @@ export async function checkAuthenticator(db, origin) {
         await page.locator("main.login input[name=email]").fill(email);
         await fillPassword();
         await page.getByRole("button", { name: "Ingresar" }).click();
+      }
+      if (process.env.PORTAL_SHOTS) {
+        await page.locator("main.login input[name=email]").waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        await page.screenshot({
+          path:
+            ".cloudflare/frontend/login-" + (phone ? "phone" : "wide") + ".png",
+        });
       }
       await login();
       async function screen(text) {
@@ -239,7 +241,7 @@ export async function checkAuthenticator(db, origin) {
       await page.locator("main.login input[name=email]").waitFor();
       console.log(
         engine.name(),
-        "Invitation, authenticator QR, recovery, sign-in, four portal views, attendance, cards and sign-out passed",
+        "Invitation, authenticator QR, recovery, sign-in, three portal views, attendance, cards and sign-out passed",
       );
     } finally {
       await browser.close();

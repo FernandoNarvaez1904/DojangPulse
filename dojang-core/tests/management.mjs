@@ -1,43 +1,31 @@
-import { Temporal } from "@js-temporal/polyfill";
 import assert from "node:assert/strict";
 export async function management({
   admin,
 
   student,
-  coach,
   api,
   sql,
   studentId,
-  teacher,
   group,
   next,
   profile,
-  member,
-  part,
   schedule,
   contact,
   req,
   classId,
   parentApi,
 }) {
+  assert.equal(
+    (await student.me.getPortalContext({})).timezone,
+    "America/Managua",
+  );
   const reason = "Test correction";
   const first = async (q, ...params) => (await sql(q, ...params)).results[0];
 
   const read = async (domain, id) => (await admin[domain].get({ id })).revision;
-  // The same class must be discoverable from the signed-in coach without a supplied actor.
-  assert.ok(
-    (await coach.me.getClasses({})).items.some((x) => x.id === classId),
-  );
-  assert.equal((await api("coach", "other").me.getClasses({})).items.length, 0);
-  assert.ok(
-    (await coach.instructors.getSchedule({ coachId: teacher })).items.length,
-  );
-  assert.ok((await admin.instructors.list({})).items.length);
   assert.ok(
     (await admin.classes.list({ state: "completed" })).items.length >= 2,
   );
-  assert.equal((await coach.me.getPortalContext({})).coachId, teacher);
-  assert.equal((await student.me.getPortalContext({})).coachId, null);
   assert.ok(
     (await student.me.getStudents({})).items.some(
       (item) =>
@@ -45,14 +33,6 @@ export async function management({
         item.rankName === "Blanco Avanzado · 9.º Gup" &&
         !("birthDate" in item),
     ),
-  );
-  const roster = await coach.classes.getAssignments({ classId });
-  assert.equal(roster.groups[0].id, group.id);
-  assert.ok(
-    roster.instructors.some((x) => x.primary && x.studentId === teacher),
-  );
-  await assert.rejects(
-    api("coach", "stranger").classes.getAssignments({ classId }),
   );
   assert.equal((await student.me.getProfile({})).id, "student");
   assert.ok(
@@ -62,7 +42,6 @@ export async function management({
   const full = await admin.students.getProfile({ studentId });
   assert.equal(full.rankName, "Blanco Avanzado · 9.º Gup");
   assert.equal(full.groups[0].id, group.id);
-  assert.equal(full.memberships[0].studentId, studentId);
   assert.equal(full.guardians[0].id, contact.id);
   await assert.rejects(student.students.getProfile({ studentId }));
   assert.ok(
@@ -95,7 +74,7 @@ export async function management({
     "Test allergy",
   );
   const emergency = (
-    await coach.medical.getEmergencySummary({ studentId, classId })
+    await admin.medical.getEmergencySummary({ studentId, classId })
   ).items[0];
   assert.equal(emergency.instructions, "Sample only");
   assert.ok(!("conditions" in emergency));
@@ -112,100 +91,9 @@ export async function management({
       endDate: "2026-01-01",
     }),
   );
-  const school = await admin.settings.get({});
-  const ledger = await admin.billing.getTransactions({ studentId });
-  assert.ok(
-    ledger.items.some((x) => x.kind === "payment" && x.amountMinor === 700),
-  );
-  assert.ok(
-    ledger.items.some((x) => x.kind === "reversal" && x.amountMinor === -500),
-  );
-  assert.ok(
-    ledger.items.some((x) => x.kind === "adjustment" && x.amountMinor === -10),
-  );
-  assert.equal(
-    (await admin.billing.getTransactions({ studentId, kind: "reversal" })).items
-      .length,
-    1,
-  );
-  assert.ok((await admin.payments.list({ studentId })).items.length);
-  assert.ok(
-    (await admin.billing.getSummary({ period: "2026-02" })).items.length,
-  );
   const dashboard = await admin.reports.dashboard({});
   assert.ok(dashboard.activeStudents >= 50);
   assert.ok(dashboard.upcomingClasses >= 1);
-  const total = await first(
-    "SELECT sum(amount_minor)-(SELECT sum(amount) FROM @payment_reversal) total FROM @payment",
-  );
-  assert.equal(
-    dashboard.balances.find((r) => r.currency === school.currency).revenueMinor,
-    total.total,
-  );
-  assert.ok(
-    (await admin.fees.getOutstanding({ overdueOnly: true })).items.every(
-      (x) => x.overdue === true,
-    ),
-  );
-  const today = Temporal.Now.plainDateISO(school.timezone);
-  for (const [period, extra] of [
-    ["2098-01", 0],
-    ["2098-02", 1],
-  ]) {
-    const due = today.subtract({ days: school.graceDays + extra }).toString();
-    await sql(
-      "INSERT INTO @fee(membership_id,period,due_on,amount_minor) SELECT id,?,?,100 FROM @membership WHERE public_id=?",
-      period,
-      due,
-      member.id,
-    );
-    const { id } = await first(
-      "SELECT public_id id FROM @fee WHERE period=?",
-      period,
-    );
-    assert.equal((await admin.fees.get({ id })).overdue, extra === 1);
-    const filtered = await admin.fees.getOutstanding({
-      startDate: due,
-      endDate: due,
-      overdueOnly: true,
-    });
-    assert.equal(
-      filtered.items.some((row) => row.id === id),
-      extra === 1,
-    );
-  }
-  const batch = { membershipIds: [member.id, part.id], period: "2026-04" };
-  assert.deepEqual(await admin.fees.generateBulk(batch), {
-    generated: 1,
-    skipped: 1,
-  });
-  assert.equal((await admin.fees.generateBulk(batch)).generated, 0);
-  assert.equal(
-    (await first("SELECT count(*) n FROM @fee WHERE period='2026-04'")).n,
-    1,
-  );
-  assert.ok((await admin.memberships.list({ studentId })).items.length >= 2);
-  await admin.memberships.updateTerms({
-    id: member.id,
-    period: "2099-02",
-    fee: 3500,
-    revision: await read("memberships", member.id),
-  });
-  assert.equal(
-    (await admin.memberships.getHistory({ id: member.id })).items[0]
-      .monthlyFeeMinor,
-    3500,
-  );
-  await admin.memberships.end({ id: member.id, end: "2099-04-30" });
-  assert.equal(
-    (
-      await first(
-        "SELECT ends_on FROM @membership WHERE public_id=?",
-        member.id,
-      )
-    ).ends_on,
-    "2099-04-30",
-  );
   const invite = await admin.accounts.invite({
     email: "retry@example.test",
     role: "admin",
@@ -226,22 +114,22 @@ export async function management({
   await assert.rejects(admin.accounts.resendInvitation({ id: invite.id }));
   await admin.accounts.revokeInvitation({ id: sent.id });
   await sql(
-    "INSERT INTO @user(id,name,email,role) VALUES('operator','Coach','operator@example.test','coach')",
+    "INSERT INTO @user(id,name,email,role) VALUES('operator','Guardian','operator@example.test','guardian')",
   );
-  const change = { userId: "operator", permission: "me.getClasses", reason };
+  const change = { userId: "operator", permission: "me.getStudents", reason };
   await admin.accounts.revokePermission(change);
-  const operator = api("coach", "operator");
-  await assert.rejects(operator.me.getClasses({}), {
+  const operator = api("guardian", "operator");
+  await assert.rejects(operator.me.getStudents({}), {
     code: "FORBIDDEN",
   });
   await admin.accounts.grantPermission(change);
-  await operator.me.getClasses({});
+  await operator.me.getStudents({});
   const account = { id: "operator", reason };
   await admin.accounts.revokeSessions(account);
   await admin.accounts.suspend(account);
   assert.equal((await admin.accounts.get({ id: "operator" })).banned, true);
   await admin.accounts.restore(account);
-  await admin.accounts.revokeRole({ ...account, role: "coach" });
+  await admin.accounts.revokeRole({ ...account, role: "guardian" });
   assert.equal(
     (await first("SELECT role FROM @user WHERE id='operator'")).role,
     "user",
@@ -251,12 +139,10 @@ export async function management({
     students: [
       {
         ...profile,
-        membership: { plan: "Monthly", fee: 1000, start: "2026-01-01" },
         firstName: "Imported A",
       },
       {
         ...profile,
-        membership: { plan: "Monthly", fee: 1000, start: "2026-01-01" },
         firstName: "Imported B",
       },
     ],
@@ -313,25 +199,14 @@ export async function management({
     studentId: x,
   });
   await admin.enrollment.remove({ studentId: y, groupId: other.id });
-  await admin.instructors.activate({ studentId: y });
   const start = Date.now() + 120 * 86400000;
   const future = await admin.classes.create({
-    coachId: teacher,
     groups: [group.id],
     start,
     end: start + 3600000,
   });
-  const assignment = { classId: future.id, coachId: y };
-  await admin.classes.assignInstructor(assignment);
   await admin.classes.assignGroup({ classId: future.id, groupId: other.id });
-  assert.equal(
-    (await admin.classes.getAssignments({ classId: future.id })).instructors
-      .length,
-    2,
-  );
   await admin.classes.removeGroup({ classId: future.id, groupId: other.id });
-  await admin.classes.removeInstructor(assignment);
-  await admin.instructors.deactivate({ studentId: y });
   const moved = {
     classId: future.id,
     start: start + 7200000,
@@ -340,8 +215,8 @@ export async function management({
     revision: 1,
   };
   await admin.classes.reschedule(moved);
-  await assert.rejects(coach.classes.reschedule(moved));
-  await coach.classes.cancel({ classId: future.id, reason });
+  await assert.rejects(student.classes.reschedule(moved));
+  await admin.classes.cancel({ classId: future.id, reason });
   assert.equal(
     (
       await first(

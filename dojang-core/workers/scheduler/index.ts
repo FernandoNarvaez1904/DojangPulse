@@ -20,18 +20,13 @@ export default {
       "UPDATE @invitation SET state='expired' WHERE state='pending' AND expires<=?",
       now,
     ).run();
-    for (const table of ["schedule", "membership"]) {
-      const condition =
-        table === "schedule" ? "archived_at IS NULL" : "paused=0";
-      await stmt(
-        c,
-        `INSERT OR IGNORE INTO @outbox_event(id,kind,payload,created_at) SELECT ?||id,?,json_object('id',id),? FROM @${table} WHERE ${condition}`,
-        table + "-" + hour + "-",
-        table,
-        now,
-      ).run();
-    }
-    // Use the school's new day so completed badge periods are picked up after local midnight.
+    await stmt(
+      c,
+      `INSERT OR IGNORE INTO @outbox_event(id,kind,payload,created_at) SELECT ?||id,?,json_object('id',id),? FROM @schedule WHERE archived_at IS NULL`,
+      "schedule-" + hour + "-",
+      "schedule",
+      now,
+    ).run();
     const school = await stmt(
       c,
       "SELECT json_extract(config,'$.timezone') zone FROM @school_settings",

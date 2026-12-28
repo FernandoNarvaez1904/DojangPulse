@@ -1,4 +1,3 @@
-import { Temporal } from "@js-temporal/polyfill";
 import { ORPCError } from "@orpc/server";
 import { ulid } from "ulid";
 import { z } from "zod";
@@ -105,12 +104,6 @@ export const schoolInput = z.strictObject({
     }
   }),
   locale: name,
-  currency: z.string().regex(/^[A-Z]{3}$/),
-  precision: z.number().int().min(0).max(4),
-  billingDay: z.number().int().min(1).max(31),
-  graceDays: z.number().int().min(0).max(90),
-  firstMonth: z.enum(["full", "next", "prorated"]),
-  receiptPrefix: id,
   adultAge: z.number().int().min(1).max(100),
   correctionHours: z.number().int().min(0).max(720),
   address: name,
@@ -135,16 +128,14 @@ export async function person(c: Context, code: string) {
   );
 }
 export async function lesson(c: Context, key: string) {
-  allow(c, "coach");
+  allow(c);
   return one(
     c,
-    `SELECT s.*, coalesce((SELECT revision FROM @attendance_feed WHERE session_id=s.id),0) AS feed_revision FROM @classSession s WHERE public_id=? AND archived_at IS NULL AND (? OR EXISTS(SELECT 1 FROM @persons p WHERE p.user_id=? AND p.isCoach=1 AND p.archived_at IS NULL AND (p.id=s.coach_id OR p.id IN(SELECT coach_id FROM @classInstructor WHERE session_id=s.id))))`,
+    `SELECT s.*, coalesce((SELECT revision FROM @attendance_feed WHERE session_id=s.id),0) AS feed_revision FROM @classSession s WHERE public_id=? AND archived_at IS NULL`,
     key,
-    Number(isAdmin(c)),
-    c.userId,
   );
 }
-export async function linked(c: Context, code: string, financial = false) {
+export async function linked(c: Context, code: string) {
   const p = await person(c, code);
   if (isAdmin(c)) return p;
   if (
@@ -158,24 +149,6 @@ export async function linked(c: Context, code: string, financial = false) {
   )
     return p;
   if (!c.roles.includes("student")) fail("FORBIDDEN");
-  const self = await one(
-    c,
-    "SELECT birthDate FROM @persons WHERE user_id=? AND id=?",
-    c.userId,
-    p,
-  );
-  if (financial) {
-    const s = await settings(c);
-
-    if (
-      Temporal.PlainDate.compare(
-        Temporal.Now.plainDateISO(s.timezone),
-        Temporal.PlainDate.from(String(self.birthDate)).add({
-          years: s.adultAge,
-        }),
-      ) < 0
-    )
-      fail("FORBIDDEN");
-  }
+  await one(c, "SELECT 1 FROM @persons WHERE user_id=? AND id=?", c.userId, p);
   return p;
 }

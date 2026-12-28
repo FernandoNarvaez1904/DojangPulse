@@ -29,8 +29,7 @@ export type Shape =
   | "card"
   | "agenda"
   | "roster"
-  | "ledger"
-  | "balance"
+  | "summaryRow"
   | "chart"
   | "exam"
   | "home"
@@ -58,7 +57,7 @@ function Rows({ shape, count }: { shape: Shape; count: number }) {
           {person && <Skeleton className="size-[38px] shrink-0 rounded-full" />}
           {shape === "belt" && <Skeleton className="h-4 w-12" />}
           {shape === "agenda" && <Skeleton className="h-5 w-14" />}
-          {shape === "settings" || shape === "balance" ? (
+          {shape === "settings" || shape === "summaryRow" ? (
             <>
               <Skeleton className="h-4 w-1/3" />
               <Skeleton className="ml-auto h-4 w-1/4" />
@@ -74,7 +73,6 @@ function Rows({ shape, count }: { shape: Shape; count: number }) {
               ))}
             </div>
           )}
-          {shape === "ledger" && <Skeleton className="h-5 w-20" />}
           {(shape === "directory" || shape === "people") && (
             <Skeleton className="size-3" />
           )}
@@ -94,7 +92,7 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
         </div>
       );
     case "select":
-      return <Skeleton className="h-12 w-full" />;
+      return <Skeleton className="h-11 w-full" />;
     case "connection":
       return <Skeleton className="h-5 w-2/3 my-3" />;
     case "fields":
@@ -103,10 +101,10 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
           {Array.from({ length: count }, (_, i) => (
             <div key={i} className="grid gap-2">
               <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-12" />
+              <Skeleton className="h-11" />
             </div>
           ))}
-          <Skeleton className="h-12" />
+          <Skeleton className="h-11" />
         </div>
       );
     case "settings":
@@ -124,10 +122,10 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
               <Skeleton className="size-16 rounded-full" />
               <Lines />
             </div>
-            <Rows shape="balance" count={3} />
+            <Rows shape="summaryRow" count={shape === "record" ? 2 : 3} />
             <div className="stack">
-              <Skeleton className="h-12 flex-auto" />
-              <Skeleton className="h-12 flex-auto" />
+              {shape === "summary" && <Skeleton className="h-11 flex-auto" />}
+              <Skeleton className="h-11 flex-auto" />
             </div>
           </div>
           {shape === "record" && (
@@ -135,7 +133,7 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
               {[4, 3, 3, 2].map((n, i) => (
                 <section key={i}>
                   <Skeleton className="h-5 w-36 mb-3" />
-                  <Rows shape="balance" count={n} />
+                  <Rows shape="summaryRow" count={n} />
                 </section>
               ))}
             </div>
@@ -154,7 +152,7 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
             <Skeleton className="h-[54px] w-full max-w-[300px]" />
             <Skeleton className="w-32 h-5" />
           </div>
-          <Skeleton className="h-12" />
+          <Skeleton className="h-11" />
         </div>
       );
     case "chart":
@@ -179,7 +177,7 @@ function Layout({ shape, count }: { shape: Shape; count: number }) {
         <div className="split family">
           <div className="stack">
             <Skeleton className="hero bg-border!" />
-            <Skeleton className="h-12" />
+            <Skeleton className="h-11" />
           </div>
           <div>
             <Rows shape="rows" count={4} />
@@ -245,7 +243,7 @@ export function Loading(props: PlaceholderProps) {
   return (
     <Delayed
       reserve={
-        props.shape === "select" ? <div className="h-12" aria-hidden /> : null
+        props.shape === "select" ? <div className="h-11" aria-hidden /> : null
       }
     >
       <Placeholder {...props} />
@@ -264,7 +262,8 @@ function Placeholder({ shape = "rows", count }: PlaceholderProps) {
         <Layout
           shape={shape}
           count={
-            count ?? (shape === "balance" ? 1 : shape === "directory" ? 3 : 2)
+            count ??
+            (shape === "summaryRow" ? 1 : shape === "directory" ? 3 : 2)
           }
         />
       </div>
@@ -279,11 +278,8 @@ const shapes: Partial<Record<Page, Shape>> = {
   horario: "agenda",
   hoy: "home",
   carne: "card",
-  pagos: "ledger",
-  cobros: "ledger",
   ajustes: "settings",
   grados: "belt",
-  instructores: "people",
   familia: "people",
   cuentas: "people",
   informes: "people",

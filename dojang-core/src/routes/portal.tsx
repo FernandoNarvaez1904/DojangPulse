@@ -4,6 +4,7 @@ import { searchSchema } from "../lib/navigation";
 import { PortalLoading } from "../components/ui/loading";
 import { Application } from "../components/app-shell/application";
 import "../styles/portal.css";
+import "../styles/controls.css";
 export const Route = createFileRoute("/portal")({
   loader: async () => {
     if (import.meta.env.SSR)

@@ -17,7 +17,7 @@ export async function attendanceRecordBulk(
   c: Context,
   i: z.output<typeof attendanceRecordBulkInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   await record(c, await lesson(c, i.classId), i.marks, "manual");
   return { count: i.marks.length };
 }

@@ -29,7 +29,7 @@ export async function accept(
   const hash = await digest(input.token);
   const invite = await one(
     c,
-    "SELECT * FROM @invitation WHERE role IN ('admin','coach','student','guardian') AND state='pending' AND expires>? AND token_hash=?",
+    "SELECT * FROM @invitation WHERE role IN ('admin','student','guardian') AND state='pending' AND expires>? AND token_hash=?",
     Date.now(),
     hash,
   );
@@ -75,15 +75,14 @@ export async function accept(
     ),
     guard(c),
   ];
-  if (role === "student" || role === "coach") {
+  if (role === "student") {
     statements.push(
       stmt(
         c,
-        "UPDATE @persons SET user_id=? WHERE id=? AND archived_at IS NULL AND (user_id IS NULL OR user_id=?) AND (?=0 OR isCoach=1)",
+        "UPDATE @persons SET user_id=? WHERE id=? AND archived_at IS NULL AND (user_id IS NULL OR user_id=?)",
         userId,
         Number(invite.person_id),
         userId,
-        Number(role === "coach"),
       ),
       guard(c),
     );

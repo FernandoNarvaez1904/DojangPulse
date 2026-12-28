@@ -21,7 +21,7 @@ export function createApi(db: Database, config: RuntimeConfig) {
     const path = new URL(request.url).pathname;
     if (path === "/ready" && request.method === "GET") {
       await db.all(
-        sql`select s.revision,s.state, a.revision, r.snapshot, f.revision from "dojang-core_classSession" s, "dojang-core_attendance" a, "dojang-core_receipt" r, "dojang-core_attendance_feed" f limit 0`,
+        sql`select s.revision,s.state, a.revision, f.revision from "dojang-core_classSession" s, "dojang-core_attendance" a, "dojang-core_attendance_feed" f limit 0`,
       );
       return new Response(null);
     }

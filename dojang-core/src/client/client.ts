@@ -18,8 +18,7 @@ export function errorMessage(error: unknown) {
       CONFLICT:
         "El registro cambió o ya existe. Revisa los datos antes de volver a intentar.",
       TOO_MANY_REQUESTS: "Espera unos segundos antes de continuar.",
-      OVERPAYMENT: "El pago excede el saldo pendiente.",
-      CLASS_CONFLICT: "Hay otra clase en ese horario.",
+      CLASS_CONFLICT: "El grupo ya tiene una clase en ese horario.",
       LAST_ADMIN: "No se puede quitar el último administrador.",
     };
     const message =

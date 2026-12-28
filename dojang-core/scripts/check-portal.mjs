@@ -33,19 +33,18 @@ export async function seedPortal(db) {
   const statements = [
     "INSERT INTO @persons(firstName,lastName,currentRank,birthDate) SELECT 'Lucía','López',id,'2012-02-29' FROM @ranks WHERE code='GUP_4'",
     "INSERT INTO @user(id,name,email,role) VALUES('operator','Admin','operator@example.test','admin')",
-    "INSERT INTO @persons(firstName,lastName,currentRank,birthDate,isCoach) VALUES('Carlos','Vega',1,'1990-10-10',1)",
     ...names.map(
-      (n) =>
-        "INSERT INTO @persons(firstName,lastName,currentRank,birthDate) VALUES('" +
+      (n, i) =>
+        "INSERT INTO @persons(id,firstName,lastName,currentRank,birthDate) VALUES(" +
+        (i + 3) +
+        ",'" +
         n.split(" ").join("','") +
         "',1,'2013-06-04')",
     ),
-    "INSERT INTO @membership(public_id,person_id,plan,monthly_fee_minor,currency,starts_on) SELECT initial_membership,id,'Regular',3500,'USD','2025-01-01' FROM @persons WHERE isCoach=0 ORDER BY id",
-    "INSERT INTO @fee(membership_id,period,due_on,amount_minor) VALUES(1,'2025-01','2025-01-01',3500)",
     "INSERT INTO @groups(name) VALUES('Juvenil avanzado'),('Adultos'),('Cintas negras')",
     ...times.map(
       (t, i) =>
-        "INSERT INTO @classSession(coach_id,start_time,end_time,state) VALUES(2," +
+        "INSERT INTO @classSession(start_time,end_time,state) VALUES(" +
         t +
         "," +
         (t + 3600000) +
@@ -54,9 +53,13 @@ export async function seedPortal(db) {
         "')",
     ),
     "INSERT INTO @classSessionGroup(session_id,group_id) SELECT id,id FROM @classSession",
-    "INSERT INTO @personGroup(personId,groupId) SELECT id,1 FROM @persons WHERE isCoach=0",
-    "INSERT INTO @class_roster(session_id,person_id) SELECT 1,id FROM @persons WHERE isCoach=0",
+    "INSERT INTO @personGroup(personId,groupId) SELECT id,1 FROM @persons",
+    "INSERT INTO @class_roster(session_id,person_id) SELECT 1,id FROM @persons",
     "INSERT INTO @attendance(session_id,person_id,status) SELECT 1,id,CASE id WHEN 17 THEN 'absent' WHEN 18 THEN 'excused' ELSE 'present' END FROM @persons WHERE id BETWEEN 3 AND 18",
+    `INSERT INTO @classSession(start_time,end_time,state) VALUES(${day.add({ hours: 8 }).epochMilliseconds},${day.add({ hours: 9 }).epochMilliseconds},'completed')`,
+    "INSERT INTO @classSessionGroup(session_id,group_id) VALUES(4,3)",
+    "INSERT INTO @class_roster(session_id,person_id) SELECT 4,id FROM @persons WHERE id BETWEEN 3 AND 8",
+    "INSERT INTO @attendance(session_id,person_id,status) SELECT 4,id,CASE id WHEN 4 THEN 'absent' WHEN 6 THEN 'excused' ELSE 'present' END FROM @persons WHERE id BETWEEN 3 AND 8",
     "INSERT INTO @contacts(name,phone) VALUES('Ana García','00000000')",
     "INSERT INTO @personContact(person_id,contact_id,relationship,guardian,emergency) VALUES(1,1,'Madre',1,1)",
   ];
@@ -120,6 +123,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     ["page=turnos", "Aún no hay registros."],
   ])
     await serverPage(path, label);
+  await shot(phone ? "directory-phone" : "directory-wide");
   const original = page.viewportSize();
   for (const height of [750, 852, 725]) {
     await page.setViewportSize({ width: 393, height });
@@ -149,26 +153,82 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   // Direct entry on Más starts with a cold directory cache.
   await page.goto(origin + "/portal?page=mas");
   await page.getByRole("heading", { name: "Más", exact: true }).waitFor();
+  await shot(phone ? "more-phone" : "more-wide");
+  // Sample the moving indicator in both directions, including resuming navigation.
+  await page.evaluate(() => {
+    const marker = document.querySelector(".tab-marker");
+    window.tabTravel = [];
+    marker.addEventListener("transitionrun", (event) => {
+      if (event.propertyName !== "transform") return;
+      const animation = marker.getAnimations()[0];
+      if (!animation) return;
+      const travel = {
+        duration: animation.effect.getTiming().duration,
+        frames: [],
+      };
+      window.tabTravel.push(travel);
+      function sample() {
+        const bounds = marker.getBoundingClientRect();
+        travel.frames.push([bounds.left, bounds.top]);
+        if (animation.playState === "running") requestAnimationFrame(sample);
+      }
+      sample();
+    });
+  });
   const releaseClasses = await hold("**/rpc/v1/classes/list");
   try {
     await click("Clases");
     await checkHome("Clases");
     await page.locator('[data-loading="agenda"]').waitFor();
     assert.ok(await page.getByLabel("Fecha", { exact: true }).isEnabled());
+    await page.waitForFunction(
+      () =>
+        window.tabTravel.length === 1 &&
+        !document.querySelector(".tab-marker").getAnimations().length,
+    );
     await click("Más");
     await checkHome("Más");
   } finally {
     releaseClasses();
   }
+  await page.waitForFunction(
+    () =>
+      window.tabTravel.length >= 2 &&
+      !document.querySelector(".tab-marker").getAnimations().length,
+  );
+  const travel = await page.evaluate(() => window.tabTravel);
+  const axis = phone ? 0 : 1;
+  const distance = (t) => t.frames.at(-1)[axis] - t.frames[0][axis];
+  assert.ok(distance(travel[0]) < 0 && distance(travel[1]) > 0);
+  assert.ok(travel.every((t) => t.duration > 0 && t.duration <= 300));
+  console.log(
+    "Tab travel",
+    phone ? "phone" : "desktop",
+    travel.map((t) => t.frames.length),
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const releaseDirectory = await hold("**/rpc/v1/students/list");
   try {
     await click("Alumnos");
     await checkHome("Alumnos");
     assert.ok(
+      await page.evaluate(() =>
+        [".page-body", ".tab-marker"].every(
+          (selector) =>
+            !document.querySelector(selector).getAnimations().length,
+        ),
+      ),
+    );
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    assert.ok(
       await page.getByRole("button", { name: "Nuevo alumno" }).isEnabled(),
     );
     assert.ok(await page.getByLabel("Buscar alumno").isEditable());
-    assert.ok(await page.getByRole("button", { name: "Filtros" }).isEnabled());
+    assert.ok(
+      await page
+        .getByRole("button", { name: "Ordenar por apellido" })
+        .isEnabled(),
+    );
     await page.locator('[data-loading="directory"]').waitFor();
     assert.equal(
       await page
@@ -225,6 +285,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     "Prueba",
   );
   await dialog.locator('[name="firstName"]').fill("");
+  await dialog.evaluate((el) => (el.scrollTop = 0));
+  await shot(phone ? "enroll-phone" : "enroll-wide");
   await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   await click("Más");
@@ -246,6 +308,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   );
   await click("Más");
   await click("Exámenes");
+  await shot(phone ? "exams-phone" : "exams-wide");
   await click("Ciclos por grado");
   await page
     .getByText("Rojo Avanzado · 1.º Gup → Rojo y negro · 1.º Poom")
@@ -318,16 +381,25 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     await page.locator(".calendar").getByText("Juvenil avanzado").waitFor();
   }
   await click("Alumnos");
-  await click("Filtros");
-  const archived = page.getByRole("checkbox", { name: "Archivados" });
-  await page.getByText("Archivados", { exact: true }).click();
-  assert.equal(await archived.isChecked(), true);
+  const archived = page.getByRole("button", {
+    name: "Archivados",
+    exact: true,
+  });
   await archived.click();
-  assert.equal(await archived.isChecked(), false);
-  await click("Filtros");
+  assert.equal(await archived.getAttribute("aria-pressed"), "true");
+  await click("Activos");
+  assert.equal(await archived.getAttribute("aria-pressed"), "false");
   await page.getByLabel("Buscar alumno").fill("ZZZ-no-result");
   await page.getByText("No se encontraron alumnos.", { exact: true }).waitFor();
   assert.equal(await page.locator("[data-loading]").count(), 0);
+  if (process.env.PORTAL_SHOTS)
+    await page
+      .locator("[data-sonner-toast]")
+      .first()
+      .waitFor({ state: "hidden" });
+  await shot(phone ? "empty-phone" : "empty-wide");
+  await click("Limpiar búsqueda");
+  assert.equal(await page.getByLabel("Buscar alumno").inputValue(), "");
   const lookup = page.waitForResponse(
     (r) =>
       r.url().endsWith("/students/list") &&
@@ -349,6 +421,14 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await page.getByText("Vista rápida").waitFor();
   await page.getByText("Ana García").waitFor();
   await shot(phone ? "student-phone" : "students");
+  if (phone) {
+    await click("Cerrar ficha");
+    const entry = page.getByRole("button", { name: /Lucía López/ }).first();
+    await entry.waitFor();
+    assert.ok(await entry.evaluate((node) => node === document.activeElement));
+    assert.equal(await page.getByLabel("Buscar alumno").inputValue(), "López");
+    await entry.click();
+  }
   await click("Abrir expediente");
   await page.getByRole("heading", { name: "Ficha médica" }).waitFor();
   await page.getByRole("heading", { name: "Emergencias" }).waitFor();
@@ -365,35 +445,33 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .getByRole("img", { name: "Código de barras" })
     .evaluate((img) => img.decode());
   await click("Cerrar");
-  await click("Registrar pago");
-  await click("Cobrar");
-  const amount = page.getByLabel("Monto en USD");
-  await amount.fill("100");
-  assert.ok(
-    await page.getByRole("button", { name: "Revisar pago" }).isDisabled(),
-  );
-  await amount.fill("5,00");
-  await click("Revisar pago");
-  await shot(phone ? "payment-mobile" : "payment-desktop");
-  await click("Confirmar pago");
-  await page.getByRole("heading", { name: "Pago registrado" }).waitFor();
-  await click("Listo");
-  assert.equal(
-    (
-      await db
-        .prepare('SELECT sum(amount_minor) n FROM "dojang-core_payment"')
-        .first()
-    ).n,
-    phone ? 1000 : 500,
-  );
+  await click("Más");
+  await click("Informes");
+  const report = page.getByRole("table", { name: "Asistencia por alumno" });
+  await report.waitFor();
+  assert.equal(await report.locator("tbody tr").count(), 6);
+  if (process.env.PORTAL_SHOTS)
+    await page
+      .locator("[data-sonner-toast]")
+      .first()
+      .waitFor({ state: "hidden" });
+  await shot(phone ? "report-phone" : "report-wide");
+  await click("Gráfico de asistencia");
+  await page.locator(".recharts-surface").first().waitFor();
+  await click("Más");
+  await click("Configuración");
+  await page
+    .locator(".reading .line")
+    .filter({ hasText: "America/Managua" })
+    .waitFor();
+  await shot(phone ? "settings-phone" : "settings-wide");
   await sql(
-    "UPDATE @user SET role='coach,guardian', name='Carlos Vega' WHERE id=?",
+    "UPDATE @user SET role='student,guardian', name='Carlos Vega' WHERE id=?",
     id,
   ).run();
-  await sql("UPDATE @persons SET user_id=? WHERE id=2", id).run();
   await sql("INSERT INTO @guardian_access VALUES(?,1,1)", id).run();
   for (const [view, label] of [
-    ["coach", "Clases"],
+    ["admin", "Alumnos"],
     ["guardian", "Ver carné"],
   ]) {
     await sql("UPDATE @user SET role=? WHERE id=?", view, id).run();
@@ -403,7 +481,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
       "",
     );
     assert.ok(text.includes(label), view + " SSR missing");
-    assert.ok(!text.includes("Camila Castillo"));
+    if (view === "guardian") assert.ok(!text.includes("Camila Castillo"));
     if (view === "guardian") {
       const card = await serverPage("page=carne", "Código de barras");
       assert.ok(!card.includes("Camila Castillo"));
@@ -414,7 +492,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
       );
     }
   }
-  await sql("UPDATE @user SET role='coach,guardian' WHERE id=?", id).run();
+  await sql("UPDATE @persons SET user_id=? WHERE id=1", id).run();
+  await sql("UPDATE @user SET role='student,guardian' WHERE id=?", id).run();
   await page.goto(origin + "/portal");
   await page
     .getByRole("button", { name: "Responsable", exact: true })
@@ -466,8 +545,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     403,
   );
   await shot(phone ? "digital-mobile" : "digital-desktop");
-  await click("Mi cuenta");
-  await click("Entrenador");
+  await sql("UPDATE @user SET role='admin' WHERE id=?", id).run();
+  await page.goto(origin + "/portal?page=clases");
   await checkHome("Clases");
   const sizes = phone
     ? [
@@ -486,13 +565,14 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
     await page.getByText("Juvenil avanzado", { exact: true }).first().waitFor();
-    await shot("coach-" + width);
+    await shot("classes-" + width);
   }
   const audit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   await page.getByText("Juvenil avanzado", { exact: true }).first().click();
   await page.locator(".mark-buttons").first().waitFor();
+  await shot(phone ? "roster-phone" : "roster-wide");
   const present = page
     .locator(".mark-buttons")
     .first()
@@ -512,7 +592,9 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   assert.equal(
     (
       await db
-        .prepare('SELECT count(*) n FROM "dojang-core_attendance"')
+        .prepare(
+          'SELECT count(*) n FROM "dojang-core_attendance" WHERE session_id=1',
+        )
         .first()
     ).n,
     17,
@@ -544,8 +626,13 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   );
   await click("Opciones de Lucía López");
   await click("Expediente · Emergencias");
-  await page.getByText("Ana García", { exact: true }).waitFor();
-  assert.equal(await page.getByText("Ficha médica").count(), 0);
+  await page
+    .locator(".file-emergency")
+    .getByText("Ana García", { exact: true })
+    .waitFor();
+  await page
+    .getByRole("heading", { name: "Ficha médica", exact: true })
+    .waitFor();
   await page
     .locator(".student-file")
     .getByRole("button", { name: "Volver" })

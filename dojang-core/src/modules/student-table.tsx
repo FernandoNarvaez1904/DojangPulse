@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import { Belt } from "../components/ui/belt";
 
 import { Button } from "@/components/ui/button";
@@ -44,23 +45,30 @@ export default function StudentTable(props: TableProps) {
       minSize: 146,
       header: () => (
         <Button variant="plain" onClick={props.sort}>
-          Alumno {props.ascending ? "↑" : "↓"}
+          Alumno{" "}
+          {props.ascending ? (
+            <ArrowUp size={15} aria-hidden />
+          ) : (
+            <ArrowDown size={15} aria-hidden />
+          )}
         </Button>
       ),
       cell: ({ row }) => (
         <Button
           variant="plain"
           className="student-link"
+          aria-pressed={row.id === props.selected}
           onClick={() => props.select(row.original.studentId)}
         >
           <Avatar name={full(row.original)} />
-          {full(row.original)}
+          <span>{full(row.original)}</span>
         </Button>
       ),
     },
     {
       id: "Código",
       size: 146,
+      minSize: 134,
       header: "Código",
       cell: ({ row }) => <code>{row.original.studentId}</code>,
     },
@@ -74,7 +82,12 @@ export default function StudentTable(props: TableProps) {
       id: "Grupo",
       size: 145,
       header: "Grupo",
-      cell: ({ row }) => row.original.groupNames || "—",
+      cell: ({ row }) => (
+        <div className="group-cell">
+          <span>{row.original.groupNames || "Sin grupo"}</span>
+          <ChevronRight size={16} aria-hidden />
+        </div>
+      ),
     },
   ];
   const table = useTable({
@@ -96,6 +109,7 @@ export default function StudentTable(props: TableProps) {
   return (
     <Table
       containerClassName="scroll-table"
+      aria-label="Directorio de alumnos"
       containerRef={scroll}
       className="table-fixed"
       style={{ minWidth: table.getTotalSize() }}
@@ -103,7 +117,18 @@ export default function StudentTable(props: TableProps) {
       <TableHeader>
         <TableRow>
           {table.getHeaderGroups()[0]?.headers.map((h) => (
-            <TableHead key={h.id} style={{ width: h.getSize() }}>
+            <TableHead
+              key={h.id}
+              scope="col"
+              aria-sort={
+                h.column.id === "Alumno"
+                  ? props.ascending
+                    ? "ascending"
+                    : "descending"
+                  : undefined
+              }
+              style={{ width: h.getSize() }}
+            >
               {flexRender(h.column.columnDef.header, h.getContext())}
               <Button
                 variant="plain"
@@ -118,7 +143,7 @@ export default function StudentTable(props: TableProps) {
                   table.setColumnSizing((prev) => ({
                     ...prev,
                     [h.column.id]: Math.max(
-                      100,
+                      h.column.columnDef.minSize ?? 100,
                       h.getSize() + (e.key === "ArrowRight" ? 16 : -16),
                     ),
                   }));
@@ -140,6 +165,13 @@ export default function StudentTable(props: TableProps) {
           return (
             <TableRow
               ref={virtual.measureElement}
+              onClick={(event) => {
+                if (
+                  !(event.target as Element).closest("button") &&
+                  !window.getSelection()?.toString()
+                )
+                  props.select(row.id);
+              }}
               data-index={part.index}
               key={row.id}
               data-state={row.id === props.selected ? "selected" : undefined}

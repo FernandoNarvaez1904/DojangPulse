@@ -32,21 +32,7 @@ export function formats(s: School, now = Date.now()) {
         hour12: true,
         timeZone: s.timezone,
       }).format(n),
-    money: (n: number, currency = s.currency) =>
-      new Intl.NumberFormat(s.locale, {
-        style: "currency",
-        currency,
-        minimumFractionDigits: s.precision,
-        maximumFractionDigits: s.precision,
-      }).format(n / 10 ** s.precision),
   };
-}
-export function toMinor(raw: string, precision: number) {
-  const [whole, fraction = ""] = raw.trim().replace(",", ".").split(".");
-  if (!/^\d+([.,]\d+)?$/.test(raw.trim()) || fraction.length > precision)
-    return NaN;
-  const n = Number(whole + fraction.padEnd(precision, "0"));
-  return Number.isSafeInteger(n) ? n : NaN;
 }
 export function initials(name: string) {
   return name
@@ -72,12 +58,5 @@ export const statusNames: Record<string, string> = {
   revoked: "Revocada",
   accepted: "Aceptada",
   expired: "Vencida",
-  cash: "Efectivo",
-  transfer: "Transferencia",
-  terminal: "Terminal",
-  other: "Otro",
-  payment: "Pago",
-  reversal: "Reversión",
-  adjustment: "Ajuste",
 };
 export const label = (value: string) => statusNames[value] ?? value;

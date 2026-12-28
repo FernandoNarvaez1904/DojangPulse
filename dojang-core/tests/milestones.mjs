@@ -13,9 +13,7 @@ export async function milestones({
   client,
   env,
   execute,
-  teacher,
   group,
-  coach,
 }) {
   const m = admin.milestones;
   const first = async (q, ...args) => (await sql(q, ...args)).results[0];
@@ -28,15 +26,12 @@ export async function milestones({
       .toZonedDateTime({ timeZone: zone, plainTime: "10:00" })
       .epochMilliseconds;
   const p = (await first("SELECT id FROM @persons WHERE user_id='student'")).id;
-  const trainer = (await first("SELECT id FROM @persons WHERE user_id='coach'"))
-    .id;
   const lesson = async (n, status, state = "completed") => {
     const id = (
       await first(
-        "INSERT INTO @classSession(start_time,end_time,coach_id,state) VALUES(?,?,?,?) RETURNING id",
+        "INSERT INTO @classSession(start_time,end_time,state) VALUES(?,?,?) RETURNING id",
         instant(n),
         instant(n) + 3600000,
-        trainer,
         state,
       )
     ).id;
@@ -136,7 +131,7 @@ export async function milestones({
     requirementId: repetitions.id,
   });
   await sql(
-    "INSERT INTO @progress_history(person_id,requirement_id,level,actor,recorded_at) SELECT ?,id,12,'coach',? FROM @rankRequirement WHERE public_id=?",
+    "INSERT INTO @progress_history(person_id,requirement_id,level,actor,recorded_at) SELECT ?,id,12,'admin',? FROM @rankRequirement WHERE public_id=?",
     p,
     instant(8),
     repetitions.id,
@@ -150,7 +145,7 @@ export async function milestones({
     target: 3,
   });
   await sql(
-    "INSERT INTO @progress_history(person_id,requirement_id,level,actor,recorded_at) SELECT ?,id,4,'coach',? FROM @rankRequirement WHERE public_id=?",
+    "INSERT INTO @progress_history(person_id,requirement_id,level,actor,recorded_at) SELECT ?,id,4,'admin',? FROM @rankRequirement WHERE public_id=?",
     p,
     instant(12),
     req.id,
@@ -238,15 +233,14 @@ export async function milestones({
     reason: "Teamwork",
   };
   await assert.rejects(m.evaluate({ milestoneId: manual, periodEnd: day(1) }));
-  await assert.rejects(api("coach", "unknown").milestones.award(grant));
+  await assert.rejects(api("student", "unknown").milestones.award(grant));
   const start = Date.now() + 120 * 86400000;
   await admin.classes.create({
-    coachId: teacher,
     start,
     end: start + 3600000,
     groups: [group.id],
   });
-  assert.equal((await coach.milestones.award(grant)).count, 1);
+  assert.equal((await admin.milestones.award(grant)).count, 1);
   const badges = await student.milestones.listBadges({ studentId });
   assert.equal(badges.items.filter((x) => x.milestoneId === perfect).length, 2);
   const badge = badges.items.find((x) => x.milestoneId === manual);

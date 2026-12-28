@@ -10,7 +10,7 @@ import {
   name,
 } from "../../../core";
 import { publicId } from "../../../identity";
-import { notice, voidCharges } from "../../../exam";
+import { notice } from "../../../exam";
 import { openExam } from "../../../exam-calendar";
 export const examinationsWithdrawInput = z.strictObject({
   examId: publicId,
@@ -29,7 +29,6 @@ export async function examinationsWithdraw(
     i.examId,
     [
       openExam(c, i.examId),
-      ...voidCharges(c, i.examId, i.reason, p),
       notice(c, i.examId, "withdrawn", p),
       stmt(
         c,

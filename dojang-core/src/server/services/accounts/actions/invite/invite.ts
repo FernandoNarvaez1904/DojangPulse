@@ -15,7 +15,7 @@ import {
 import { inviteToken } from "../../../invitations";
 export const accountsInviteInput = z.strictObject({
   email: z.email().toLowerCase(),
-  role: z.enum(["admin", "coach", "student", "guardian"]),
+  role: z.enum(["admin", "student", "guardian"]),
   studentId: student.optional(),
   contactId: publicId.optional(),
   verified: z.literal(true),
@@ -36,8 +36,7 @@ export async function accountsInvite(
   const key = ulid(),
     token = await inviteToken(c.config.INVITATION_SECRET, key);
   const p = i.studentId ? await person(c, i.studentId) : null;
-  if (["guardian", "student", "coach"].includes(i.role) && !p)
-    fail("BAD_REQUEST");
+  if (["guardian", "student"].includes(i.role) && !p) fail("BAD_REQUEST");
   if (i.role === "guardian")
     await one(
       c,

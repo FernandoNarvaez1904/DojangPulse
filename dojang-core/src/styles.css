@@ -18,18 +18,84 @@ main:not(.workspace) {
   padding: 36px 20px;
   overflow: hidden;
 }
-.login {
-  background:
-    radial-gradient(ellipse at 50% 42%, #fff 18%, transparent 72%),
-    linear-gradient(125deg, #f2f5fb, #f9f9fa);
+main.login {
+  background: #fff;
+  padding: 0;
 }
 .login::before {
   content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: url(/trazos.svg) center/100% 100% no-repeat;
   pointer-events: none;
+  display: block;
+  background: #061932 url(/photography/training-1600.webp) 72% top / cover
+    no-repeat;
+}
+main.login .panel {
+  border: 0;
+  box-shadow: none;
+  padding-inline: 0;
+}
+.login section {
+  padding-inline: 30px;
+}
+.login .logo {
+  width: 92px;
+  margin: 0 0 24px;
+}
+.login h1,
+.login p {
+  text-align: left;
+}
+.login footer {
+  padding-bottom: 22px;
+  color: var(--muted-foreground);
+}
+@media (min-width: 900px) {
+  main.login {
+    grid-template-columns: minmax(400px, 1.25fr) minmax(460px, 1fr);
+  }
+  .login::before {
+    width: 100%;
+    height: 100%;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: stretch;
+    background-size: cover;
+    background-position: 83% center;
+  }
+  .login section {
+    grid-column: 2;
+  }
+}
+@media (max-width: 899px) {
+  main.login {
+    align-content: start;
+  }
+  .login::before {
+    width: 100%;
+    height: clamp(142px, min(26svh, 52vw), 260px);
+    background-image: url(/photography/training-800.webp);
+    background-position: 66% 8%;
+  }
+  main.login section {
+    border-radius: 22px 22px 0 0;
+    background: white;
+    margin-top: -19px;
+    z-index: 1;
+  }
+  main.login .panel {
+    padding-top: 22px;
+    padding-bottom: 4px;
+  }
+  .login .logo {
+    width: 74px;
+    margin-bottom: 16px;
+  }
+  main.login.security::before {
+    display: none;
+  }
+  main.login.security section {
+    margin-top: 0;
+  }
 }
 :where(main:not(.workspace)) section {
   width: min(100%, 466px);
@@ -46,7 +112,7 @@ main:not(.workspace) {
     0 3px 10px #0a245106;
 }
 .logo {
-  width: 186px;
+  width: 124px;
   height: auto;
   display: block;
   margin: 0 auto 26px;
@@ -54,7 +120,7 @@ main:not(.workspace) {
 :where(main:not(.workspace)) h1 {
   text-align: center;
   letter-spacing: -0.046em;
-  font-size: 32px;
+  font-size: 28px;
   line-height: 1.15;
   font-weight: 830;
 }
@@ -112,29 +178,17 @@ main:not(.workspace) {
   font-size: 14px;
   margin: 0;
 }
-@media (max-width: 980px) {
-  .login::before {
-    inset: -9% -14%;
-  }
-}
 @media (max-width: 620px) {
-  main:not(.workspace) {
-    padding: 36px 18px 24px;
-  }
-  .login::before {
-    inset: -16% -12%;
-    background-size: 100% 100%;
-  }
   .panel {
     padding: 28px 23px;
     border-radius: 19px;
   }
   .logo {
-    width: 155px;
+    width: 98px;
     margin-bottom: 24px;
   }
   :where(main:not(.workspace)) h1 {
-    font-size: 28px;
+    font-size: 24px;
   }
   :where(main:not(.workspace)) p {
     font-size: 14px;
@@ -156,7 +210,7 @@ main:not(.workspace) {
   padding-block: 28px 20px;
 }
 .security .logo {
-  width: 142px;
+  width: 94px;
   margin-bottom: 20px;
 }
 .security h1 {

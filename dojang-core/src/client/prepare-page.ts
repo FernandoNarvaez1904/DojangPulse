@@ -41,28 +41,11 @@ export async function preparePage({
   function list(key: QueryKey, load: () => Promise<unknown>) {
     read(key, async () => ({ pages: [await load()], pageParams: [undefined] }));
   }
-  function balance(studentId: string) {
-    const input = { studentId };
-    if (can("billing.getStudentBalance"))
-      read(api.billing.getStudentBalance.queryKey({ input }), () =>
-        rpc.billing.getStudentBalance(input),
-      );
-  }
-  function statement(studentId: string) {
-    if (can("billing.getStatement"))
-      list(["statement", studentId], () =>
-        rpc.billing.getStatement({ studentId, sort: "desc" }),
-      );
-  }
   if (role === "guardian" || role === "student") {
     if (!student || !(role === "guardian" ? student.dependent : student.self))
       return;
     const { studentId } = student;
     const input = { studentId };
-    const money =
-      can("billing.getStudentBalance") &&
-      (role === "guardian" || student.adult);
-    if (page === "hoy" && money) balance(studentId);
     if ((page === "hoy" || page === "horario") && can("me.getSchedule"))
       list(["schedule", studentId, today], () =>
         rpc.me.getSchedule({ studentId, startDate: today }),
@@ -71,7 +54,6 @@ export async function preparePage({
       read(api.identification.getStudentCard.queryKey({ input }), () =>
         rpc.identification.getStudentCard(input),
       );
-    if (page === "pagos" && money) statement(studentId);
     if (page === "asistencia" && can("me.getAttendance"))
       list(["att", studentId], () =>
         rpc.me.getAttendance({ studentId, sort: "desc" }),
@@ -120,15 +102,13 @@ export async function preparePage({
             read(["medical-record", input.studentId], () =>
               medicalRecord(rpc, input),
             );
-          balance(id);
         }
         break;
       }
       case "clases":
       case "escanear": {
-        const coach = role === "coach";
         if (
-          !can(coach ? "me.getClasses" : "classes.list") ||
+          !can("classes.list") ||
           (page === "escanear" && !can("attendance.scanStudentId"))
         )
           break;
@@ -137,7 +117,7 @@ export async function preparePage({
             ? { state: "active" as const, limit: 100 }
             : { startDate: day ?? today, endDate: day ?? today, limit: 100 };
         const key = ["classes", role, input];
-        list(key, () => (coach ? rpc.me.getClasses : rpc.classes.list)(input));
+        list(key, () => rpc.classes.list(input));
         if ((id || page === "escanear") && can("attendance.getRoster")) {
           await Promise.all(reads);
           const lessons =
@@ -160,21 +140,6 @@ export async function preparePage({
         }
         break;
       }
-      case "cobros":
-        if (!can("fees.getOutstanding")) break;
-        if (!id)
-          list(["debts", false], () =>
-            rpc.fees.getOutstanding({ overdueOnly: false }),
-          );
-        else {
-          const input = { studentId: id };
-          if (can("students.get"))
-            read(api.students.get.queryKey({ input }), () =>
-              rpc.students.get(input),
-            );
-          statement(id);
-        }
-        break;
       case "exam":
         if (!can("examinations.list")) break;
         if (!id) list(["exams"], () => rpc.examinations.list({ sort: "desc" }));
@@ -190,10 +155,6 @@ export async function preparePage({
       case "grupos":
         if (can("groups.list"))
           list(["groups"], () => rpc.groups.list({ limit: 100 }));
-        break;
-      case "instructores":
-        if (can("instructors.list"))
-          list(["coaches"], () => rpc.instructors.list({ limit: 100 }));
         break;
       case "grados":
         if (can("ranks.list"))
@@ -232,7 +193,6 @@ export async function preparePage({
           );
         break;
       }
-      // Más and the membership lookup form need no initial database reads.
     }
   await Promise.all(reads);
 }

@@ -1,6 +1,6 @@
 # Examinations and milestones
 
-The API uses [the v1 request envelope](api.md). All examples below use fictional dates and student codes. Dates follow the configured school time zone. No rank order, cycle interval, badge, grading scale or price is seeded.
+The API uses [the v1 request envelope](api.md). All examples below use fictional dates and student codes. Dates follow the configured school time zone. No rank order, cycle interval, badge or grading scale is seeded.
 
 ## A four-month calendar
 
@@ -12,7 +12,6 @@ An administrator can call `POST /rpc/v1/examinations/createSeries` with this bod
     "name": "Examen de grado",
     "firstDate": "2027-04-30",
     "intervalMonths": 4,
-    "feeMinor": 2500,
     "rubric": {
       "passingScore": 70,
       "criteria": [
@@ -26,9 +25,9 @@ An administrator can call `POST /rpc/v1/examinations/createSeries` with this bod
 
 This produces April 30, August 30 and December 30. Each date comes from the original anchor. A January 31 monthly series uses February's last day and returns to March 31. Intervals range from 1 to 36 calendar months. The inclusive `endDate` is optional. The scheduler maintains a 36-month horizon and retries preserve each occurrence's identity, cancellations and individual date changes. Start dates must be today or later. The single school has one cycle calendar at a time.
 
-Use `examinations.listSeries` for series IDs, `list` with a series ID or date range for occurrences, and `get` for details and panel members. To change cadence, end the existing series with `endSeries` before creating the next. Cancel or withdraw populated future occurrences first. Use the latest revision and a reason when moving or cancelling a date. A move stays within the series and cannot pass a neighboring cycle. Finalized results, submitted grades and dates credited to successful promotions are protected.
+Use `examinations.listSeries` for series IDs, `list` with a series ID or date range for occurrences, and `get` for details. To change cadence, end the existing series with `endSeries` before creating the next. Cancel or withdraw populated future occurrences first. Use the latest revision and a reason when moving or cancelling a date. A move stays within the series and cannot pass a neighboring cycle. Finalized results, submitted grades and dates credited to successful promotions are protected.
 
-For a one-off assessment, call `examinations.create` with `name` and `date`. The same optional rubric and fee fields apply. A one-off may have one or many candidates. It never adds cycle credit.
+For a one-off assessment, call `examinations.create` with `name` and `date`. The same optional rubric applies. A one-off may have one or many candidates. It never adds cycle credit.
 
 ## Belt rules
 
@@ -41,12 +40,12 @@ Every distinct recurring exam date after joining or earning the current belt cou
 
 ## Exam day
 
-- Administrators assign or remove instructors with `assignExaminer` and `removeExaminer`. Administrators register each student with `register`, supplying `examId`, `studentId` and the destination rank ID in `to`. Registration can precede eligibility. The server checks eligibility again before a pass.
-- Free exams omit `membershipId`. For a priced exam include the student's active membership covering that date. Registration creates an invoice in school minor units due on the originally booked date. Its source starts with `exam:`. Tuition retains the source `monthly`. Use the existing payment, reversal, receipt and statement operations. A date move preserves issued invoices. Only an administrator can withdraw a candidate or cancel an exam. Reverse payments first. The system offsets unpaid balances with adjustments and preserves posted money. Payment is tracked independently of exam results.
-- Administrators and assigned examiners use `getRoster`. Each assigned examiner submits `grade` once per student with their own `coachId` and an array of integer scores from 0 to 100 in criterion order. An admin can enter grades for an assigned examiner. The 1–12 distinct weights must total 100. Review submitted marks using `getGrades`. Every panel member must grade before finalization with a rubric. The final score is the mean of weighted totals rounded to two decimal places. Without a rubric the decision is manual.
-- Call `recordResult` with `examId`, `studentId`, `coachId`, `passed` and optional `observations`. An assigned coach needs the promotions.approve grant. Administrators can record for an assigned examiner. Passing requires the rubric minimum and belt eligibility as of the exam date. Results are immutable. Use `promotions.correct` with a reason to invalidate a result. A correction also invalidates the certificate. Close an exam using `close` after recording all results or withdrawing absentees.
+- Administrators register each student with `register`, supplying `examId`, `studentId` and the destination rank ID in `to`. Registration can precede eligibility. The server checks eligibility again before a pass.
+- Only an administrator can withdraw a candidate or cancel an exam.
+- Administrators use `getRoster` and submit `grade` once per student for a rubric exam. Supply integer scores from 0 to 100 in criterion order. The 1–12 weights must total 100. Review marks with `getGrades`. Existing sets of grades retain their weighted average. Without a rubric the decision is manual.
+- Call `recordResult` with `examId`, `studentId`, `passed` and optional `observations`. Passing requires the rubric minimum and belt eligibility as of the exam date. Results are immutable. Use `promotions.correct` with a reason to invalidate a result. A correction also invalidates the certificate. Close an exam using `close` after recording all results or withdrawing absentees.
 - `me.getExaminations` returns linked registrations and results to students and approved guardians. The queue sends registration, date change, withdrawal, cancellation, result and correction notices to verified linked accounts. Email omits grades and observations.
-- Private PDF routes use the same session. Administrators and assigned examiners can retrieve `GET /files/exam-sheet/{studentId}/{examId}`. Administrators and linked families can retrieve `GET /files/certificate/{studentId}/{examId}` after a valid pass.
+- Private PDF routes use the same session. Administrators can retrieve `GET /files/exam-sheet/{studentId}/{examId}`. Administrators and linked families can retrieve `GET /files/certificate/{studentId}/{examId}` after a valid pass.
 
 ## Badges for complete periods
 
@@ -75,8 +74,8 @@ Windows are consecutive, non-overlapping periods. Days and months use `startsOn`
 | minutes | Whole minutes of completed classes marked present. |
 | level, repetitions | Best recorded evaluation for the supplied matching `requirementId`. |
 | passedExams | Successful, uncorrected promotions. Scheduled exams use their exam date. |
-| manual | Target 1. An assigned coach or administrator awards it with a reason after the period closes. |
+| manual | Target 1. An administrator awards it with a reason after the period closes. |
 
-Use `milestones.list` for definitions, `getProgress` for a student's period and remaining amount, and `listBadges` for earned awards. These reads enforce family links or coach assignment. An optional `date` selects a period in `getProgress`. The scheduler evaluates closed periods daily, catching up in batches of 12. Administrators can run `evaluate` for a specific `milestoneId` and inclusive `periodEnd` after late data entry. Manual awards use `award` with the same fields plus `studentId` and `reason`.
+Use `milestones.list` for definitions, `getProgress` for a student's period and remaining amount, and `listBadges` for earned awards. These reads enforce family links for non-administrators. An optional `date` selects a period in `getProgress`. The scheduler evaluates closed periods daily, catching up in batches of 12. Administrators can run `evaluate` for a specific `milestoneId` and inclusive `periodEnd` after late data entry. Manual awards use `award` with the same fields plus `studentId` and `reason`.
 
 One-time badges have one permanent issuance per student and rule. Repeatable badges allow one issuance per complete period. Replaying a job cannot duplicate either. Corrections to attendance or exams do not silently remove past awards. Use `revoke` with a reason to invalidate an award. Revocation preserves the original record and prevents automatic reissue for that scope. Archive old definitions and create new ones to change rules. Badges do not change belt eligibility.

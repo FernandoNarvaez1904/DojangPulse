@@ -33,7 +33,7 @@ export async function studentsUpdate(
   return write(c, "students.update", i.studentId, [
     stmt(
       c,
-      "UPDATE @persons SET firstName=?,lastName=?,birthDate=?,height=?,weight=?,phone=?,email=?,address=?,revision=revision+1 WHERE id=? AND revision=? AND isCoach=0",
+      "UPDATE @persons SET firstName=?,lastName=?,birthDate=?,height=?,weight=?,phone=?,email=?,address=?,revision=revision+1 WHERE id=? AND revision=?",
       i.firstName,
       i.lastName,
       i.birthDate,

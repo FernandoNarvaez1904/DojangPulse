@@ -1,7 +1,13 @@
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RankTitle } from "./belt";
-import { X, ChevronRight, ArrowLeft } from "lucide-react";
+import {
+  Inbox,
+  type LucideIcon,
+  X,
+  ChevronRight,
+  ArrowLeft,
+} from "lucide-react";
 import { Button } from "./button";
 import { Confirmation } from "./confirmation";
 import {
@@ -35,7 +41,7 @@ type RowProps = {
   title: ReactNode;
   detail?: ReactNode;
   end?: ReactNode;
-  onClick?: () => void;
+  onClick?: (button: HTMLButtonElement) => void;
   avatar?: string;
   onIntent?: () => void;
 };
@@ -45,14 +51,20 @@ type HeadingProps = {
   children?: ReactNode;
   subtitle?: string;
 };
+const avatarColors = [
+  "bg-[#e7efff] text-[#244c9c]",
+  "bg-[#e1f3ef] text-[#176556]",
+  "bg-[#efebfc] text-[#614898]",
+  "bg-[#fbecdf] text-[#88481e]",
+];
 export function Avatar(props: { name: string; profile?: boolean }) {
   return (
-    <AvatarRoot aria-hidden={!props.profile} className="size-[38px]">
+    <AvatarRoot aria-hidden={!props.profile} className="size-9">
       <AvatarFallback
         className={
           props.profile
-            ? "bg-primary font-extrabold text-primary-foreground"
-            : "bg-secondary font-extrabold text-secondary-foreground"
+            ? "bg-primary text-xs font-bold text-primary-foreground"
+            : `text-xs font-bold ${avatarColors[Array.from(props.name).reduce((n, c) => n + c.charCodeAt(0), 0) % avatarColors.length]}`
         }
       >
         {initials(props.name)}
@@ -106,7 +118,7 @@ export function Row(props: RowProps) {
       onFocus={props.onIntent}
       onPointerEnter={props.onIntent}
       onTouchStart={props.onIntent}
-      onClick={props.onClick}
+      onClick={(event) => props.onClick?.(event.currentTarget)}
     >
       {content}
     </Button>
@@ -114,11 +126,23 @@ export function Row(props: RowProps) {
     <div className="line">{content}</div>
   );
 }
-export function Empty(props: Content) {
+export function Empty({
+  children,
+  icon: Icon = Inbox,
+  hint,
+  action,
+}: Content & { icon?: LucideIcon; hint?: string; action?: ReactNode }) {
   return (
-    <p className="empty" role="status">
-      {props.children}
-    </p>
+    <div className="empty" data-compact={!hint && !action}>
+      <span className="empty-icon" aria-hidden>
+        <Icon size={23} strokeWidth={1.7} />
+      </span>
+      <div role="status">
+        <p>{children}</p>
+        {hint && <small>{hint}</small>}
+      </div>
+      {action}
+    </div>
   );
 }
 export function State(props: {

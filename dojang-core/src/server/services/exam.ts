@@ -1,10 +1,7 @@
 import {
   allow,
-  guard,
   name,
-  isAdmin,
   one,
-  person,
   stmt,
   ulid,
   z,
@@ -35,7 +32,6 @@ export const rubric = z
 
 export const examOptions = {
   name,
-  feeMinor: z.number().int().min(0).max(1e12).default(0),
   rubric: rubric.optional(),
 };
 export const seriesOptions = {
@@ -51,44 +47,10 @@ export function examInfo(row: Row) {
     rubric: row.rubric ? rubric.parse(JSON.parse(String(row.rubric))) : null,
   };
 }
-export const onPanel = `EXISTS(SELECT 1 FROM @examiner x JOIN @persons p ON p.id=x.coach_id
- WHERE x.exam_id=e.public_id AND p.isCoach=1 AND p.archived_at IS NULL AND p.user_id=?)`;
 
 export async function readExam(c: Context, id: string) {
-  allow(c, "coach");
-  return one(
-    c,
-    `SELECT e.* FROM @examination e WHERE public_id=? AND (? OR ${onPanel})`,
-    id,
-    Number(isAdmin(c)),
-    c.userId,
-  );
-}
-
-export async function examinerId(c: Context, examId: string, coachId: string) {
-  allow(c, "coach");
-  const coach = await person(c, coachId);
-  await one(
-    c,
-    `SELECT 1 FROM @examiner x JOIN @persons p ON p.id=x.coach_id
-    WHERE x.exam_id=? AND x.coach_id=? AND p.isCoach=1 AND (? OR p.user_id=?)`,
-    examId,
-    coach,
-    Number(c.roles.includes("admin")),
-    c.userId,
-  );
-  return coach;
-}
-export function panelGuard(c: Context, examId: string, coach: number) {
-  return guard(
-    c,
-    `EXISTS(SELECT 1 FROM @examiner x JOIN @persons p ON p.id=x.coach_id
-    WHERE x.exam_id=? AND x.coach_id=? AND p.isCoach=1 AND p.archived_at IS NULL AND (? OR p.user_id=?))`,
-    examId,
-    coach,
-    Number(c.roles.includes("admin")),
-    c.userId,
-  );
+  allow(c);
+  return one(c, `SELECT e.* FROM @examination e WHERE public_id=?`, id);
 }
 
 export function notice(
@@ -109,36 +71,4 @@ export function notice(
     studentId,
     studentId,
   );
-}
-
-// Never erase an invoice or silently refund a payment. Reverse payments first.
-export function voidCharges(
-  c: Context,
-  examId: string,
-  reason: string,
-  p: number | null = null,
-) {
-  const charges =
-    "SELECT fee_id FROM @exam_candidate WHERE exam_id=? AND (? IS NULL OR student_id=?)";
-  return [
-    guard(
-      c,
-      `NOT EXISTS(SELECT 1 FROM @payment p WHERE fee_id IN (${charges})
-      AND p.amount_minor>coalesce((SELECT sum(amount) FROM @payment_reversal WHERE payment_id=p.id),0))`,
-      examId,
-      p,
-      p,
-    ),
-    stmt(
-      c,
-      `INSERT INTO @fee_adjustment(fee_id,amount,reason,actor,recorded_at)
-     SELECT id,-outstanding,?,?,? FROM @balance WHERE id IN (${charges}) AND outstanding<>0`,
-      reason,
-      c.userId,
-      Date.now(),
-      examId,
-      p,
-      p,
-    ),
-  ];
 }

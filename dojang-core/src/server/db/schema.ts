@@ -6,7 +6,6 @@ import {
   check,
   foreignKey,
   sqliteTableCreator,
-  sqliteView,
   unique,
   uniqueIndex,
   text,
@@ -151,15 +150,11 @@ export const persons = createTable(
     userId: d
       .text("user_id")
       .references(() => user.id, { onDelete: "set null" }),
-    isCoach: d.integer({ mode: "boolean" }).notNull().default(false),
     phone: text("phone"),
     email: text("email"),
     address: text("address"),
     photoKey: text("photo_key"),
     cardToken: text("card_token"),
-    initialMembership: text("initial_membership").references(
-      (): AnySQLiteColumn => memberships.publicId,
-    ),
     birthDate: d.text("birthDate").notNull(),
   }),
   (t) => [
@@ -229,23 +224,17 @@ export const classSession = createTable(
     scheduleId: integer("schedule_id").references(() => schedules.id),
     startTime: timestamp("start_time").notNull(),
     endTime: timestamp("end_time").notNull(),
-    coachId: d.integer("coach_id").notNull(),
   }),
   (t) => [
     check(
       "class_state",
       sql`${t.state} IN ('scheduled','active','completed','cancelled')`,
     ),
-    index("classSession_lookup").on(t.coachId, t.startTime),
+    index("classSession_lookup").on(t.startTime),
     uniqueIndex("schedule_occurrence")
       .on(t.scheduleId, t.startTime)
       .where(sql`${t.scheduleId} IS NOT NULL`),
     uniqueIndex("classSession_public").on(t.publicId),
-    foreignKey({
-      name: "class_coach",
-      columns: [t.coachId],
-      foreignColumns: [persons.id],
-    }).onDelete("restrict"),
     check("class_dates", sql`${t.endTime} > ${t.startTime}`),
   ],
 );
@@ -341,7 +330,6 @@ export const rankPromotion = createTable(
     toRank: d.integer().notNull(),
     success: d.integer({ mode: "boolean" }),
     observations: d.text(),
-    coachId: d.integer().notNull(),
     studentId: d.integer().notNull(),
   }),
   (t) => [
@@ -357,17 +345,11 @@ export const rankPromotion = createTable(
       foreignColumns: [ranks.id],
     }).onDelete("restrict"),
     foreignKey({
-      name: "promotion_coach",
-      columns: [t.coachId],
-      foreignColumns: [persons.id],
-    }).onDelete("restrict"),
-    foreignKey({
       name: "promotion_student",
       columns: [t.studentId],
       foreignColumns: [persons.id],
     }).onDelete("restrict"),
     check("different_ranks", sql`${t.fromRank} <> ${t.toRank}`),
-    check("different_people", sql`${t.coachId} <> ${t.studentId}`),
   ],
 );
 
@@ -375,15 +357,10 @@ const personRef = () =>
   integer("person_id")
     .notNull()
     .references(() => persons.id);
-const coachRef = () =>
-  integer("coach_id")
-    .notNull()
-    .references(() => persons.id);
 const groupRef = () =>
   integer("group_id")
     .notNull()
     .references(() => groups.id);
-const money = () => integer("amount_minor").notNull();
 
 export const contacts = createTable(
   "contacts",
@@ -424,7 +401,6 @@ export const schedules = createTable(
   {
     id: id(),
     publicId: text("public_id"),
-    coachId: coachRef(),
     groupId: groupRef(),
     weekday: integer("weekday").notNull(),
     startMinute: integer("start_minute").notNull(),
@@ -442,85 +418,6 @@ export const schedules = createTable(
     ),
   ],
 );
-export const assistants = createTable(
-  "classInstructor",
-  {
-    id: id(),
-    sessionId: integer("session_id")
-      .notNull()
-      .references(() => classSession.id),
-    coachId: coachRef(),
-  },
-  (t) => [unique().on(t.sessionId, t.coachId)],
-);
-export const memberships = createTable(
-  "membership",
-  {
-    id: id(),
-    revision: integer("revision").notNull().default(1),
-    publicId: text("public_id"),
-    paused: integer("paused").default(0),
-    personId: personRef(),
-    plan: text("plan").notNull(),
-    monthlyFee: integer("monthly_fee_minor").notNull(),
-    currency: text("currency").notNull(),
-    startsOn: text("starts_on").notNull(),
-    endsOn: text("ends_on"),
-  },
-  (t) => [
-    index("membership_lookup").on(t.personId),
-    uniqueIndex("membership_public").on(t.publicId),
-    check(
-      "membership_terms",
-      sql`${t.monthlyFee} >= 0 AND ${t.currency} GLOB '[A-Z][A-Z][A-Z]' AND ${t.endsOn} >= ${t.startsOn}`,
-    ),
-  ],
-);
-export const fees = createTable(
-  "fee",
-  {
-    id: id(),
-    publicId: text("public_id"),
-    membershipId: integer("membership_id")
-      .notNull()
-      .references(() => memberships.id),
-    source: text("source").notNull().default("monthly"),
-    period: text("period").notNull(),
-    dueOn: text("due_on").notNull(),
-    amount: money(),
-  },
-  (t) => [
-    uniqueIndex("fee_public").on(t.publicId),
-    unique().on(t.membershipId, t.period, t.source),
-    check(
-      "fee_amount",
-      sql`${t.amount} >= 0 AND typeof(${t.amount})='integer' AND ${t.period} GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]' AND substr(${t.period},6) BETWEEN '01' AND '12'`,
-    ),
-  ],
-);
-export const payments = createTable(
-  "payment",
-  {
-    id: id(),
-    publicId: text("public_id"),
-    feeId: integer("fee_id")
-      .notNull()
-      .references(() => fees.id),
-    amount: money(),
-    method: text("method").notNull(),
-    reference: text("reference").unique(),
-    recordedAt: recorded(),
-  },
-  (t) => [
-    index("payment_lookup").on(t.feeId),
-    uniqueIndex("payment_public").on(t.publicId),
-    check(
-      "payment_amount",
-      sql`${t.amount} > 0 AND typeof(${t.amount})='integer'`,
-    ),
-  ],
-);
-// Generated for each person, independent of enrollment, account and role changes.
 export const registrations = createTable(
   "registration",
   {
@@ -588,52 +485,6 @@ export const progressHistory = createTable("progress_history", {
   actor: text("actor"),
   recordedAt: integer("recorded_at"),
 });
-export const paymentReversal = createTable(
-  "payment_reversal",
-  {
-    id: integer("id").primaryKey(),
-    paymentId: integer("payment_id")
-      .notNull()
-      .references(() => payments.id),
-    amount: integer("amount").notNull(),
-    reason: text("reason").notNull(),
-    actor: text("actor").notNull(),
-    recordedAt: integer("recorded_at"),
-  },
-  (t) => [
-    check("payment_reversal_0", sql`amount>0`),
-    index("payment_reversal_lookup").on(t.paymentId),
-  ],
-);
-export const feeAdjustment = createTable(
-  "fee_adjustment",
-  {
-    id: integer("id").primaryKey(),
-    feeId: integer("fee_id")
-      .notNull()
-      .references(() => fees.id),
-    amount: integer("amount").notNull(),
-    reason: text("reason").notNull(),
-    actor: text("actor").notNull(),
-    recordedAt: integer("recorded_at"),
-  },
-  (t) => [
-    check("fee_adjustment_0", sql`amount<>0`),
-    index("fee_adjustment_lookup").on(t.feeId),
-  ],
-);
-export const receipt = createTable(
-  "receipt",
-  {
-    id: integer("id").primaryKey({ autoIncrement: true }),
-    publicId: text("public_id").notNull(),
-    paymentId: integer("payment_id")
-      .notNull()
-      .references(() => payments.id),
-    snapshot: text("snapshot").notNull(),
-  },
-  (t) => [unique().on(t.paymentId), unique().on(t.publicId)],
-);
 export const idempotencyKey = createTable(
   "idempotency_key",
   {
@@ -685,22 +536,6 @@ export const permissionGrant = createTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.permission] })],
 );
-export const membershipTerms = createTable(
-  "membership_terms",
-  {
-    id: integer("id").primaryKey(),
-    membershipId: integer("membership_id")
-      .notNull()
-      .references(() => memberships.id),
-    period: text("period").notNull(),
-    monthlyFeeMinor: integer("monthly_fee_minor").notNull(),
-    actor: text("actor").notNull(),
-  },
-  (t) => [
-    check("membership_terms_0", sql`monthly_fee_minor>=0`),
-    unique().on(t.membershipId, t.period),
-  ],
-);
 export const promotionCorrection = createTable(
   "promotion_correction",
   {
@@ -734,18 +569,6 @@ export const attendanceFeed = createTable("attendance_feed", {
   revision: integer("revision").notNull().default(0),
 });
 
-// SQL owns the balance calculation and its immutable ledger triggers.
-export const balance = sqliteView("dojang-core_balance", {
-  id: integer("id"),
-  publicId: text("public_id"),
-  membershipId: integer("membership_id"),
-  period: text("period"),
-  source: text("source"),
-  dueOn: text("due_on"),
-  amountMinor: integer("amount_minor"),
-  outstanding: integer("outstanding"),
-}).existing();
-
 // An occurrence keeps its series position even when moved or cancelled.
 export const examSeries = createTable(
   "exam_series",
@@ -753,7 +576,6 @@ export const examSeries = createTable(
     publicId: text("public_id").primaryKey(),
     name: text("name").notNull(),
     rubric: text("rubric"),
-    feeMinor: integer("fee_minor").notNull().default(0),
     firstDate: text("first_date").notNull(),
     intervalMonths: integer("interval_months").notNull(),
     endDate: text("end_date"),
@@ -773,7 +595,6 @@ export const examination = createTable(
     publicId: text("public_id").primaryKey(),
     name: text("name").notNull(),
     rubric: text("rubric"),
-    feeMinor: integer("fee_minor").notNull().default(0),
     seriesId: text("series_id").references(() => examSeries.publicId),
     cycle: integer("cycle"),
     date: text("date").notNull(),
@@ -813,18 +634,6 @@ export const examRule = createTable(
     ),
   ],
 );
-export const examiner = createTable(
-  "examiner",
-  {
-    examId: text("exam_id")
-      .notNull()
-      .references(() => examination.publicId),
-    coachId: integer("coach_id")
-      .notNull()
-      .references(() => persons.id),
-  },
-  (t) => [primaryKey({ columns: [t.examId, t.coachId] })],
-);
 export const examCandidate = createTable(
   "exam_candidate",
   {
@@ -841,7 +650,6 @@ export const examCandidate = createTable(
       .notNull()
       .references(() => ranks.id),
     certificate: text("certificate"),
-    feeId: integer("fee_id").references(() => fees.id),
     finalScore: integer("final_score"),
     promotionId: integer("promotion_id")
       .unique()
@@ -859,20 +667,16 @@ export const examGrade = createTable(
   {
     examId: text("exam_id").notNull(),
     studentId: integer("student_id").notNull(),
-    coachId: integer("coach_id").notNull(),
+    sequence: integer("sequence").notNull().default(1),
     scores: text("scores").notNull(),
     weighted: integer("weighted").notNull(),
     recordedAt: recorded(),
   },
   (t) => [
-    primaryKey({ columns: [t.examId, t.studentId, t.coachId] }),
+    primaryKey({ columns: [t.examId, t.studentId, t.sequence] }),
     foreignKey({
       columns: [t.examId, t.studentId],
       foreignColumns: [examCandidate.examId, examCandidate.studentId],
-    }),
-    foreignKey({
-      columns: [t.examId, t.coachId],
-      foreignColumns: [examiner.examId, examiner.coachId],
     }),
     check("grade_range", sql`${t.weighted} BETWEEN 0 AND 10000`),
   ],

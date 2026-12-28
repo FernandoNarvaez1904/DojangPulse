@@ -71,7 +71,6 @@ function label(
 const certificate = z.object({
   school: z.string(),
   student: z.string(),
-  examiner: z.string(),
   target: z.string(),
   date: z.iso.date(),
   id: publicId,
@@ -130,7 +129,6 @@ export async function examDocument(
       color: ink,
       thickness: 1,
     });
-    center(regular, "Examinador · " + data.examiner, 116, 12);
     center(regular, code + "   /   " + data.id, 64, 10, blue);
   } else {
     await authorize(c, "examinations.getRoster");
@@ -198,7 +196,7 @@ export async function examDocument(
     label(
       page,
       regular,
-      "Examinador   ___________________________        Firma   ______________________",
+      "Observaciones   ___________________________        Firma   ______________________",
       46,
       66,
       12,

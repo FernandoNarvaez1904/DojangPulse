@@ -16,14 +16,13 @@ main.workspace {
 .workspace h1,
 .workspace h2,
 .workspace h3 {
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
-.workspace h1,
-.phone-title strong {
-  font-size: clamp(18px, 2.2vw, 24px);
+.workspace h1 {
+  font-size: clamp(21px, 2.1vw, 26px);
 }
 .workspace h2 {
   font-size: clamp(19px, 4vw, 23px);
@@ -81,20 +80,27 @@ main.workspace {
   gap: 12px;
 }
 .shell-in {
-  min-height: 74px;
+  min-height: 64px;
   padding-top: env(safe-area-inset-top);
 }
 .brand img {
-  width: clamp(58px, 16vw, 76px);
+  width: clamp(52px, 14vw, 68px);
   display: block;
 }
 .phone-title {
-  border-left: 1px solid var(--border);
-  padding-left: 12px;
+  display: grid;
+  gap: 2px;
+  line-height: 1.2;
+}
+.phone-title > span {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
 }
 .phone-title strong {
-  letter-spacing: -0.04em;
-  font-weight: 800;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-weight: 600;
   line-height: 1.1;
 }
 .workspace .phone-title small {
@@ -123,7 +129,7 @@ main.workspace {
 }
 .workspace nav button {
   position: relative;
-  min-height: 69px;
+  min-height: 61px;
   justify-content: center;
   flex: 1;
   gap: 4px;
@@ -134,22 +140,26 @@ main.workspace {
 }
 .workspace nav button[aria-current] {
   color: var(--primary);
-  font-weight: 800;
+  font-weight: 700;
 }
-.workspace nav button[aria-current]::before {
-  content: "";
-  background: currentColor;
-  height: 3px;
-  border-radius: 3px;
+.tab-marker {
   position: absolute;
-  top: 0;
-  inset-inline: 25%;
+  pointer-events: none;
+  transition: transform 280ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.workspace nav button svg {
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.8, 0.25, 1),
+    stroke-width 180ms;
+}
+.workspace nav button[aria-current] svg {
+  stroke-width: 2.35;
 }
 @media (width < 1024px) {
   /* Keep the tabs in the dynamic viewport as Safari collapses its toolbars. */
   main.workspace:not(.gate) {
     --home-inset: min(env(safe-area-inset-bottom, 0px), 34px);
-    --tab-height: 70px;
+    --tab-height: 62px;
     position: relative;
     display: flex;
     flex-direction: column;
@@ -160,16 +170,71 @@ main.workspace {
   .shell {
     position: static;
     flex: none;
+    background: white;
+  }
+  .phone-title {
+    max-width: calc(100% - 128px);
+  }
+  .phone-title small {
+    max-width: 37vw;
+  }
+  .workspace .class-date {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+    align-items: center;
+    border-radius: 12px;
+    background: var(--muted);
+    gap: 0;
+    margin: 16px 0;
+  }
+  .class-date input {
+    border-color: transparent;
+    background: transparent;
+    text-align: center;
+    padding-inline: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .class-date [data-variant="outline"] {
+    background: white;
+    color: var(--primary);
+    border-color: var(--border);
+    box-shadow: 0 1px 4px #102c5910;
+  }
+  .class-date svg {
+    width: 18px;
+  }
+  .workspace .profile [data-slot="avatar"] {
+    box-shadow: 0 0 0 2px white;
   }
   .workspace nav {
-    height: calc(var(--tab-height) + var(--home-inset));
+    /* WebKit rounds the translated tab past the viewport at 320px. */
+    overflow-x: clip;
+    box-shadow: 0 -4px 16px #132e5706;
+  }
+  .tab-marker {
+    width: calc(100% / var(--tabs));
+    top: 0;
+    left: 0;
+    transform: translateX(calc(100% * var(--current)));
+  }
+  .tab-marker::before {
+    content: "";
+    display: block;
+    margin: auto;
+    background: var(--primary);
+    height: 3px;
+    width: 40px;
+    border-radius: 0 0 5px 5px;
+  }
+  .workspace nav button[aria-current] svg {
+    transform: translateY(-2px);
   }
   .canvas {
     width: 100%;
     min-height: 0;
     flex: 1;
     overflow-y: auto;
-    padding-block: 20px;
+    padding-block: 14px;
   }
 }
 .heading,
@@ -177,16 +242,70 @@ main.workspace {
   justify-content: space-between;
 }
 .heading {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   flex-wrap: wrap;
 }
 .heading p {
   margin-top: 5px;
 }
 .workspace .heading [data-variant="action"] {
-  font-size: 14px;
-  min-height: 48px;
-  padding-inline: 12px;
+  color: var(--primary);
+  background: var(--secondary);
+  font-size: 13px;
+  font-weight: 700;
+  padding-inline: 11px;
+}
+.workspace .heading [data-variant="action"]:is(:hover, :active) {
+  background: #dbe8ff;
+}
+.workspace
+  [data-slot="button"]:is(
+    [data-variant="action"],
+    [data-variant="default"],
+    [data-variant="outline"]
+  )
+  > svg {
+  width: 18px;
+  height: 18px;
+}
+.workspace .toolbar .search input {
+  background: var(--muted);
+  border-color: transparent;
+  border-radius: var(--radius);
+}
+.workspace .toolbar .search input:focus {
+  background: var(--background);
+  border-color: var(--ring);
+}
+.toolbar .search + [data-variant="outline"][aria-pressed="false"] {
+  background: var(--muted);
+  border-color: transparent;
+}
+.student-name,
+.student-rank {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.student-name {
+  justify-content: space-between;
+}
+.student-name .school-id {
+  font: 500 11px var(--font-mono);
+  color: var(--muted-foreground);
+}
+.student-rank {
+  font-size: 12px;
+}
+.student-rank .belt-label + span {
+  border-inline-start: 1px solid var(--input);
+  padding-inline-start: 8px;
+  line-height: 1.1;
+}
+.workspace .student-rank .belt {
+  width: 26px;
+  height: 10px;
 }
 .heading h1:only-child {
   margin-block: 5px;
@@ -220,13 +339,13 @@ main.workspace {
 .line strong,
 .mark-row strong {
   font-size: 15px;
-  font-weight: 750;
+  font-weight: 700;
 }
 .tools,
 .toolbar {
   gap: 8px;
   flex-wrap: wrap;
-  margin-block: 14px;
+  margin-block: 10px;
 }
 .tools > [data-slot="button"]:not([data-variant="plain"]) {
   flex: auto;
@@ -267,8 +386,7 @@ main.workspace {
   color: var(--foreground);
   margin: 8px 0;
 }
-.workspace [role="alert"],
-.workspace .debt {
+.workspace [role="alert"] {
   color: var(--destructive);
 }
 .failure {
@@ -374,7 +492,7 @@ main.workspace {
   font-size: 30px;
   line-height: 1.2;
   letter-spacing: -0.04em;
-  font-weight: 800;
+  font-weight: 700;
 }
 .stats > div:first-child b {
   color: var(--primary);
@@ -398,17 +516,6 @@ main.workspace {
   flex: 1;
   font-size: 13px;
 }
-.workspace .total {
-  margin: 20px 0;
-  color: var(--muted-foreground);
-}
-.total strong {
-  color: var(--primary);
-  font-size: 44px;
-  letter-spacing: -0.04em;
-  font-weight: 800;
-  line-height: 1;
-}
 .record-name {
   margin-block: 14px 22px;
 }
@@ -418,15 +525,15 @@ main.workspace {
 }
 .search svg {
   position: absolute;
-  top: 14px;
+  top: 50%;
+  transform: translateY(-50%);
   left: 12px;
   color: var(--muted-foreground);
 }
 .search input {
   padding-left: 40px;
 }
-.reading,
-.ledger {
+.reading {
   max-width: 840px;
   margin-inline: auto;
 }
@@ -453,7 +560,7 @@ main.workspace {
   min-height: 180px;
 }
 .workspace .student-link {
-  font-weight: 750;
+  font-weight: 700;
   width: 100%;
   min-height: 48px;
   white-space: normal;
@@ -513,54 +620,156 @@ main.workspace {
   }
 }
 @media (min-width: 1024px) {
-  .workspace {
-    --gutter: clamp(28px, 4.4vw, 74px);
+  .portal {
+    --gutter: clamp(22px, 2.7vw, 54px);
+    --rail: clamp(198px, 17vw, 256px);
+    padding-left: var(--rail);
+    background: #f5f7fb;
+  }
+  .portal .shell {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: var(--rail);
+    background: #0b1b35;
+    color: white;
+    border: 0;
+    overflow-y: auto;
   }
   .shell-in {
-    height: 82px;
-    justify-content: space-between;
+    min-height: 100dvh;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto 1fr auto;
+    align-items: start;
+    gap: 0;
+    padding: 0;
   }
-  .phone-title {
-    display: none;
+  .shell-in .brand,
+  .shell-in .phone-title {
+    height: 86px;
+    background: #fff;
+    color: var(--foreground);
   }
   .shell-in .brand {
-    width: 15%;
+    padding-left: 16px;
   }
-  .shell-in .profile {
-    width: 15%;
+  .brand img {
+    width: 54px;
+  }
+  .phone-title {
+    padding-inline: 10px;
+    align-content: center;
+  }
+  .workspace .profile {
+    grid-column: 1/-1;
+    background: #102443;
     margin: 0;
-    justify-content: flex-end;
+    padding: 20px 16px;
+    gap: 12px;
+    border-top: 1px solid #ffffff16;
+    color: #fff;
+  }
+  .workspace .profile:hover {
+    background: #18305a;
   }
   .profile > span:not([data-slot="avatar"]) {
     display: block;
-    overflow: hidden;
-    white-space: nowrap;
+    flex: 1;
+    font-size: 14px;
+    font-weight: 600;
     text-overflow: ellipsis;
-    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
   }
   .workspace nav {
-    position: static;
-    flex: 1;
-    max-width: 720px;
-    border: none;
-    height: 100%;
-    gap: 12px;
+    grid-column: 1/-1;
+    position: relative;
+    margin: 22px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: start;
+    background: none;
+    border: 0;
+    gap: 6px;
   }
   .workspace nav button {
-    flex-direction: row;
-    gap: 8px;
-    font-size: 15px;
-    height: 100%;
     flex: none;
-    padding-inline: 8px;
+    flex-direction: row;
+    justify-content: start;
+    text-align: left;
+    padding-inline: 14px;
+    gap: 12px;
+    color: #bfcee5;
+    min-height: 46px;
+    font-size: 14px;
+    font-weight: 520;
+    border-radius: 9px;
   }
-  .workspace nav button[aria-current]::before {
-    top: auto;
-    bottom: -1px;
-    inset-inline: 0;
+  .workspace nav button:hover {
+    background: #ffffff0b;
+    color: white;
+  }
+  .workspace nav button[aria-current] {
+    color: white;
+    font-weight: 650;
+  }
+  .workspace nav button[aria-current] svg {
+    transform: scale(1.05);
+  }
+  .tab-marker {
+    inset: 0 0 auto;
+    height: 46px;
+    border-radius: 9px;
+    background: #204888;
+    transform: translateY(calc(52px * var(--current)));
   }
   .canvas {
     padding-block: 32px 65px;
+  }
+  .page-body > .heading,
+  .reading > .heading {
+    margin-bottom: 22px;
+  }
+  .directory > .index-panel,
+  .directory .detail,
+  .menu-list,
+  .page-body > .reading,
+  .page-body > .split:not(.family, .directory) {
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: white;
+    padding: 22px;
+    box-shadow: 0 4px 16px #102c5904;
+  }
+  .directory .toolbar {
+    margin: 0 0 20px;
+  }
+  .directory .scroll-table {
+    max-height: calc(100dvh - 270px);
+  }
+  .directory .scroll-table thead {
+    background: var(--muted);
+  }
+  .directory [data-state="selected"] {
+    background: var(--secondary);
+  }
+  .directory td code {
+    font-size: 12px;
+  }
+  .workspace .directory .student-link {
+    font-weight: 700;
+    gap: 12px;
+  }
+  .workspace .line {
+    padding-inline: 10px;
+  }
+  .canvas[data-page="clases"] .page-body > .line {
+    background: white;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    margin-bottom: 8px;
+    padding: 16px;
   }
   .desk-title {
     display: flex;
@@ -601,13 +810,11 @@ main.workspace {
     top: 105px;
   }
   .directory {
-    grid-template-columns: minmax(0, 1fr) clamp(306px, 27vw, 430px);
-    gap: 30px;
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 24vw, 410px);
+    gap: 18px;
   }
   .directory .detail {
-    border-left: 1px solid var(--border);
-    padding-left: 28px;
-    min-height: 65vh;
+    min-width: 0;
   }
   .mark-row {
     display: flex;
@@ -624,12 +831,12 @@ main.workspace {
     padding-inline: 11px;
   }
   .workspace .heading [data-variant="action"] {
-    font-size: 15px;
-    padding-inline: 20px;
+    font-size: 14px;
+    padding-inline: 14px;
   }
   .menu-list {
-    grid-template-columns: repeat(3, 1fr);
-    column-gap: 40px;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    column-gap: 22px;
   }
   .menu-list + [data-slot="button"]:not([data-variant="plain"]) {
     max-width: 330px;
@@ -645,7 +852,7 @@ main.workspace {
     ):hover {
     background: var(--muted);
   }
-  .workspace :is(nav button, [data-variant="link"], .student-link):hover {
+  .workspace :is([data-variant="link"], .student-link):hover {
     color: var(--primary);
     text-decoration: underline;
   }
@@ -703,11 +910,6 @@ main.workspace {
 .calendar .lesson:hover {
   outline: 1px solid currentColor;
 }
-@media (max-width: 599px) {
-  .phone-title:not(:has(small)) strong {
-    font-size: 17px;
-  }
-}
 
 .desk-title p::first-letter,
 .calendar h3::first-letter,
@@ -719,21 +921,7 @@ main.workspace {
 [data-sonner-toaster] * {
   pointer-events: none !important;
 }
-.workspace .ledger .line > button:first-child {
-  flex: 1 1 150px;
-  opacity: 1;
-}
-.workspace .ledger .line > button:first-child:disabled {
-  color: var(--foreground);
-}
-.workspace .ledger .line > b {
-  margin-inline-start: auto;
-  white-space: nowrap;
-}
 @media (max-width: 599px) {
-  .workspace .ledger .line > [data-slot="button"]:not([data-variant="plain"]) {
-    flex: 1 1 100px;
-  }
   .workspace
     .line:has(> [data-slot="button"]:not([data-variant="plain"]))
     > span:first-child {
@@ -914,4 +1102,248 @@ main.workspace {
 
 .hero[data-slot="skeleton"]::after {
   content: none;
+}
+
+.menu-list .line strong svg {
+  width: 36px;
+  height: 36px;
+  padding: 8px;
+  border-radius: 10px;
+  color: var(--primary);
+  background: var(--secondary);
+}
+.workspace .line > svg:last-child {
+  color: #8494aa;
+}
+.workspace .line:active {
+  background: var(--muted);
+}
+.workspace .heading [data-variant="action"] {
+  min-height: 44px;
+}
+.workspace .directory .line {
+  padding-block: 13px;
+}
+.workspace .directory .line small {
+  margin-top: 5px;
+}
+.workspace .directory .school-id {
+  font-weight: 500;
+}
+.workspace .directory .student-rank {
+  font-size: 12px;
+}
+
+.portal .scope {
+  position: relative;
+  display: flex;
+  gap: 22px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+.scope button {
+  justify-content: center;
+  width: 108px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  font-weight: 580;
+}
+.scope button[aria-pressed="true"] {
+  color: var(--primary);
+  font-weight: 680;
+}
+.scope::after {
+  position: absolute;
+  content: "";
+  background: var(--primary);
+  height: 2px;
+  width: 108px;
+  left: 0;
+  bottom: -1px;
+  transition: transform 220ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+.scope[data-archived="true"]::after {
+  transform: translateX(130px);
+}
+.workspace .directory .toolbar {
+  margin-bottom: 5px;
+}
+.workspace .directory .line {
+  min-height: 72px;
+}
+.workspace .directory .line strong {
+  letter-spacing: -0.018em;
+  font-weight: 640;
+}
+.workspace .directory .detail > .spread h2 {
+  font-size: 16px;
+}
+.workspace .directory .detail .record-name {
+  margin: 14px 0 22px;
+}
+.workspace .directory .detail .record-name h2 {
+  font-size: 22px;
+}
+.directory .detail .line strong {
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+.directory .detail .line {
+  min-height: 54px;
+}
+.directory .detail .line small {
+  text-align: right;
+}
+.workspace .directory .detail {
+  animation: reveal-detail 0.24s cubic-bezier(0.2, 0.78, 0.25, 1);
+}
+@keyframes reveal-detail {
+  from {
+    transform: translateX(12px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@media (min-width: 1024px) {
+  .portal .scope {
+    margin-bottom: 12px;
+  }
+  .workspace .directory .detail .line {
+    padding-inline: 0;
+  }
+  .workspace .directory .toolbar {
+    margin-bottom: 14px;
+  }
+  .workspace .directory .student-link:hover {
+    text-decoration: none;
+  }
+  .directory tr[data-state="selected"] td:first-child {
+    box-shadow: inset 3px 0 var(--primary);
+  }
+  .directory .scroll-table thead th {
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .directory .scroll-table thead {
+    border-radius: 8px;
+  }
+  .portal .shell::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    bottom: 106px;
+    right: 0;
+    width: 100%;
+    height: 112px;
+    opacity: 0.14;
+    background: linear-gradient(
+      -39deg,
+      transparent 20%,
+      #72a0ea 20% 24%,
+      transparent 24% 28%,
+      #72a0ea 28% 37%,
+      transparent 37% 41%,
+      #72a0ea 41% 62%,
+      transparent 62%
+    );
+  }
+}
+@media (max-width: 1023px) {
+  .portal .heading {
+    margin-bottom: 14px;
+  }
+  .portal .heading h1 {
+    font-size: 22px;
+    font-weight: 680;
+  }
+  .portal .directory .toolbar {
+    gap: 10px;
+  }
+  .workspace .directory .detail {
+    padding-top: 0;
+  }
+  .workspace .detail .record-name {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .workspace [data-slot="button"] {
+    transition:
+      background-color 0.16s,
+      color 0.16s,
+      transform 0.18s;
+  }
+  .workspace
+    [data-slot="button"]:active:not(:disabled, [data-variant="plain"]) {
+    transform: scale(0.97);
+    transition-duration: 70ms;
+  }
+  .workspace .line > svg:last-child {
+    transition: transform 0.18s;
+  }
+  .workspace button.line:is(:active, :focus-visible) > svg:last-child {
+    transform: translateX(3px);
+  }
+  .workspace button.line:active {
+    background: var(--secondary);
+  }
+}
+
+.shortcuts {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .shortcuts {
+    display: grid;
+    gap: 2px;
+    margin-top: 14px;
+    border-top: 1px solid #ffffff20;
+    padding-top: 18px;
+  }
+  .shortcuts > span {
+    font-size: 11px;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    font-weight: 650;
+    color: #9eafc8;
+    padding: 0 14px 8px;
+  }
+  .shortcuts a {
+    border-radius: 8px;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 1.3;
+    min-height: 40px;
+    color: #bfcee5;
+    text-decoration: none;
+    transition:
+      color 150ms,
+      background-color 150ms;
+  }
+  .shortcuts a:hover {
+    color: white;
+    background: #ffffff0b;
+  }
+  .shortcuts a[aria-current] {
+    color: white;
+    background: #204888;
+  }
+  .tab-marker[data-shortcut="true"] {
+    visibility: hidden;
+  }
+  .portal .shell::before {
+    display: none;
+  }
+}
+@media (min-width: 1024px) and (min-height: 1020px) {
+  .portal .shell::before {
+    display: block;
+    bottom: 116px;
+  }
 }

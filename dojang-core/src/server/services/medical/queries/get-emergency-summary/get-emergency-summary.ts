@@ -17,7 +17,7 @@ export async function medicalGetEmergencySummary(
   c: Context,
   i: z.output<typeof medicalGetEmergencySummaryInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   const s = await lesson(c, i.classId),
     p = await person(c, i.studentId);
   console.info({

@@ -5,11 +5,12 @@ import { belts, rankCode, rankPaths } from "../ranks";
 import { ConfirmButton } from "@/components/ui/confirmation";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api, rpc, type Item, UserError } from "../client/client";
 import { usePages } from "../client/pages";
 import { useView } from "../lib/navigation";
-import { full, label, toMinor } from "../lib/format";
+import { full, label } from "../lib/format";
 import {
   Row,
   Heading,
@@ -25,7 +26,7 @@ type Candidate = Item<typeof rpc.examinations.getRoster>;
 type Exam = Awaited<ReturnType<typeof rpc.examinations.get>>;
 type CandidateProps = { student: Candidate; exam: Exam; close: () => void };
 function CandidateDetails({ student, exam, close }: CandidateProps) {
-  const { school, can, role } = useView();
+  const { can } = useView();
   const [step, set] = useState("");
   const { studentId } = student,
     examId = exam.id;
@@ -34,14 +35,6 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
     (cursor) => rpc.examinations.getGrades({ examId, studentId, cursor }),
     !!exam.rubric && can("examinations.getGrades"),
   );
-  const examiner: Field = {
-    name: "coach",
-    label: "Examinador",
-    options: exam.examiners
-      .filter((c) => role === "admin" || c.coachId === school.coachId)
-      .map((c) => [c.coachId, full(c)]),
-    initial: school.coachId ?? undefined,
-  };
   const allow = student.success === null && exam.state === "scheduled";
   if (step === "grade" && exam.rubric) {
     const criteria = exam.rubric.criteria;
@@ -49,7 +42,6 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
       <EditForm
         title={full(student)}
         fields={[
-          examiner,
           ...criteria.map((c, i): Field => ({
             name: "score" + i,
             label: c.name + " · " + c.weight + " %",
@@ -61,7 +53,6 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
           rpc.examinations.grade({
             examId,
             studentId,
-            coachId: v.coach!,
             scores: criteria.map((_, i) => Number(v["score" + i])),
           })
         }
@@ -75,7 +66,6 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
       <EditForm
         title={full(student)}
         fields={[
-          examiner,
           {
             name: "result",
             label: "Resultado",
@@ -97,7 +87,6 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
           rpc.examinations.recordResult({
             studentId,
             examId,
-            coachId: v.coach!,
             passed: v.result === "yes",
             observations: v.notes || undefined,
           })
@@ -146,12 +135,11 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
       {exam.rubric && can("examinations.getGrades") && (
         <>
           <State query={grades} />
-          {grades.items.map((g) => {
-            const coach = exam.examiners.find((c) => c.coachId === g.coachId);
+          {grades.items.map((g, index) => {
             return (
               <Row
-                key={g.coachId}
-                title={coach ? full(coach) : g.coachId}
+                key={index}
+                title="Evaluación"
                 end={g.score + " / 100"}
                 detail={exam.rubric?.criteria
                   .map((c, i) => c.name + " " + g.scores[i])
@@ -163,9 +151,9 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
         </>
       )}
       {student.corrected && <p>Resultado corregido</p>}
-      {allow && !!examiner.options?.length && (
+      {allow && (
         <>
-          {exam.rubric && can("examinations.grade") && (
+          {exam.rubric && !student.gradeCount && can("examinations.grade") && (
             <Button variant="outline" onClick={() => set("grade")}>
               Calificar
             </Button>
@@ -173,9 +161,7 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
           {can("examinations.recordResult") && (
             <Button
               variant="action"
-              disabled={
-                !!exam.rubric && student.gradeCount < exam.examiners.length
-              }
+              disabled={!!exam.rubric && student.gradeCount === 0}
               onClick={() => set("result")}
             >
               Registrar resultado
@@ -192,23 +178,11 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
   );
 }
 function RegisterStudent({ exam, close }: { exam: Exam; close: () => void }) {
-  const { can, fmt, school } = useView();
+  const { can } = useView();
   const [studentId, select] = useState("");
   const student = useQuery({
     ...api.students.get.queryOptions({ input: { studentId } }),
     enabled: !!studentId && can("students.get"),
-  });
-  const plans = useQuery({
-    ...api.memberships.list.queryOptions({
-      input: {
-        studentId,
-        startDate: exam.date,
-        endDate: exam.date,
-        paused: false,
-        limit: 100,
-      },
-    }),
-    enabled: !!studentId && !!exam.feeMinor && can("memberships.list"),
   });
   if (!studentId)
     return (
@@ -242,26 +216,10 @@ function RegisterStudent({ exam, close }: { exam: Exam; close: () => void }) {
   const targets = current
     ? belts.filter((b) => current.next.includes(b.code))
     : belts;
-  const options =
-    plans.data?.items.filter((m) => m.currency === school.currency) ?? [];
-  if (
-    (can("students.get") && !student.data) ||
-    (exam.feeMinor && !plans.data) ||
-    !targets.length ||
-    (exam.feeMinor && !options.length)
-  )
+  if ((can("students.get") && !student.data) || !targets.length)
     return (
       <Modal title="Inscribir alumno" close={close}>
         {can("students.get") && <State query={student} shape="select" />}
-        {!!exam.feeMinor &&
-          (can("memberships.list") ? (
-            <State query={plans} shape="select" />
-          ) : (
-            <Empty>Se necesita acceso a las membresías.</Empty>
-          ))}
-        {plans.data && !options.length && (
-          <Empty>No hay una membresía activa para esta fecha.</Empty>
-        )}
         {!targets.length && (
           <Empty>El alumno ya alcanzó el último grado.</Empty>
         )}
@@ -278,13 +236,6 @@ function RegisterStudent({ exam, close }: { exam: Exam; close: () => void }) {
       options: targets.map((b) => [b.code, b.name]),
     },
   ];
-  if (exam.feeMinor)
-    fields.push({
-      name: "membership",
-      label: "Membresía",
-      initial: options.length === 1 ? options[0]!.id : "",
-      options: options.map((m) => [m.id, m.plan]),
-    });
   return (
     <EditForm
       key={studentId}
@@ -296,14 +247,12 @@ function RegisterStudent({ exam, close }: { exam: Exam; close: () => void }) {
           examId: exam.id,
           studentId,
           to: rankCode.parse(v.to),
-          membershipId: v.membership,
         })
       }
     >
       <p>
         {student.data ? full(student.data) : studentId} · {current?.name}
       </p>
-      <p>Cuota de examen · {fmt.money(exam.feeMinor)}</p>
       <Button variant="link" onClick={() => select("")}>
         Cambiar alumno
       </Button>
@@ -321,10 +270,6 @@ function ExamRoster({ examId }: { examId: string }) {
     can("examinations.getRoster"),
   );
 
-  const coaches = useQuery({
-    ...api.instructors.list.queryOptions({ input: { limit: 100 } }),
-    enabled: step === "assign",
-  });
   const action = useAction();
   const exam = q.data,
     student = roster.items.find((r) => r.studentId === step);
@@ -340,19 +285,11 @@ function ExamRoster({ examId }: { examId: string }) {
     <>
       <Heading
         title={exam.name}
-        subtitle={[
-          fmt.date(exam.date),
-          fmt.money(exam.feeMinor),
-          label(exam.state),
-        ].join(" · ")}
+        subtitle={[fmt.date(exam.date), label(exam.state)].join(" · ")}
         back={() => go("exam")}
       />
       <div className="split">
         <div className="stack">
-          <h2>Examinadores</h2>
-          {exam.examiners.map((e) => (
-            <Row key={e.coachId} title={full(e)} />
-          ))}
           {exam.rubric && (
             <>
               <h2>Rúbrica · mínimo {exam.rubric.passingScore}</h2>
@@ -363,11 +300,6 @@ function ExamRoster({ examId }: { examId: string }) {
           )}
           {exam.state === "scheduled" && (
             <>
-              {can("examinations.assignExaminer") && (
-                <Button variant="outline" onClick={() => set("assign")}>
-                  Asignar examinador
-                </Button>
-              )}
               {can("examinations.register") && can("ranks.list") && (
                 <Button variant="default" onClick={() => set("register")}>
                   Inscribir alumno
@@ -430,24 +362,6 @@ function ExamRoster({ examId }: { examId: string }) {
       {student && (
         <CandidateDetails exam={exam} student={student} close={close} />
       )}
-      {step === "assign" && (
-        <EditForm
-          title="Asignar examinador"
-          close={close}
-          fields={[
-            {
-              name: "coach",
-              label: "Instructor",
-              source: coaches,
-              options:
-                coaches.data?.items.map((r) => [r.studentId, full(r)]) ?? [],
-            },
-          ]}
-          submit={(v) =>
-            rpc.examinations.assignExaminer({ examId, coachId: v.coach! })
-          }
-        ></EditForm>
-      )}
       {step === "register" && <RegisterStudent exam={exam} close={close} />}
       {step === "move" && (
         <EditForm
@@ -486,15 +400,12 @@ function ExamRoster({ examId }: { examId: string }) {
   );
 }
 function NewExam({ series, close }: { series: boolean; close: () => void }) {
-  const { school } = useView();
   const fields: Field[] = [
     { name: "name", label: "Nombre" },
-    { name: "date", label: series ? "Primera fecha" : "Fecha", type: "date" },
     {
-      name: "fee",
-      label: "Cuota en " + school.currency,
-      type: "money",
-      initial: "0",
+      name: "date",
+      label: series ? "Primera fecha" : "Fecha",
+      type: "date",
     },
   ];
   if (series)
@@ -513,6 +424,7 @@ function NewExam({ series, close }: { series: boolean; close: () => void }) {
     {
       name: "criteria",
       label: "Criterios y pesos · uno por línea, suma 100",
+      section: "Evaluación",
       optional: true,
       type: "textarea",
       placeholder: "Técnica 60\nPoomsae 40",
@@ -547,7 +459,6 @@ function NewExam({ series, close }: { series: boolean; close: () => void }) {
           );
         const common = {
           name: v.name!,
-          feeMinor: toMinor(v.fee!, school.precision),
           rubric: criteria
             ? { criteria, passingScore: Number(v.pass) }
             : undefined,
@@ -587,13 +498,14 @@ export default function Exams() {
   if (id && can("examinations.get")) return <ExamRoster examId={id} />;
   return (
     <>
-      <Heading title="Exámenes" />
-      <div className="tools">
+      <Heading title="Exámenes">
         {can("examinations.create") && (
           <Button variant="action" onClick={() => set("exam")}>
             Nuevo examen
           </Button>
         )}
+      </Heading>
+      <div className="tools exam-tools">
         {can("examinations.createSeries") && (
           <Button variant="outline" onClick={() => set("series")}>
             Nuevo ciclo
@@ -621,7 +533,18 @@ export default function Exams() {
         />
       ))}
       <More {...q.more} />
-      {q.data && !q.items.length && <Empty>No hay exámenes programados.</Empty>}
+      {q.data && !q.items.length && (
+        <Empty
+          icon={CalendarDays}
+          hint={
+            can("examinations.create")
+              ? "Programa una fecha individual o crea un ciclo recurrente."
+              : "Las próximas evaluaciones aparecerán aquí."
+          }
+        >
+          No hay exámenes programados.
+        </Empty>
+      )}
       {(step === "exam" || step === "series") && (
         <NewExam series={step === "series"} close={close} />
       )}

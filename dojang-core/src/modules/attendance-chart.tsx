@@ -16,8 +16,17 @@ export default function AttendanceChart({ rows }: Props) {
   return (
     <div style={{ height: Math.max(210, rows.length * 46 + 80) }}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} layout="vertical" margin={{ left: 4, right: 12 }}>
-          <CartesianGrid horizontal={false} stroke="var(--border)" />
+        <BarChart
+          data={data}
+          layout="vertical"
+          barSize={16}
+          margin={{ left: 4, right: 12 }}
+        >
+          <CartesianGrid
+            strokeDasharray="3 4"
+            horizontal={false}
+            stroke="var(--border)"
+          />
           <XAxis type="number" allowDecimals={false} fontSize={12} />
           <YAxis
             dataKey="student"
@@ -26,7 +35,13 @@ export default function AttendanceChart({ rows }: Props) {
             fontSize={12}
             interval={0}
           />
-          <Tooltip />
+          <Tooltip
+            cursor={{ fill: "var(--muted)" }}
+            contentStyle={{
+              borderRadius: 12,
+              border: "1px solid var(--border)",
+            }}
+          />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           <Bar
             stackId="total"

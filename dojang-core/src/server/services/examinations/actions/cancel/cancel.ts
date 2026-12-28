@@ -9,7 +9,7 @@ import {
 } from "../../../core";
 import { publicId } from "../../../identity";
 import { revision, schoolToday, noResults } from "../../../exam-calendar";
-import { notice, voidCharges } from "../../../exam";
+import { notice } from "../../../exam";
 export const examinationsCancelInput = z.strictObject({
   examId: publicId,
   revision,
@@ -33,7 +33,6 @@ export async function examinationsCancel(
         await schoolToday(c),
       ),
       guard(c),
-      ...voidCharges(c, i.examId, i.reason),
       notice(c, i.examId, "cancelled"),
     ],
     i.reason,

@@ -15,11 +15,10 @@ export async function examinationsCreate(
   return write(c, "examinations.create", id, [
     stmt(
       c,
-      "INSERT INTO @examination(public_id,name,date,fee_minor,rubric) VALUES(?,?,?,?,?) RETURNING public_id",
+      "INSERT INTO @examination(public_id,name,date,rubric) VALUES(?,?,?,?) RETURNING public_id",
       id,
       i.name,
       i.date,
-      i.feeMinor,
       i.rubric ? JSON.stringify(i.rubric) : null,
     ),
   ]);

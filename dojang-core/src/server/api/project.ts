@@ -1,7 +1,7 @@
 import { symmetricDecrypt, symmetricEncrypt } from "better-auth/crypto";
 import { digest, fail, rows, z, type Context } from "../services/core";
 import type { Operation } from "./policy";
-import { ack, generated } from "./dto";
+import { ack } from "./dto";
 
 type Data = Record<string, unknown>;
 const tables: Record<string, string> = {
@@ -15,21 +15,16 @@ const tables: Record<string, string> = {
   to: "ranks",
   groupId: "groups",
   scheduleId: "schedule",
-  membershipId: "membership",
   requirementId: "rankRequirement",
-  feeId: "fee",
   studentId: "registration",
-  coachId: "registration",
 };
 const flags = new Set([
   "success",
-  "overdue",
   "guardian",
   "emergency",
   "banned",
   "corrected",
   "repeatable",
-  "paused",
   "isTimeRequired",
 ]);
 // Gather references across the entire page, including nested records.
@@ -111,7 +106,6 @@ export async function project(
 ) {
   if (output === ack) return { ok: true };
   const items = Array.isArray(result) ? result : [result];
-  if (output === generated && !items.length) return null;
   if (output instanceof z.ZodObject && "items" in output.shape) {
     const limit = Number(input.limit ?? items.length);
     let nextCursor: string | null = null;

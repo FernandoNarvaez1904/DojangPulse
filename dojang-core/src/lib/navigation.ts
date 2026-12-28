@@ -5,7 +5,6 @@ import type { formats } from "./format";
 export const roles = {
   admin: "Administración",
 
-  coach: "Entrenador",
   student: "Estudiante",
   guardian: "Responsable",
 };
@@ -18,16 +17,13 @@ export const titles = {
   alumnos: "Alumnos",
   expediente: "Expediente",
   clases: "Clases",
-  cobros: "Cobros",
   mas: "Más",
   exam: "Exámenes",
   escanear: "Escanear",
   horario: "Horario",
   carne: "Carné",
   progreso: "Progreso",
-  pagos: "Pagos",
   grupos: "Grupos",
-  instructores: "Instructores",
   grados: "Requisitos de ascenso",
   insignias: "Insignias",
   informes: "Informes",
@@ -36,7 +32,6 @@ export const titles = {
   asistencia: "Asistencia",
   familia: "Responsables",
   turnos: "Horarios",
-  membresias: "Membresías",
 };
 export type Page = keyof typeof titles;
 export const searchSchema = z.object({
@@ -49,22 +44,24 @@ export const searchSchema = z.object({
     .regex(/^[a-zA-Z0-9_-]{1,64}$/)
     .optional()
     .catch(undefined),
+  returnClass: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,64}$/)
+    .optional()
+    .catch(undefined),
   day: z.iso.date().optional().catch(undefined),
 });
 export type Destination = z.output<typeof searchSchema>;
 export const tabs: Record<Role, Page[]> = {
-  admin: ["alumnos", "clases", "cobros", "mas"],
+  admin: ["alumnos", "clases", "escanear", "mas"],
 
-  coach: ["clases", "escanear", "exam", "mas"],
   student: ["hoy", "horario", "carne", "progreso", "mas"],
-  guardian: ["hoy", "horario", "carne", "pagos", "mas"],
+  guardian: ["hoy", "horario", "carne", "mas"],
 };
 const management: Page[] = [
   "grupos",
-  "instructores",
   "turnos",
   "familia",
-  "membresias",
   "grados",
   "exam",
   "insignias",
@@ -73,8 +70,7 @@ const management: Page[] = [
 export const extra: Record<Role, Page[]> = {
   admin: [...management, "cuentas", "ajustes"],
 
-  coach: ["insignias"],
-  student: ["asistencia", "exam", "insignias", "pagos"],
+  student: ["asistencia", "exam", "insignias"],
   guardian: ["asistencia", "exam", "progreso", "insignias"],
 };
 export type UserView = {
@@ -84,10 +80,11 @@ export type UserView = {
   fmt: ReturnType<typeof formats>;
   online: boolean;
   wide: boolean;
-  go: (page: Page, id?: string, day?: string) => void;
+  go: (page: Page, id?: string, day?: string, returnClass?: string) => void;
   page: Page;
   id?: string;
   day?: string;
+  returnClass?: string;
 };
 export const ViewContext = createContext<UserView | null>(null);
 export function useView() {

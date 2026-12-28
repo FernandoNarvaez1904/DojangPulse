@@ -13,12 +13,6 @@ const school = {
   name: "Demo",
   timezone: "UTC",
   locale: "en",
-  currency: "USD",
-  precision: 2,
-  billingDay: 1,
-  graceDays: 0,
-  firstMonth: "full",
-  receiptPrefix: "R",
   adultAge: 18,
   correctionHours: 1,
   address: "School",
@@ -27,14 +21,11 @@ const school = {
 const id = "a".repeat(32),
   studentId = "JDK-7K3M9X2Q";
 function sample(schema, key) {
-  if (key === "membership")
-    return { plan: "Plan", fee: 1000, start: "2026-01-01" };
   if (key === "url") return "https://example.test/id/" + id;
   if (key === "scores") return [80];
   if (key === "students")
     return [
       {
-        membership: sample({}, "membership"),
         rankId: "GUP_10",
         firstName: "Test",
         lastName: "Person",
@@ -44,7 +35,7 @@ function sample(schema, key) {
   if (key === "studentIds") return [studentId];
   if (key === "config") return school;
   if (key === "period") return "2026-01";
-  if (["coachId", "studentId"].includes(key)) return studentId;
+  if (key === "studentId") return studentId;
   if (key === "marks") return [{ studentId, status: "present" }];
   if (schema.enum) return schema.enum[0];
   if (schema.const !== undefined) return schema.const;
@@ -68,7 +59,7 @@ test("Every v1 school procedure rejects a missing session and enforces role or M
     ),
     { context: { headers: new Headers() } },
   );
-  assert.equal(contracts.size, 158);
+  assert.equal(contracts.size, 124);
   assert.ok(
     [...contracts.keys()].every(
       (op) =>

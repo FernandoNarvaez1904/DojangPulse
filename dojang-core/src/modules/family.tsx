@@ -7,9 +7,8 @@ import {
 } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "../components/ui/skeleton";
-import Statement from "./billing";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Download, IdCard } from "lucide-react";
+import { Download, IdCard } from "lucide-react";
 import { api, rpc, type FamilyStudent } from "../client/client";
 import { State, Empty, Row, Heading, More } from "../components/ui/common";
 import { useView, type Page, titles } from "../lib/navigation";
@@ -18,6 +17,12 @@ import { usePages } from "../client/pages";
 import { Agenda, Banner } from "./classes";
 import StudentCard from "./student-card";
 
+const familyEmpty: Record<string, string> = {
+  asistencia: "Tus asistencias aparecerán aquí.",
+  progreso: "Aquí podrás consultar tus avances en el entrenamiento.",
+  exam: "Aquí aparecerán tus evaluaciones.",
+  insignias: "Aquí aparecerán las insignias que obtengas.",
+};
 function FamilyRecords(props: { studentId: string }) {
   const { page, fmt, school } = useView(),
     { studentId } = props;
@@ -111,39 +116,25 @@ function FamilyRecords(props: { studentId: string }) {
           />
         ))}
       {query.data && !query.items.length && (
-        <Empty>Aún no hay registros.</Empty>
+        <Empty hint={familyEmpty[page]}>Aún no hay registros.</Empty>
       )}
       <More {...query.more} />
     </>
   );
 }
 function Linked(props: { student: FamilyStudent }) {
-  const { page, fmt, go, school, can, role } = useView(),
+  const { page, fmt, go, school, can } = useView(),
     { student } = props,
     { studentId } = student;
   const home = page === "hoy";
-  const money =
-    can("billing.getStudentBalance") &&
-    (role === "guardian" ? student.dependent : student.adult);
   const classes = usePages(
     ["schedule", studentId, fmt.today],
     (cursor) => rpc.me.getSchedule({ studentId, startDate: fmt.today, cursor }),
     can("me.getSchedule") && (home || page === "horario"),
   );
-  const balance = useQuery({
-    ...api.billing.getStudentBalance.queryOptions({ input: { studentId } }),
-    enabled: money && home,
-    staleTime: 15000,
-  });
   const current = classes.items.find((l) => l.endTime > Date.now());
 
   if (page === "carne") return <StudentCard studentId={studentId} />;
-  if (page === "pagos")
-    return money ? (
-      <Statement family={studentId} />
-    ) : (
-      <Empty>Consulta con tu responsable.</Empty>
-    );
   if (page === "horario")
     return (
       <>
@@ -196,22 +187,6 @@ function Linked(props: { student: FamilyStudent }) {
             <IdCard />
             Ver carné
           </Button>
-        )}
-        {money && (
-          <section>
-            <State query={balance} shape="balance" />
-            {balance.data?.items.map((m) => (
-              <Row
-                key={m.currency}
-                title="Saldo pendiente"
-                end={<b>{fmt.money(m.outstanding, m.currency)}</b>}
-              />
-            ))}
-            <Button variant="link" onClick={() => go("pagos")}>
-              Ver estado de cuenta
-              <ArrowRight size={17} />
-            </Button>
-          </section>
         )}
       </div>
       <section>

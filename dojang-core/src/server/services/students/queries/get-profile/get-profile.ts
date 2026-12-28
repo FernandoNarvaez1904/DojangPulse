@@ -27,10 +27,5 @@ export async function studentsGetProfile(
     "SELECT g.public_id,g.name FROM @groups g JOIN @personGroup l ON g.id=l.groupId WHERE l.personId=? AND l.removed_at IS NULL AND g.archived_at IS NULL ORDER BY g.name",
     p,
   );
-  const memberships = await rows(
-    c,
-    "SELECT * FROM @membership WHERE person_id=? ORDER BY starts_on DESC",
-    p,
-  );
-  return { ...profile, groups, memberships, guardians: await guardians(c, p) };
+  return { ...profile, groups, guardians: await guardians(c, p) };
 }

@@ -12,7 +12,7 @@ export async function identificationGetStudentCard(
   const { toSVG } = await import("bwip-js/generic");
   const info = await one(
     c,
-    "SELECT firstName,lastName,card_token,r.name AS rankName FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=? AND p.isCoach=0 AND p.archived_at IS NULL",
+    "SELECT firstName,lastName,card_token,r.name AS rankName FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=? AND p.archived_at IS NULL",
     p,
   );
   const url = cardUrl(c.config.BETTER_AUTH_URL, info.card_token);

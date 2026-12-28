@@ -11,10 +11,14 @@ export function Toaster(props: ToasterProps) {
     <Sonner
       theme="light"
       className="toaster group"
-      position="top-center"
-      offset={96}
-      mobileOffset={{ top: 84, left: 16, right: 16 }}
-      duration={2800}
+      position="bottom-center"
+      offset={{ bottom: "calc(24px + var(--toast-nav, 0px))" }}
+      mobileOffset={{
+        bottom: "calc(76px + env(safe-area-inset-bottom))",
+        left: 16,
+        right: 16,
+      }}
+      duration={2200}
       icons={{
         success: <CircleCheckIcon className="size-4 text-success-foreground" />,
         info: <InfoIcon className="size-4 text-primary" />,

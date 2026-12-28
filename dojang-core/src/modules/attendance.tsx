@@ -7,17 +7,16 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Status } from "@/components/ui/common";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, CalendarDays, Ellipsis, ScanLine } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  UsersRound,
+  Ellipsis,
+  ScanLine,
+} from "lucide-react";
 import { z } from "zod";
 import { api, rpc, type Lesson, type Mark } from "../client/client";
-import {
-  Heading,
-  State,
-  Empty,
-  Row,
-  Modal,
-  useAction,
-} from "../components/ui/common";
+import { State, Empty, Modal, useAction } from "../components/ui/common";
 import { EditForm, reason } from "../components/ui/form";
 import { useView } from "../lib/navigation";
 import { full, label, localDate } from "../lib/format";
@@ -96,7 +95,7 @@ export function Roster(props: RosterProps) {
     classId = lesson.id;
   const { roster, connected } = useRoster(lesson);
   const [modal, show] = useState<
-    "review" | "scan" | "reason" | "cancel" | "emergency" | "assessment" | null
+    "review" | "scan" | "reason" | "cancel" | "assessment" | null
   >(props.scan ? "scan" : null);
   const [assessmentTarget, setAssessmentTarget] = useState<RankCode>();
   const [selected, select] = useState<Mark>(),
@@ -147,66 +146,7 @@ export function Roster(props: RosterProps) {
     if (ok) close();
     return ok;
   }
-  const profile = useQuery({
-    ...api.medical.getEmergencySummary.queryOptions({
-      input: { studentId: selected?.studentId ?? "", classId },
-    }),
-    enabled: !!selected && modal === "emergency",
-    gcTime: 0,
-    staleTime: 0,
-    refetchOnWindowFocus: false,
-    retry: false,
-  });
   if (lesson.state === "cancelled") return <Empty>Clase cancelada</Empty>;
-  if (selected && modal === "emergency")
-    return (
-      <section className="student-file">
-        <Heading title="Expediente" subtitle={full(selected)} back={close} />
-        <div className="file-grid">
-          <section className="file-emergency">
-            <h2>Emergencias</h2>
-            <State query={profile} shape="rows" count={2} />
-            {profile.data && !profile.data.items.some((x) => x.contactName) && (
-              <p>Sin contacto registrado.</p>
-            )}
-            {profile.data?.items.map(
-              (x, i) =>
-                x.contactName && (
-                  <Row
-                    key={i}
-                    title={x.contactName}
-                    detail={x.relationship}
-                    end={
-                      x.phone ? (
-                        <a href={"tel:" + x.phone.replace(/[^+0-9]/g, "")}>
-                          {x.phone}
-                        </a>
-                      ) : (
-                        "Sin teléfono"
-                      )
-                    }
-                  />
-                ),
-            )}
-          </section>
-          <section>
-            <h2>Indicaciones para la clase</h2>
-            {profile.data && (
-              <>
-                <Row
-                  title="Alergias"
-                  detail={profile.data.items[0]?.allergies || "Sin datos"}
-                />
-                <Row
-                  title="Indicaciones"
-                  detail={profile.data.items[0]?.instructions || "Sin datos"}
-                />
-              </>
-            )}
-          </section>
-        </div>
-      </section>
-    );
   const cancel =
     can("classes.cancel") && ["scheduled", "active"].includes(lesson.state);
   const cancelModal = modal === "cancel" && (
@@ -352,7 +292,14 @@ export function Roster(props: RosterProps) {
           {!roster.data ? (
             <State query={roster} shape="roster" />
           ) : (
-            !rows.length && <Empty>No hay estudiantes en la lista.</Empty>
+            !rows.length && (
+              <Empty
+                icon={UsersRound}
+                hint="Revisa los alumnos inscritos en el grupo de esta clase."
+              >
+                No hay estudiantes en la lista.
+              </Empty>
+            )
           )}
           {(pending ? left : rows).map((r) => (
             <div key={r.studentId} className="mark-row">
@@ -399,13 +346,16 @@ export function Roster(props: RosterProps) {
             ) : (
               <p>Terminó el plazo para corregir la asistencia.</p>
             ))}
-          {can("medical.getEmergencySummary") && (
+          {can("students.getProfile") && (
             <Button
               variant="outline"
               onClick={() =>
-                can("students.getProfile")
-                  ? go("expediente", selected.studentId)
-                  : show("emergency")
+                go(
+                  "expediente",
+                  selected.studentId,
+                  localDate(school.timezone, lesson.startTime),
+                  classId,
+                )
               }
             >
               Expediente · Emergencias

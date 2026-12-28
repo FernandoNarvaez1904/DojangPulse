@@ -14,7 +14,7 @@ export async function classesStart(
   c: Context,
   i: z.output<typeof classesStartInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   const s = await lesson(c, i.classId);
   return write(c, "classes.start", i.classId, [
     stmt(
@@ -26,7 +26,7 @@ export async function classesStart(
     stmt(
       c,
       `INSERT INTO @class_roster(session_id,person_id)
-SELECT DISTINCT cg.session_id,p.id FROM @classSessionGroup cg JOIN @personGroup pg ON cg.group_id=pg.groupId JOIN @persons p ON pg.personId=p.id WHERE cg.session_id=? AND pg.removed_at IS NULL AND p.archived_at IS NULL AND p.isCoach=0`,
+SELECT DISTINCT cg.session_id,p.id FROM @classSessionGroup cg JOIN @personGroup pg ON cg.group_id=pg.groupId JOIN @persons p ON pg.personId=p.id WHERE cg.session_id=? AND pg.removed_at IS NULL AND p.archived_at IS NULL`,
       Number(s.id),
     ),
   ]);

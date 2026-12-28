@@ -28,18 +28,17 @@ export async function serve(
     const { examDocument } = await import("./exam-documents");
     return examDocument(c, kind, code, key);
   }
+  if (kind !== "card" && kind !== "photo") fail("NOT_FOUND");
   if (kind === "card") allow(c);
   await authorize(
     c,
-    kind === "receipt"
-      ? "receipts.get"
-      : kind === "card"
-        ? "identification.getStudentCard"
-        : request.method === "GET"
-          ? "students.get"
-          : "students.update",
+    kind === "card"
+      ? "identification.getStudentCard"
+      : request.method === "GET"
+        ? "students.get"
+        : "students.update",
   );
-  const p = await linked(c, code!, kind === "receipt");
+  const p = await linked(c, code!);
   const profile = await one(
     c,
     "SELECT p.firstName,p.lastName,p.birthDate,p.photo_key,p.card_token,r.name rank FROM @persons p JOIN @ranks r ON r.id=p.currentRank WHERE p.id=?",
@@ -53,18 +52,6 @@ export async function serve(
         "X-Content-Type-Options": "nosniff",
       },
     });
-  if (kind === "receipt" && key && request.method === "GET") {
-    await one(
-      c,
-      "SELECT 1 FROM @receipt r JOIN @payment p ON p.id=r.payment_id JOIN @fee f ON f.id=p.fee_id JOIN @membership m ON m.id=f.membership_id WHERE r.public_id=? AND m.person_id=?",
-      key,
-      p,
-    );
-    const file = await bucket.get("receipts/" + key + ".pdf");
-    return file
-      ? send(await file.arrayBuffer(), "application/pdf")
-      : new Response(null, { status: 202, headers: { "Retry-After": "10" } });
-  }
   if (kind === "photo" && ["PUT", "DELETE"].includes(request.method)) {
     allow(c);
     let path: string | null = null;

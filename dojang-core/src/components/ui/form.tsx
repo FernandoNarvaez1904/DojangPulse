@@ -11,24 +11,18 @@ import { Alert } from "@/components/ui/alert";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import type { ReactNode } from "react";
+import { Fragment, useId, type ReactNode } from "react";
+import { DialogClose } from "./dialog";
+import { Check, LoaderCircle } from "lucide-react";
 import { Modal, useAction, State, type QueryState } from "./common";
-import { toMinor } from "../../lib/format";
 import { useView } from "../../lib/navigation";
 
 export type Field = {
   name: string;
   label: string;
-  type?:
-    | "date"
-    | "time"
-    | "number"
-    | "email"
-    | "tel"
-    | "text"
-    | "month"
-    | "textarea"
-    | "money";
+  section?: string;
+  half?: boolean;
+  type?: "date" | "time" | "number" | "email" | "tel" | "text" | "textarea";
   min?: number;
   max?: number;
   placeholder?: string;
@@ -53,8 +47,9 @@ export const reason: Field = {
   type: "textarea",
 };
 export function EditForm(props: FormProps) {
-  const { online, school } = useView(),
+  const { online } = useView(),
     act = useAction();
+  const formId = useId();
   const schema = z
     .object(
       Object.fromEntries(
@@ -73,12 +68,16 @@ export function EditForm(props: FormProps) {
                       ? Number.isSafeInteger(Number(value)) &&
                         Number(value) >= (f.min ?? 0) &&
                         Number(value) <= (f.max ?? 1e12)
-                      : f.type === "money"
-                        ? Number.isSafeInteger(toMinor(value, school.precision))
-                        : f.options
-                          ? f.options.some((o) => o[0] === value)
-                          : true,
-              "Verifica este campo.",
+                      : f.options
+                        ? f.options.some((o) => o[0] === value)
+                        : true,
+              f.type === "email"
+                ? "Escribe un correo válido."
+                : f.type === "number"
+                  ? "Escribe un número entero dentro del rango permitido."
+                  : f.options
+                    ? "Selecciona una opción."
+                    : "Completa este campo.",
             ),
         ]),
       ),
@@ -129,73 +128,106 @@ export function EditForm(props: FormProps) {
         })}
       >
         {props.children}
-        {props.fields.map((f) => {
-          if (
-            f.showFor &&
-            !f.showFor.values.includes(values[f.showFor.name] ?? "")
-          )
-            return null;
-          if (f.source && (f.source.isPending || f.source.error))
-            return (
-              <div key={f.name} className="grid gap-1.5">
-                <span className="text-sm font-bold">{f.label}</span>
-                <State query={f.source} shape="select" />
-              </div>
+        <div className="field-grid">
+          {props.fields.map((f) => {
+            if (
+              f.showFor &&
+              !f.showFor.values.includes(values[f.showFor.name] ?? "")
+            )
+              return null;
+            const fieldLabel = (
+              <span className="field-label">
+                {f.label}
+                {f.optional && !f.showFor && <span>Opcional</span>}
+              </span>
             );
-          const input = {
-            ...register(f.name),
-            required: !f.optional,
-            placeholder: f.placeholder,
-            "aria-invalid": !!errors[f.name],
-          };
-          return (
-            <Label key={f.name}>
-              {f.label}
-              {f.optional && !f.showFor ? " (opcional)" : ""}
-              {f.options ? (
-                <>
-                  <NativeSelect {...input}>
-                    <NativeSelectOption value="">
-                      Seleccionar…
-                    </NativeSelectOption>
-                    {f.options.map(([value, name]) => (
-                      <NativeSelectOption key={value} value={value}>
-                        {name}
-                      </NativeSelectOption>
-                    ))}
-                  </NativeSelect>
-                  <Belt code={values[f.name]} iconOnly />{" "}
-                </>
-              ) : f.type === "textarea" ? (
-                <Textarea {...input} maxLength={200} />
-              ) : (
-                <Input
-                  {...input}
-                  type={f.type === "money" ? "text" : (f.type ?? "text")}
-                  inputMode={f.type === "money" ? "decimal" : undefined}
-                  min={f.min}
-                  max={f.max}
-                  maxLength={200}
-                />
-              )}
-              {errors[f.name] && (
-                <small role="alert">{String(errors[f.name]?.message)}</small>
-              )}
-            </Label>
-          );
-        })}
+            const errorId = formId + "-" + f.name;
+            const input = {
+              ...register(f.name),
+              required: !f.optional || !!f.showFor,
+              "aria-describedby": errors[f.name] ? errorId : undefined,
+
+              placeholder: f.placeholder,
+              "aria-invalid": !!errors[f.name],
+            };
+            return (
+              <Fragment key={f.name}>
+                {f.section && <h3 className="field-heading">{f.section}</h3>}
+                <div className={f.half ? "form-field half" : "form-field"}>
+                  {f.source && (f.source.isPending || f.source.error) ? (
+                    <div className="grid gap-1.5">
+                      {fieldLabel}
+                      <State query={f.source} shape="select" />
+                    </div>
+                  ) : (
+                    <Label>
+                      {fieldLabel}
+                      {f.options ? (
+                        <>
+                          <NativeSelect {...input}>
+                            <NativeSelectOption value="">
+                              Seleccionar…
+                            </NativeSelectOption>
+                            {f.options.map(([value, name]) => (
+                              <NativeSelectOption key={value} value={value}>
+                                {name}
+                              </NativeSelectOption>
+                            ))}
+                          </NativeSelect>
+                          <Belt code={values[f.name]} iconOnly />{" "}
+                        </>
+                      ) : f.type === "textarea" ? (
+                        <Textarea {...input} maxLength={200} />
+                      ) : (
+                        <Input
+                          {...input}
+                          type={f.type ?? "text"}
+                          min={f.min}
+                          max={f.max}
+                          maxLength={200}
+                        />
+                      )}
+                    </Label>
+                  )}
+                  {errors[f.name] && (
+                    <small id={errorId} role="alert">
+                      {String(errors[f.name]?.message)}
+                    </small>
+                  )}
+                </div>
+              </Fragment>
+            );
+          })}
+        </div>
         {act.error && <Alert variant="destructive">{act.error}</Alert>}
-        <Button
-          type="submit"
-          variant="action"
-          disabled={
-            !online ||
-            props.fields.some((f) => f.source?.isPending || !!f.source?.error)
-          }
-          busy={act.busy}
-        >
-          {props.button ?? "Guardar"}
-        </Button>
+        <div className="form-actions">
+          <DialogClose
+            disabled={act.busy}
+            render={<Button variant="outline" />}
+          >
+            Cancelar
+          </DialogClose>
+          <Button
+            type="submit"
+            variant="action"
+            disabled={
+              !online ||
+              props.fields.some((f) => f.source?.isPending || !!f.source?.error)
+            }
+            busy={act.busy}
+          >
+            {act.busy ? (
+              <LoaderCircle
+                size={16}
+                className="motion-safe:animate-spin"
+                aria-hidden
+              />
+            ) : (
+              <Check size={16} aria-hidden />
+            )}
+            {props.button ?? "Guardar"}
+          </Button>
+        </div>
       </form>
     </Modal>
   );

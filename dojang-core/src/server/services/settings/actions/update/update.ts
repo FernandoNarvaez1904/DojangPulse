@@ -16,13 +16,7 @@ export async function settingsUpdate(
   allow(c);
   const value = JSON.stringify(i.config);
   return write(c, "settings.update", "school", [
-    stmt(
-      c,
-      "UPDATE @school_settings SET config=? WHERE id=1 AND json_extract(config,'$.currency')=? AND json_extract(config,'$.precision')=?",
-      value,
-      i.config.currency,
-      i.config.precision,
-    ),
+    stmt(c, "UPDATE @school_settings SET config=? WHERE id=1", value),
     guard(c),
   ]);
 }

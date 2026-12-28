@@ -23,7 +23,7 @@ export async function accountsResendInvitation(
     stmt(
       c,
       `INSERT INTO @invitation(id,email,role,person_id,contact_id,token_hash,expires)
-SELECT ?,email,role,person_id,contact_id,?,? FROM @invitation a WHERE a.id=? AND a.role IN ('admin','coach','student','guardian') AND state IN ('pending','expired')
+SELECT ?,email,role,person_id,contact_id,?,? FROM @invitation a WHERE a.id=? AND a.role IN ('admin','student','guardian') AND state IN ('pending','expired')
 AND NOT EXISTS(SELECT 1 FROM @invitation b WHERE b.email=a.email AND b.role=a.role AND b.person_id IS a.person_id AND b.id<>a.id AND b.state IN ('accepted','pending') AND b.expires>=a.expires)
 AND (a.person_id IS NULL OR EXISTS(SELECT 1 FROM @persons WHERE id=a.person_id AND archived_at IS NULL))
 AND (a.role<>'guardian' OR EXISTS(SELECT 1 FROM @personContact pc JOIN @contacts t ON t.id=pc.contact_id WHERE pc.person_id=a.person_id AND pc.contact_id=a.contact_id AND guardian=1 AND t.archived_at IS NULL))`,

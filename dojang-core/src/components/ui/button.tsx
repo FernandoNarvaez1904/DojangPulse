@@ -5,12 +5,13 @@ import { cn } from "cn";
 import type { ComponentProps } from "react";
 
 const buttonVariants = cva(
-  "group/button inline-flex items-center justify-center gap-2 rounded-lg border border-transparent text-center text-sm leading-tight font-[750] transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:ring-2 aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0",
+  "group/button inline-flex items-center justify-center gap-1.5 rounded-lg border border-transparent text-center text-sm leading-tight font-semibold transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-55 aria-invalid:ring-2 aria-invalid:ring-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        action: "bg-action text-action-foreground hover:bg-destructive",
+        action:
+          "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/80",
         outline:
           "border-input bg-background text-foreground hover:bg-muted aria-pressed:bg-secondary aria-pressed:text-secondary-foreground aria-pressed:border-primary/50",
         secondary: "bg-secondary text-secondary-foreground hover:bg-primary/15",
@@ -21,12 +22,12 @@ const buttonVariants = cva(
           "justify-start rounded-none border-0 text-left text-inherit [font-weight:inherit]",
       },
       size: {
-        default: "min-h-12 px-4 py-2.5",
-        lg: "min-h-13 px-4 py-3 text-base",
+        default: "min-h-11 px-3 py-2",
+        lg: "min-h-12 px-4 py-2.5 text-sm",
         sm: "min-h-11 px-3 py-2",
-        icon: "size-12 shrink-0",
+        icon: "size-11 shrink-0",
         "icon-sm": "size-11 shrink-0",
-        inline: "min-h-12 px-0.5",
+        inline: "min-h-11 px-0.5",
         plain: "p-0",
       },
     },
@@ -48,13 +49,7 @@ function Button({
 }: ButtonProps) {
   const shape =
     size ??
-    (variant === "plain"
-      ? "plain"
-      : variant === "link"
-        ? "inline"
-        : variant === "default" || variant === "action"
-          ? "lg"
-          : "default");
+    (variant === "plain" ? "plain" : variant === "link" ? "inline" : "default");
   return (
     <ButtonPrimitive
       type={type}

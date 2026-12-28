@@ -5,16 +5,13 @@ import {
   fail,
   guard,
   linked,
-  isAdmin,
   one,
-  person,
   rows,
   settings,
   stmt,
   write,
   z,
 } from "./core";
-import { assigned } from "./academic";
 
 export const metric = z.enum([
   "attendancePercent",
@@ -53,11 +50,6 @@ export async function activeRule(c: Context, id: string) {
 }
 
 export async function milestoneStudent(c: Context, code: string) {
-  if (c.roles.includes("coach") && !isAdmin(c)) {
-    const p = await person(c, code);
-    await assigned(c, p);
-    return p;
-  }
   return linked(c, code);
 }
 
@@ -161,7 +153,7 @@ function measurement(r: Rule, period: Period, zone: string, p: number | null) {
   return {
     sql: `WITH bounds(start,finish,joined,requirement,first,last) AS (VALUES(?,?,?,?,?,?))
       SELECT p.id, p.created_at<bounds.joined AS whole_period,coalesce((${metricSql(r)}),0) value
-      FROM @persons p CROSS JOIN bounds WHERE p.archived_at IS NULL AND p.isCoach=0 AND (? IS NULL OR p.id=?)`,
+      FROM @persons p CROSS JOIN bounds WHERE p.archived_at IS NULL AND (? IS NULL OR p.id=?)`,
     args: [
       midnight(period.start, zone),
       midnight(plusOne(period.end), zone),

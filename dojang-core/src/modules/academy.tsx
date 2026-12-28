@@ -3,7 +3,6 @@ import { rankCode } from "../ranks";
 import { ConfirmButton } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { rpc } from "../client/client";
@@ -20,7 +19,6 @@ import {
 } from "../components/ui/common";
 import { EditForm, type Field, reason } from "../components/ui/form";
 import { usePages } from "../client/pages";
-import { StudentEditor } from "./students";
 
 const name: Field = { name: "name", label: "Nombre" };
 export const studentField: Field = {
@@ -158,77 +156,12 @@ function Requirements(props: { id: string; name: string; close: () => void }) {
     </Modal>
   );
 }
-function Memberships() {
-  const { fmt, can } = useView(),
-    action = useAction();
-  const [id, set] = useState("");
-  const ready = /^JDK-[0-9A-HJKMNP-TV-Z]{8}$/.test(id);
-  const items = usePages(
-    ["memberships", id],
-    (cursor) => rpc.memberships.list({ studentId: id, cursor }),
-    ready,
-  );
-  return (
-    <>
-      <Label>
-        Código del alumno
-        <Input
-          placeholder="JDK-XXXXXXXX"
-          value={id}
-          onChange={(e) => set(e.target.value.trim().toUpperCase())}
-        />
-      </Label>
-      {ready && (
-        <>
-          <State query={items} />
-          {items.items.map((m) => (
-            <Row
-              key={m.id}
-              title={m.plan}
-              detail={
-                fmt.money(m.monthlyFeeMinor, m.currency) +
-                " · " +
-                fmt.date(m.startsOn)
-              }
-              end={
-                can(m.paused ? "memberships.resume" : "memberships.pause") && (
-                  <Button
-                    variant="outline"
-                    busy={action.busy}
-                    onClick={() =>
-                      void action.run(async () => {
-                        await (
-                          m.paused
-                            ? rpc.memberships.resume
-                            : rpc.memberships.pause
-                        )({ id: m.id });
-                      })
-                    }
-                  >
-                    {m.paused ? "Reanudar" : "Pausar"}
-                  </Button>
-                )
-              }
-            />
-          ))}
-          {items.data && !items.items.length && <Empty>Sin membresías.</Empty>}
-          <More {...items.more} />
-        </>
-      )}
-    </>
-  );
-}
 export default function Academy() {
-  const { page, can, fmt, role } = useView();
+  const { page, can, fmt } = useView();
   const [modal, set] = useState(""),
     [selected, select] = useState({ id: "", name: "" });
   const close = () => set("");
   const action = useAction();
-  const instructors = usePages(
-    ["coaches"],
-    (cursor) => rpc.instructors.list({ cursor, limit: 100 }),
-    page === "instructores" || modal === "turnos",
-  );
   const groups = usePages(
     ["groups"],
     (cursor) => rpc.groups.list({ cursor, limit: 100 }),
@@ -254,8 +187,14 @@ export default function Academy() {
     (cursor) => rpc.milestones.list({ cursor }),
     page === "insignias",
   );
+  const emptyText: Record<string, string> = {
+    grupos: "Los grupos reúnen a los alumnos que entrenan juntos.",
+    grados: "Aquí aparecerán los requisitos de cada grado.",
+    familia: "Aquí aparecerán los responsables de los alumnos.",
+    turnos: "Los horarios definen cuándo entrena cada grupo.",
+    insignias: "Las insignias reconocen los logros de tus alumnos.",
+  };
   const domains: Record<string, string> = {
-    instructores: "instructors",
     grupos: "groups",
     grados: "ranks",
     familia: "contacts",
@@ -264,7 +203,6 @@ export default function Academy() {
   };
   const query = (
     {
-      instructores: instructors,
       grupos: groups,
       grados: ranks,
       familia: contacts,
@@ -273,7 +211,6 @@ export default function Academy() {
     } as Record<
       string,
       | typeof groups
-      | typeof instructors
       | typeof ranks
       | typeof contacts
       | typeof schedules
@@ -283,24 +220,18 @@ export default function Academy() {
   return (
     <div className="reading">
       <Heading title={titles[page]}>
-        {page !== "grados" &&
-          can(domains[page] + ".create") &&
-          role !== "coach" && (
-            <Button variant="action" onClick={() => set(page)}>
-              <Plus />
-              Agregar
-            </Button>
-          )}
+        {page !== "grados" && can(domains[page] + ".create") && (
+          <Button variant="action" onClick={() => set(page)}>
+            <Plus />
+            Agregar
+          </Button>
+        )}
       </Heading>
       {query && (
         <State
           query={query}
           shape={
-            page === "grados"
-              ? "belt"
-              : page === "instructores" || page === "familia"
-                ? "people"
-                : "rows"
+            page === "grados" ? "belt" : page === "familia" ? "people" : "rows"
           }
         />
       )}
@@ -317,15 +248,6 @@ export default function Academy() {
                   }
                 : undefined
             }
-          />
-        ))}
-      {page === "instructores" &&
-        instructors.items.map((r) => (
-          <Row
-            avatar={full(r)}
-            key={r.studentId}
-            title={full(r)}
-            detail={r.studentId}
           />
         ))}
       {page === "familia" &&
@@ -408,18 +330,16 @@ export default function Academy() {
             }
           />
         ))}
-      {page === "membresias" && <Memberships />}
       {query && (
         <>
           {query.data && !query.items.length && (
-            <Empty>Aún no hay registros.</Empty>
+            <Empty hint={emptyText[page]}>Aún no hay registros.</Empty>
           )}
           <More {...query.more} />
         </>
       )}
       {modal === "roster" && <GroupRoster {...selected} close={close} />}
       {modal === "requirements" && <Requirements {...selected} close={close} />}
-      {modal === "instructores" && <StudentEditor instructor close={close} />}
       {modal === "grupos" && (
         <EditForm
           title="Nuevo grupo"
@@ -458,12 +378,6 @@ export default function Academy() {
               options: groups.items.map((g) => [g.id, g.name]),
             },
             {
-              name: "coach",
-              label: "Instructor",
-              source: instructors,
-              options: instructors.items.map((r) => [r.studentId, full(r)]),
-            },
-            {
               name: "weekday",
               label: "Día",
               options: [
@@ -494,7 +408,6 @@ export default function Academy() {
           ]}
           submit={(v) =>
             rpc.schedules.create({
-              coachId: v.coach!,
               groupId: v.group!,
               weekday: Number(v.weekday),
               minute:

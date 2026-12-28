@@ -8,7 +8,7 @@ export async function milestonesList(
   c: Context,
   i: z.output<typeof milestonesListInput>,
 ) {
-  allow(c, "coach", "student", "guardian");
+  allow(c, "student", "guardian");
   if (i.archived) allow(c);
   return rows(
     c,

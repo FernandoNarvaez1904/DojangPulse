@@ -9,11 +9,8 @@ export async function examinations({
 
   api,
   student,
-  coach,
   sql,
   studentId,
-  teacher,
-  member,
   ctx,
   bucket,
   serve,
@@ -39,7 +36,7 @@ export async function examinations({
     Date.now() - 86400000 * 60,
   );
   await sql(
-    "UPDATE @user SET role=id,email_verified=1 WHERE id IN ('student','coach')",
+    "UPDATE @user SET role=id,email_verified=1 WHERE id IN ('student')",
   );
   await admin.progress.recordEvaluation({
     studentId,
@@ -49,7 +46,7 @@ export async function examinations({
   assert.equal(cycleDate("2028-01-31", 1, 2), "2028-02-29");
   assert.equal(cycleDate("2028-01-31", 1, 3), "2028-03-31");
   const plan = { name: "Ciclo", firstDate: date, intervalMonths: 4 };
-  await assert.rejects(coach.examinations.createSeries(plan));
+  await assert.rejects(student.examinations.createSeries(plan));
   const { id: seriesId } = await exams.createSeries(plan);
   await assert.rejects(exams.createSeries(plan));
   assert.equal((await exams.listSeries({})).items[0].id, seriesId);
@@ -113,7 +110,6 @@ export async function examinations({
   await assert.rejects(
     admin.promotions.complete({
       studentId,
-      coachId: teacher,
       from,
       to,
       passed: true,
@@ -136,57 +132,15 @@ export async function examinations({
   const { id: examId } = await exams.create({
     name: "Examen individual",
     date,
-    feeMinor: 2400,
     rubric,
   });
-  const second = (
-    await admin.instructors.create({ ...profile, firstName: "Second" })
-  ).studentId;
-  const assignment = { examId, coachId: teacher };
-  await exams.assignExaminer(assignment);
-  await exams.removeExaminer(assignment);
-  await exams.assignExaminer(assignment);
-  await exams.assignExaminer({ examId, coachId: second });
-  assert.equal((await coach.examinations.get({ examId })).examiners.length, 2);
   await assert.rejects(
-    api("coach", "stranger").examinations.getRoster({ examId }),
+    api("student", "stranger").examinations.getRoster({ examId }),
   );
-  const reg = { examId, studentId, to, membershipId: member.id };
-  await assert.rejects(exams.register({ ...reg, membershipId: undefined }));
-  const { feeId } = await admin.examinations.register(reg);
+  assert.equal((await exams.get({ examId })).id, examId);
+  const reg = { examId, studentId, to };
+  await admin.examinations.register(reg);
   await assert.rejects(exams.register(reg));
-  assert.equal(
-    (await first("SELECT count(*) n FROM @fee WHERE source LIKE 'exam:%'")).n,
-    1,
-  );
-  assert.equal((await admin.fees.get({ id: feeId })).outstanding, 2400);
-  await admin.fees.generate({
-    membershipId: member.id,
-    period: date.slice(0, 7),
-  });
-  assert.equal(
-    (
-      await first(
-        "SELECT count(*) n FROM @fee WHERE membership_id=(SELECT id FROM @membership WHERE public_id=?) AND period=?",
-        member.id,
-        date.slice(0, 7),
-      )
-    ).n,
-    2,
-  );
-  const receipt = await admin.payments.record({
-    feeId,
-    method: "cash",
-    amount: 2400,
-    idempotencyKey: "exam-1",
-  });
-  assert.ok(
-    (
-      await admin.receipts.get({ studentId, receiptId: receipt.receiptId })
-    ).source.startsWith("exam:"),
-  );
-  await assert.rejects(exams.cancel({ examId, revision: 1, reason }));
-  await assert.rejects(exams.withdraw({ examId, studentId, reason }));
   const trial = { examId: calendar[2].id, studentId, to };
   await exams.register(trial);
   await exams.withdraw({ examId: trial.examId, studentId, reason });
@@ -204,18 +158,16 @@ export async function examinations({
     );
   await assert.rejects(file("certificate"));
   const sheet = await file("exam-sheet");
-  const grade = { ...assignment, studentId, scores: [95, 80] };
-  await assert.rejects(coach.examinations.grade({ ...grade, coachId: second }));
-  await assert.rejects(coach.examinations.grade({ ...grade, scores: [100] }));
-  assert.equal((await coach.examinations.grade(grade)).score, 89);
-  await assert.rejects(coach.examinations.grade(grade));
+  const grade = { examId, studentId, scores: [95, 80] };
+  await assert.rejects(admin.examinations.grade({ ...grade, scores: [100] }));
+  assert.equal((await admin.examinations.grade(grade)).score, 89);
+  await assert.rejects(admin.examinations.grade(grade));
   assert.equal(
     (await exams.getGrades({ examId, studentId })).items[0].score,
     89,
   );
-  const result = { ...assignment, studentId, passed: true };
+  const result = { examId, studentId, passed: true };
   await assert.rejects(exams.recordResult(result));
-  await exams.grade({ ...grade, coachId: second, scores: [90, 90] });
   assert.equal(
     (await check()).cyclesReached,
     1,
@@ -227,21 +179,15 @@ export async function examinations({
   await assert.rejects(
     admin.promotions.complete({
       studentId,
-      coachId: teacher,
       from,
       to,
       passed: true,
     }),
   );
-  await assert.rejects(coach.examinations.recordResult(result));
-  await admin.accounts.grantPermission({
-    userId: "coach",
-    permission: "promotions.approve",
-    reason,
-  });
+  await assert.rejects(student.examinations.recordResult(result));
   const outcomes = await Promise.allSettled([
-    coach.examinations.recordResult(result),
-    coach.examinations.recordResult(result),
+    admin.examinations.recordResult(result),
+    admin.examinations.recordResult(result),
   ]);
   assert.equal(outcomes.filter((x) => x.status === "fulfilled").length, 1);
   assert.equal(
@@ -257,12 +203,7 @@ export async function examinations({
     exams.cancel({ examId: calendar[0].id, revision: 1, reason }),
   );
   const entry = (await exams.getRoster({ examId })).items[0];
-  assert.equal(entry.finalScore, 89.5);
-  assert.equal(entry.feeId, feeId);
-  assert.equal(
-    (await coach.examinations.getRoster({ examId })).items[0].feeId,
-    null,
-  );
+  assert.equal(entry.finalScore, 89);
   assert.equal(
     (await student.me.getExaminations({ studentId })).items[0].success,
     true,
@@ -311,16 +252,11 @@ export async function examinations({
     (await student.me.getExaminations({ studentId })).items[0].corrected,
     true,
   );
-  const unpaid = await exams.create({ date, name: "Retiro", feeMinor: 400 });
-  const cancelledFee = await exams.register({ ...reg, examId: unpaid.id });
-  await exams.cancel({ examId: unpaid.id, revision: 1, reason });
-  assert.equal(
-    (await admin.fees.get({ id: cancelledFee.feeId })).outstanding,
-    0,
-  );
+  const cancelled = await exams.create({ date, name: "Retiro" });
+  await exams.register({ ...reg, examId: cancelled.id });
+  await exams.cancel({ examId: cancelled.id, revision: 1, reason });
   const failed = await exams.create({ date, name: "Segundo examen", rubric });
-  const attempt = { ...assignment, examId: failed.id };
-  await exams.assignExaminer(attempt);
+  const attempt = { examId: failed.id };
   await exams.register({ examId: failed.id, studentId, to });
   await exams.grade({ ...attempt, studentId, scores: [50, 40] });
   await assert.rejects(
@@ -332,11 +268,10 @@ export async function examinations({
 
 // The historical calendar seeded for the badge tests includes one cancelled cycle,
 // one missed cycle, then today's upcoming exam. A one-off also occurs today.
-export async function twoCyclePromotion({ admin, teacher, profile, sql }) {
+export async function twoCyclePromotion({ admin, profile, sql }) {
   const ranks = (await admin.ranks.list({ limit: 100 })).items;
   const [blue, red, black] = ranks.slice(6, 9);
   const { studentId } = await admin.students.create({
-    membership: { plan: "Monthly", fee: 1000, start: "2026-01-01" },
     ...profile,
     rankId: blue.id,
     firstName: "Cycle",
@@ -362,12 +297,10 @@ export async function twoCyclePromotion({ admin, teacher, profile, sql }) {
     state: "scheduled",
   });
   const examId = list.items.find((e) => e.seriesId).id;
-  await exam.assignExaminer({ examId, coachId: teacher });
   await exam.register({ examId, studentId, to: red.id });
   const result = await exam.recordResult({
     examId,
     studentId,
-    coachId: teacher,
     passed: true,
   });
   assert.equal(

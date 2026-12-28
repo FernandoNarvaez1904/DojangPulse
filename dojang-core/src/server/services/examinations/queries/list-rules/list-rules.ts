@@ -5,7 +5,7 @@ export async function examinationsListRules(
   c: Context,
   i: z.output<typeof examinationsListRulesInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   return rows(
     c,
     `SELECT from_rank,to_rank,minimum_cycles,revision FROM @exam_rule ORDER BY from_rank ${order(i.sort)},to_rank LIMIT ? OFFSET ?`,

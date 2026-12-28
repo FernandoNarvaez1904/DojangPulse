@@ -6,6 +6,6 @@ export async function classesGet(
   c: Context,
   i: z.output<typeof classesGetInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   return lesson(c, i.classId);
 }

@@ -23,7 +23,7 @@ export async function attendanceScanStudentId(
   c: Context,
   i: z.output<typeof attendanceScanStudentIdInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   const session = await lesson(c, i.classId);
   let studentId = i.studentId,
     cardToken: string | undefined;
@@ -40,7 +40,7 @@ export async function attendanceScanStudentId(
       (
         await one(
           c,
-          "SELECT r.student_id FROM @registration r JOIN @persons p ON p.id=r.person_id JOIN @class_roster cr ON cr.person_id=p.id WHERE cr.session_id=? AND p.card_token=? AND p.archived_at IS NULL AND p.isCoach=0",
+          "SELECT r.student_id FROM @registration r JOIN @persons p ON p.id=r.person_id JOIN @class_roster cr ON cr.person_id=p.id WHERE cr.session_id=? AND p.card_token=? AND p.archived_at IS NULL",
           Number(session.id),
           cardToken,
         )

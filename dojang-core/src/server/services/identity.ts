@@ -3,14 +3,7 @@ export const publicId = z
   .string()
   .regex(/^(?:[0-7][0-9A-HJKMNP-TV-Z]{25}|[a-f0-9]{32})$/);
 export type Entity =
-  | "groups"
-  | "ranks"
-  | "rankRequirement"
-  | "membership"
-  | "fee"
-  | "payment"
-  | "contacts"
-  | "schedule";
+  "groups" | "ranks" | "rankRequirement" | "contacts" | "schedule";
 export async function resolveMany(c: Context, table: Entity, keys: string[]) {
   const identifier = table === "ranks" ? "code" : "public_id";
   const records = await rows(

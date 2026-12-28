@@ -66,7 +66,7 @@ export default function Scanner(props: ScannerProps) {
     start().catch(() => {
       if (!stopped)
         setError(
-          "No se pudo abrir la cámara. Revisa los permisos o usa la lista con el entrenador.",
+          "No se pudo abrir la cámara. Revisa los permisos o usa la lista de asistencia.",
         );
     });
     return () => {
@@ -78,7 +78,7 @@ export default function Scanner(props: ScannerProps) {
   }, [attempt, online]);
   return (
     <Modal title="Escanear carné" busy={busy} close={props.close}>
-      <div className="relative">
+      <div className="relative scan-frame">
         <video
           className="video block"
           muted

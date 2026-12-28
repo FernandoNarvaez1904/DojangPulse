@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Contracts } from "../router";
-import { allowedRoles, optIn } from "./policy";
+import { allowedRoles } from "./policy";
 import { publicId } from "../services/identity";
 import { rosterEvent } from "./dto";
 
@@ -18,7 +18,6 @@ export function specification(contracts: Contracts) {
         operationId: key,
         tags: [domain],
         "x-roles": ["admin", ...allowedRoles[key]],
-        "x-required-grant": optIn[key],
         requestBody: { required: true, content: envelope(input, "input") },
         responses: {
           200: { description: "Success", content: envelope(output, "output") },

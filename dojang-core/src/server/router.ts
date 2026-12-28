@@ -1,8 +1,4 @@
 import {
-  feesGenerateBulk,
-  feesGenerateBulkInput,
-} from "./services/fees/actions/generate-bulk/generate-bulk";
-import {
   enrollmentCreateBulk,
   enrollmentCreateBulkInput,
 } from "./services/enrollment/actions/create-bulk/create-bulk";
@@ -18,10 +14,6 @@ import {
   reportsAttendance,
   reportsAttendanceInput,
 } from "./services/reports/queries/attendance/attendance";
-import {
-  billingGetTransactions,
-  billingGetTransactionsInput,
-} from "./services/billing/queries/get-transactions/get-transactions";
 import {
   accountsResendInvitation,
   accountsResendInvitationInput,
@@ -42,14 +34,6 @@ import {
   guardiansListForStudent,
   guardiansListForStudentInput,
 } from "./services/guardians/queries/list-for-student/list-for-student";
-import {
-  classesGetAssignments,
-  classesGetAssignmentsInput,
-} from "./services/classes/queries/get-assignments/get-assignments";
-import {
-  meGetClasses,
-  meGetClassesInput,
-} from "./services/me/queries/get-classes/get-classes";
 import type { InferSchemaInput } from "@orpc/server";
 import * as dto from "./api/dto";
 import { authorize, type Operation } from "./api/policy";
@@ -61,14 +45,6 @@ import {
   classesReschedule,
   classesRescheduleInput,
 } from "./services/classes/actions/reschedule/reschedule";
-import {
-  membershipsUpdateTerms,
-  membershipsUpdateTermsInput,
-} from "./services/memberships/actions/update-terms/update-terms";
-import {
-  membershipsGetHistory,
-  membershipsGetHistoryInput,
-} from "./services/memberships/queries/get-history/get-history";
 import {
   promotionsCorrect,
   promotionsCorrectInput,
@@ -89,14 +65,6 @@ import {
   contactsUpdate,
   contactsUpdateInput,
 } from "./services/contacts/actions/update/update";
-import {
-  instructorsDeactivate,
-  instructorsDeactivateInput,
-} from "./services/instructors/actions/deactivate/deactivate";
-import {
-  instructorsActivate,
-  instructorsActivateInput,
-} from "./services/instructors/actions/activate/activate";
 import { ORPCError } from "@orpc/server";
 import { z } from "zod";
 import type { Auth } from "./lib/auth";
@@ -141,14 +109,6 @@ import {
   studentsList,
   studentsListInput,
 } from "./services/students/queries/list/list";
-import {
-  instructorsCreate,
-  instructorsCreateInput,
-} from "./services/instructors/actions/create/create";
-import {
-  instructorsList,
-  instructorsListInput,
-} from "./services/instructors/queries/list/list";
 import {
   studentsGet,
   studentsGetInput,
@@ -250,10 +210,6 @@ import {
   classesListInput,
 } from "./services/classes/queries/list/list";
 import {
-  classesAssignInstructor,
-  classesAssignInstructorInput,
-} from "./services/classes/actions/assign-instructor/assign-instructor";
-import {
   classesStart,
   classesStartInput,
 } from "./services/classes/actions/start/start";
@@ -293,58 +249,6 @@ import {
   identificationGetStudentCard,
   identificationGetStudentCardInput,
 } from "./services/identification/queries/get-student-card/get-student-card";
-import {
-  membershipsCreate,
-  membershipsCreateInput,
-} from "./services/memberships/actions/create/create";
-import {
-  membershipsPause,
-  membershipsPauseInput,
-} from "./services/memberships/actions/pause/pause";
-import {
-  membershipsResume,
-  membershipsResumeInput,
-} from "./services/memberships/actions/resume/resume";
-import {
-  membershipsEnd,
-  membershipsEndInput,
-} from "./services/memberships/actions/end/end";
-import {
-  membershipsList,
-  membershipsListInput,
-} from "./services/memberships/queries/list/list";
-import {
-  feesGenerate,
-  feesGenerateInput,
-} from "./services/fees/actions/generate/generate";
-import {
-  paymentsRecord,
-  paymentsRecordInput,
-} from "./services/payments/actions/record/record";
-import {
-  paymentsReverse,
-  paymentsReverseInput,
-} from "./services/payments/actions/reverse/reverse";
-import {
-  feesAdjust,
-  feesAdjustInput,
-} from "./services/fees/actions/adjust/adjust";
-import {
-  billingGetStatement,
-  billingGetStatementInput,
-} from "./services/billing/queries/get-statement/get-statement";
-import {
-  billingGetStudentBalance,
-  billingGetStudentBalanceInput,
-} from "./services/billing/queries/get-student-balance/get-student-balance";
-import {
-  receiptsList,
-  receiptsListInput,
-} from "./services/receipts/queries/list/list";
-import {
-  receiptsGet,
-  receiptsGetInput,
-} from "./services/receipts/queries/get/get";
 import {
   progressRecordEvaluation,
   progressRecordEvaluationInput,
@@ -452,35 +356,6 @@ import {
   schedulesGetInput,
 } from "./services/schedules/queries/get/get";
 import {
-  membershipsGet,
-  membershipsGetInput,
-} from "./services/memberships/queries/get/get";
-import { feesGet, feesGetInput } from "./services/fees/queries/get/get";
-import {
-  paymentsGet,
-  paymentsGetInput,
-} from "./services/payments/queries/get/get";
-import {
-  paymentsList,
-  paymentsListInput,
-} from "./services/payments/queries/list/list";
-import {
-  feesGetOutstanding,
-  feesGetOutstandingInput,
-} from "./services/fees/queries/get-outstanding/get-outstanding";
-import {
-  billingGetSummary,
-  billingGetSummaryInput,
-} from "./services/billing/queries/get-summary/get-summary";
-import {
-  instructorsGetSchedule,
-  instructorsGetScheduleInput,
-} from "./services/instructors/queries/get-schedule/get-schedule";
-import {
-  classesRemoveInstructor,
-  classesRemoveInstructorInput,
-} from "./services/classes/actions/remove-instructor/remove-instructor";
-import {
   classesAssignGroup,
   classesAssignGroupInput,
 } from "./services/classes/actions/assign-group/assign-group";
@@ -564,14 +439,6 @@ import {
   examinationsListRules,
   examinationsListRulesInput,
 } from "./services/examinations/queries/list-rules/list-rules";
-import {
-  examinationsAssignExaminer,
-  examinationsAssignExaminerInput,
-} from "./services/examinations/actions/assign-examiner/assign-examiner";
-import {
-  examinationsRemoveExaminer,
-  examinationsRemoveExaminerInput,
-} from "./services/examinations/actions/remove-examiner/remove-examiner";
 import {
   examinationsRegister,
   examinationsRegisterInput,
@@ -804,23 +671,11 @@ export function createRouter(
         examinationsListRules,
         dto.list(dto.examRule),
       ),
-      assignExaminer: bind(
-        "examinations.assignExaminer",
-        examinationsAssignExaminerInput,
-        examinationsAssignExaminer,
-        dto.ack,
-      ),
-      removeExaminer: bind(
-        "examinations.removeExaminer",
-        examinationsRemoveExaminerInput,
-        examinationsRemoveExaminer,
-        dto.ack,
-      ),
       register: bind(
         "examinations.register",
         examinationsRegisterInput,
         examinationsRegister,
-        dto.examRegistration,
+        dto.ack,
       ),
       withdraw: bind(
         "examinations.withdraw",
@@ -1001,38 +856,6 @@ export function createRouter(
         dto.ack,
       ),
     },
-    instructors: {
-      deactivate: bind(
-        "instructors.deactivate",
-        instructorsDeactivateInput,
-        instructorsDeactivate,
-        dto.ack,
-      ),
-      activate: bind(
-        "instructors.activate",
-        instructorsActivateInput,
-        instructorsActivate,
-        dto.ack,
-      ),
-      create: bind(
-        "instructors.create",
-        instructorsCreateInput,
-        instructorsCreate,
-        dto.person,
-      ),
-      list: bind(
-        "instructors.list",
-        instructorsListInput,
-        instructorsList,
-        dto.list(dto.summary),
-      ),
-      getSchedule: bind(
-        "instructors.getSchedule",
-        instructorsGetScheduleInput,
-        instructorsGetSchedule,
-        dto.list(dto.session),
-      ),
-    },
     contacts: {
       update: bind(
         "contacts.update",
@@ -1183,13 +1006,6 @@ export function createRouter(
       ),
     },
     classes: {
-      getAssignments: bind(
-        "classes.getAssignments",
-        classesGetAssignmentsInput,
-        classesGetAssignments,
-        dto.assignments,
-      ),
-
       reschedule: bind(
         "classes.reschedule",
         classesRescheduleInput,
@@ -1209,23 +1025,11 @@ export function createRouter(
         classesList,
         dto.list(dto.namedSession),
       ),
-      assignInstructor: bind(
-        "classes.assignInstructor",
-        classesAssignInstructorInput,
-        classesAssignInstructor,
-        dto.ack,
-      ),
       start: bind("classes.start", classesStartInput, classesStart, dto.ack),
       cancel: bind(
         "classes.cancel",
         classesCancelInput,
         classesCancel,
-        dto.ack,
-      ),
-      removeInstructor: bind(
-        "classes.removeInstructor",
-        classesRemoveInstructorInput,
-        classesRemoveInstructor,
         dto.ack,
       ),
       assignGroup: bind(
@@ -1305,136 +1109,6 @@ export function createRouter(
         dto.card,
       ),
     },
-    memberships: {
-      updateTerms: bind(
-        "memberships.updateTerms",
-        membershipsUpdateTermsInput,
-        membershipsUpdateTerms,
-        dto.ack,
-      ),
-      getHistory: bind(
-        "memberships.getHistory",
-        membershipsGetHistoryInput,
-        membershipsGetHistory,
-        dto.list(dto.term),
-      ),
-      create: bind(
-        "memberships.create",
-        membershipsCreateInput,
-        membershipsCreate,
-        dto.created,
-      ),
-      pause: bind(
-        "memberships.pause",
-        membershipsPauseInput,
-        membershipsPause,
-        dto.ack,
-      ),
-      resume: bind(
-        "memberships.resume",
-        membershipsResumeInput,
-        membershipsResume,
-        dto.ack,
-      ),
-      end: bind(
-        "memberships.end",
-        membershipsEndInput,
-        membershipsEnd,
-        dto.ack,
-      ),
-      list: bind(
-        "memberships.list",
-        membershipsListInput,
-        membershipsList,
-        dto.list(dto.membership),
-      ),
-      get: bind(
-        "memberships.get",
-        membershipsGetInput,
-        membershipsGet,
-        dto.membership,
-      ),
-    },
-    fees: {
-      generateBulk: bind(
-        "fees.generateBulk",
-        feesGenerateBulkInput,
-        feesGenerateBulk,
-        dto.billingBatch,
-      ),
-
-      generate: bind(
-        "fees.generate",
-        feesGenerateInput,
-        feesGenerate,
-        dto.generated,
-      ),
-      adjust: bind("fees.adjust", feesAdjustInput, feesAdjust, dto.recorded),
-      get: bind("fees.get", feesGetInput, feesGet, dto.fee),
-      getOutstanding: bind(
-        "fees.getOutstanding",
-        feesGetOutstandingInput,
-        feesGetOutstanding,
-        dto.list(dto.outstanding),
-      ),
-    },
-    payments: {
-      record: bind(
-        "payments.record",
-        paymentsRecordInput,
-        paymentsRecord,
-        dto.posted,
-      ),
-      reverse: bind(
-        "payments.reverse",
-        paymentsReverseInput,
-        paymentsReverse,
-        dto.recorded,
-      ),
-      get: bind("payments.get", paymentsGetInput, paymentsGet, dto.payment),
-      list: bind(
-        "payments.list",
-        paymentsListInput,
-        paymentsList,
-        dto.list(dto.paymentRow),
-      ),
-    },
-    billing: {
-      getTransactions: bind(
-        "billing.getTransactions",
-        billingGetTransactionsInput,
-        billingGetTransactions,
-        dto.list(dto.ledger),
-      ),
-
-      getStatement: bind(
-        "billing.getStatement",
-        billingGetStatementInput,
-        billingGetStatement,
-        dto.list(dto.statement),
-      ),
-      getStudentBalance: bind(
-        "billing.getStudentBalance",
-        billingGetStudentBalanceInput,
-        billingGetStudentBalance,
-        dto.list(dto.balance),
-      ),
-      getSummary: bind(
-        "billing.getSummary",
-        billingGetSummaryInput,
-        billingGetSummary,
-        dto.list(dto.billing),
-      ),
-    },
-    receipts: {
-      list: bind(
-        "receipts.list",
-        receiptsListInput,
-        receiptsList,
-        dto.list(dto.receiptRow),
-      ),
-      get: bind("receipts.get", receiptsGetInput, receiptsGet, dto.receipt),
-    },
     progress: {
       getHistory: bind(
         "progress.getHistory",
@@ -1481,12 +1155,6 @@ export function createRouter(
         meGetExaminationsInput,
         meGetExaminations,
         dto.list(dto.myExam),
-      ),
-      getClasses: bind(
-        "me.getClasses",
-        meGetClassesInput,
-        meGetClasses,
-        dto.list(dto.namedSession),
       ),
 
       getStudents: bind(

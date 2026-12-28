@@ -5,23 +5,25 @@ import { ConfirmButton, Confirmation } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
 
-import { useRef, useEffect, useState } from "react";
+import { useRef, useEffect, useState, useLayoutEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   IdCard,
   Plus,
   Search,
-  SlidersHorizontal,
-  Wallet,
+  ArrowDownAZ,
+  ArrowUpZA,
+  SearchX,
+  Archive,
+  UsersRound,
   X,
 } from "lucide-react";
 import { api, rpc, UserError } from "../client/client";
 import { usePages } from "../client/pages";
 import { useView } from "../lib/navigation";
-import { full, toMinor } from "../lib/format";
+import { full } from "../lib/format";
 import {
   Row,
   State,
@@ -38,24 +40,10 @@ import Table from "./student-table";
 type Profile = Awaited<ReturnType<typeof rpc.students.get>>;
 type EditorProps = {
   profile?: Profile;
-  instructor?: boolean;
   close: () => void;
 };
-function membershipFields(currency: string, today: string): Field[] {
-  return [
-    { name: "plan", label: "Plan de membresía" },
-    { name: "fee", type: "money", label: "Mensualidad en " + currency },
-    {
-      name: "start",
-      type: "date",
-      label: "Inicio de membresía",
-      initial: today,
-    },
-    { name: "end", type: "date", label: "Fin de membresía", optional: true },
-  ];
-}
 export function StudentEditor(props: EditorProps) {
-  const { go, school, fmt } = useView();
+  const { go } = useView();
   const created = useRef<string | null>(null);
   const p = props.profile;
   const ranks = useQuery({
@@ -63,22 +51,34 @@ export function StudentEditor(props: EditorProps) {
     enabled: !p,
   });
   const fields: Field[] = [
-    { name: "firstName", label: "Nombres" },
-    { name: "lastName", label: "Apellidos" },
+    {
+      name: "firstName",
+      label: "Nombres",
+      half: true,
+      section: "Datos personales",
+    },
+    { name: "lastName", label: "Apellidos", half: true },
     { name: "birthDate", label: "Fecha de nacimiento", type: "date" },
-    { name: "email", label: "Correo", type: "email", optional: true },
-    { name: "phone", label: "Teléfono", type: "tel", optional: true },
+    {
+      name: "email",
+      label: "Correo",
+      type: "email",
+      optional: true,
+      section: "Contacto",
+      half: true,
+    },
+    {
+      name: "phone",
+      label: "Teléfono",
+      type: "tel",
+      optional: true,
+      half: true,
+    },
     { name: "address", label: "Dirección", optional: true },
   ];
   return (
     <EditForm
-      title={
-        p
-          ? "Editar alumno"
-          : props.instructor
-            ? "Nuevo instructor"
-            : "Nuevo alumno"
-      }
+      title={p ? "Editar alumno" : "Nuevo alumno"}
       close={() =>
         created.current ? go("expediente", created.current) : props.close()
       }
@@ -91,6 +91,7 @@ export function StudentEditor(props: EditorProps) {
           ? [
               {
                 name: "rankId",
+                section: "Formación",
                 label: "Grado",
                 source: ranks,
                 options:
@@ -99,9 +100,6 @@ export function StudentEditor(props: EditorProps) {
                   ) ?? [],
               },
             ]
-          : []),
-        ...(!p && !props.instructor
-          ? membershipFields(school.currency, fmt.today)
           : []),
       ]}
       submit={async (v) => {
@@ -121,19 +119,8 @@ export function StudentEditor(props: EditorProps) {
             height: p.height ?? undefined,
             weight: p.weight ?? undefined,
           });
-        else if (props.instructor)
-          await rpc.instructors.create({
-            ...info,
-            rankId: rankCode.parse(v.rankId),
-          });
         else {
           const result = await rpc.students.create({
-            membership: {
-              plan: v.plan!,
-              fee: toMinor(v.fee!, school.precision),
-              start: v.start!,
-              end: v.end || undefined,
-            },
             ...info,
             rankId: rankCode.parse(v.rankId),
           });
@@ -208,7 +195,7 @@ function Medical(props: { studentId: string; close: () => void }) {
   );
 }
 function Details(props: { studentId: string; close: () => void }) {
-  const { can, fmt, go, school, online, page } = useView(),
+  const { can, fmt, go, online, page } = useView(),
     { studentId } = props,
     action = useAction();
   const [panel, set] = useState(""),
@@ -232,11 +219,6 @@ function Details(props: { studentId: string; close: () => void }) {
     ...api.students.get.queryOptions({ input }),
     enabled: !can("students.getProfile") && can("students.get"),
   });
-  const balance = useQuery({
-    ...api.billing.getStudentBalance.queryOptions({ input }),
-    enabled: can("billing.getStudentBalance"),
-    staleTime: 15000,
-  });
   const groups = useQuery({
     ...api.groups.list.queryOptions({ input: { limit: 100 } }),
     enabled: panel === "group",
@@ -245,7 +227,12 @@ function Details(props: { studentId: string; close: () => void }) {
     ...api.contacts.list.queryOptions({ input: { limit: 100 } }),
     enabled: panel === "guardian",
   });
-  const [member, select] = useState("");
+  // Several accounts may share one contact. Show that person once per section.
+  const linkedContacts = Array.from(
+    new Map(
+      profile.data?.guardians.map((contact) => [contact.id, contact]),
+    ).values(),
+  );
   const p = profile.data ?? basic.data;
   if (!p)
     return (
@@ -310,7 +297,7 @@ function Details(props: { studentId: string; close: () => void }) {
               <Row
                 title="Responsable"
                 end={
-                  profile.data.guardians
+                  linkedContacts
                     .filter((g) => g.guardian)
                     .map((g) => g.name)
                     .join(", ") || "—"
@@ -319,16 +306,6 @@ function Details(props: { studentId: string; close: () => void }) {
             )}
           </>
         )}
-        {can("billing.getStudentBalance") && (
-          <State query={balance} shape="balance" />
-        )}
-        {balance.data?.items.map((m) => (
-          <Row
-            key={m.currency}
-            title="Saldo pendiente"
-            end={<b>{fmt.money(m.outstanding, m.currency)}</b>}
-          />
-        ))}
         <div className="stack mt-5">
           {!expanded && (
             <Button
@@ -343,12 +320,6 @@ function Details(props: { studentId: string; close: () => void }) {
             <Button variant="link" onClick={() => set("card")}>
               <IdCard />
               Ver carné
-            </Button>
-          )}
-          {can("billing.getStatement") && can("fees.getOutstanding") && (
-            <Button variant="link" onClick={() => go("cobros", studentId)}>
-              <Wallet />
-              {can("payments.record") ? "Registrar pago" : "Estado de cuenta"}
             </Button>
           )}
         </div>
@@ -378,11 +349,10 @@ function Details(props: { studentId: string; close: () => void }) {
           </section>
           <section className="file-emergency">
             <h2>Emergencias</h2>
-            {profile.data &&
-              !profile.data.guardians.some((g) => g.emergency) && (
-                <p>Sin contacto de emergencia registrado.</p>
-              )}
-            {profile.data?.guardians
+            {profile.data && !linkedContacts.some((g) => g.emergency) && (
+              <p>Sin contacto de emergencia registrado.</p>
+            )}
+            {linkedContacts
               .filter((g) => g.emergency)
               .map((g) => (
                 <Row
@@ -446,7 +416,7 @@ function Details(props: { studentId: string; close: () => void }) {
                 onClick={() => set("guardian")}
               />
             )}
-            {profile.data?.guardians.map((g) => (
+            {linkedContacts.map((g) => (
               <Row
                 key={g.id}
                 title={g.name}
@@ -469,38 +439,6 @@ function Details(props: { studentId: string; close: () => void }) {
                 title="Invitar al estudiante"
                 onClick={() => set("invite")}
               />
-            )}
-          </section>
-          <section>
-            <h2>Membresías</h2>
-            {profile.data?.memberships.map((m) => (
-              <Row
-                key={m.id}
-                title={m.plan}
-                detail={
-                  fmt.money(m.monthlyFeeMinor, m.currency) +
-                  " · " +
-                  fmt.date(m.startsOn) +
-                  (m.endsOn ? " – " + fmt.date(m.endsOn) : "") +
-                  (m.paused ? " · Pausada" : "")
-                }
-                end={
-                  can("fees.generate") && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        select(m.id);
-                        set("fee");
-                      }}
-                    >
-                      Generar cuota
-                    </Button>
-                  )
-                }
-              />
-            ))}
-            {can("memberships.create") && (
-              <Row title="Nueva membresía" onClick={() => set("member")} />
             )}
           </section>
           {can("students.archive") && (
@@ -620,9 +558,8 @@ function Details(props: { studentId: string; close: () => void }) {
               initial:
                 panel === "invite"
                   ? (p.email ?? "")
-                  : (profile.data?.guardians.find(
-                      (g) => g.id === panel.split(":")[1],
-                    )?.email ?? ""),
+                  : (linkedContacts.find((g) => g.id === panel.split(":")[1])
+                      ?.email ?? ""),
             },
             {
               name: "verified",
@@ -643,54 +580,21 @@ function Details(props: { studentId: string; close: () => void }) {
           }
         />
       )}
-      {panel === "member" && (
-        <EditForm
-          title="Nueva membresía"
-          close={close}
-          fields={membershipFields(school.currency, fmt.today)}
-          submit={(v) =>
-            rpc.memberships.create({
-              ...input,
-              plan: v.plan!,
-              fee: toMinor(v.fee!, school.precision),
-              start: v.start!,
-              end: v.end || undefined,
-            })
-          }
-        />
-      )}
-      {panel === "fee" && (
-        <EditForm
-          title="Generar cuota"
-          close={close}
-          fields={[
-            {
-              name: "period",
-              type: "month",
-              label: "Período",
-              initial: fmt.today.slice(0, 7),
-            },
-          ]}
-          submit={async (v) => {
-            if (
-              !(await rpc.fees.generate({
-                membershipId: member,
-                period: v.period!,
-              }))
-            )
-              throw new UserError(
-                "No se generó una nueva cuota para este período.",
-              );
-          }}
-        />
-      )}
     </section>
   );
 }
 export default function Students() {
-  const { page, id, go } = useView();
+  const { page, id, go, returnClass, day } = useView();
   if (page === "expediente" && id)
-    return <Details key={id} studentId={id} close={() => go("alumnos")} />;
+    return (
+      <Details
+        key={id}
+        studentId={id}
+        close={() =>
+          returnClass ? go("clases", returnClass, day) : go("alumnos")
+        }
+      />
+    );
   return <Directory />;
 }
 function Directory() {
@@ -699,8 +603,7 @@ function Directory() {
   const [raw, search] = useState(""),
     [term, setTerm] = useState(""),
     [archived, setArchived] = useState(false),
-    [asc, sort] = useState(true),
-    [filters, toggle] = useState(false);
+    [asc, sort] = useState(true);
   useEffect(() => {
     const timer = setTimeout(() => setTerm(raw.trim()), 250);
     return () => clearTimeout(timer);
@@ -733,31 +636,57 @@ function Directory() {
     }),
   );
   const [restore, requestRestore] = useState("");
+  const canCreate = can("students.create") && can("ranks.list");
   const selected = id && id !== "nuevo" ? id : null;
   const close = () => go("alumnos");
-  function open(key: string) {
+  const directory = useRef<HTMLDivElement>(null);
+  const origin = useRef<{ button: HTMLElement; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const list = directory.current;
+    if (!selected && origin.current && list) {
+      const { button, top } = origin.current;
+      const scroller = list.closest(".canvas");
+      if (scroller) scroller.scrollTop = top;
+      if (button.isConnected) button.focus({ preventScroll: true });
+      origin.current = null;
+    }
+  }, [selected]);
+  function open(key: string, button?: HTMLElement) {
     if (archived) {
       if (can("students.restore")) requestRestore(key);
       return;
     }
-    if (can("students.get")) go("alumnos", key);
+    if (can("students.get")) {
+      if (button)
+        origin.current = {
+          button,
+          top: button.closest(".canvas")?.scrollTop ?? 0,
+        };
+      go("alumnos", key);
+    }
   }
   return (
     <>
-      <Heading title="Alumnos">
-        {can("students.create") && can("ranks.list") && (
-          <Button
-            variant="action"
-            disabled={!online}
-            onClick={() => go("alumnos", "nuevo")}
-          >
-            <Plus /> Nuevo alumno
-          </Button>
-        )}
-      </Heading>
-      <div className={selected && wide ? "directory split" : ""}>
-        {(!selected || wide) && (
-          <div>
+      {(!selected || wide) && (
+        <Heading title="Alumnos">
+          {canCreate && (
+            <Button
+              variant="action"
+              disabled={!online}
+              onClick={() => go("alumnos", "nuevo")}
+            >
+              <Plus /> Nuevo alumno
+            </Button>
+          )}
+        </Heading>
+      )}
+      <div className={selected && wide ? "directory split" : "directory"}>
+        <div
+          className="index-panel"
+          ref={directory}
+          hidden={!!selected && !wide}
+        >
+          <div className="index-controls">
             <div className="toolbar">
               <Label className="search">
                 <Search size={20} />
@@ -772,64 +701,114 @@ function Directory() {
               </Label>
               <Button
                 variant="outline"
-                aria-label="Filtros"
-                aria-pressed={archived || filters}
-                onClick={() => toggle(!filters)}
+                size="icon"
+                aria-label="Ordenar por apellido"
+                title={asc ? "Orden ascendente" : "Orden descendente"}
+                aria-pressed={!asc}
+                onClick={() => sort(!asc)}
               >
-                <SlidersHorizontal size={18} />
-                {wide ? "Filtros" : ""}
+                {asc ? <ArrowDownAZ /> : <ArrowUpZA />}
               </Button>
             </div>
-            {filters && (
-              <div className="tools">
-                <Label htmlFor="archived" className="check">
-                  <Checkbox
-                    id="archived"
-                    checked={archived}
-                    onCheckedChange={(checked) => {
+            <div
+              role="group"
+              aria-label="Estado del alumno"
+              className="scope"
+              data-archived={archived}
+            >
+              {[false, true].map((value) => (
+                <Button
+                  key={String(value)}
+                  variant="plain"
+                  aria-pressed={value === archived}
+                  onClick={() => {
+                    if (value !== archived) {
                       close();
-                      setArchived(checked);
-                    }}
-                  />
-                  Archivados
-                </Label>
-                <Button variant="outline" onClick={() => sort(!asc)}>
-                  Apellido {asc ? "↑" : "↓"}
-                </Button>
-              </div>
-            )}
-            <State query={q} shape="directory" />
-            {q.data && !q.items.length && (
-              <Empty>No se encontraron alumnos.</Empty>
-            )}
-            {q.items.length > 0 &&
-              (wide ? (
-                <Table
-                  items={q.items}
-                  sort={() => sort(!asc)}
-                  selected={selected ?? undefined}
-                  ascending={asc}
-                  select={open}
-                />
-              ) : (
-                q.items.map((r) => (
-                  <Row
-                    key={r.studentId}
-                    avatar={full(r)}
-                    title={full(r)}
-                    detail={
-                      <>
-                        {r.studentId} · <Belt name={r.rankName} />
-                        {r.groupNames && " · " + r.groupNames}
-                      </>
+                      setArchived(value);
                     }
-                    onClick={() => open(r.studentId)}
-                  />
-                ))
+                  }}
+                >
+                  {value ? <Archive size={16} /> : <UsersRound size={16} />}
+                  {value ? "Archivados" : "Activos"}
+                </Button>
               ))}
-            <More {...q.more} />
+            </div>
           </div>
-        )}
+          <State query={q} shape="directory" />
+          {q.data && !q.items.length && (
+            <Empty
+              icon={term ? SearchX : archived ? Archive : UsersRound}
+              hint={
+                term
+                  ? "Prueba otro nombre o código JDK."
+                  : archived
+                    ? "Aquí aparecerán los alumnos que archives."
+                    : canCreate
+                      ? "Crea la primera ficha para empezar a organizar tu academia."
+                      : "Aquí aparecerán los alumnos registrados."
+              }
+              action={
+                term ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      search("");
+                      setTerm("");
+                      directory.current?.querySelector("input")?.focus();
+                    }}
+                  >
+                    Limpiar búsqueda
+                  </Button>
+                ) : archived ? (
+                  <Button variant="outline" onClick={() => setArchived(false)}>
+                    Ver activos
+                  </Button>
+                ) : canCreate ? (
+                  <Button
+                    variant="outline"
+                    disabled={!online}
+                    onClick={() => go("alumnos", "nuevo")}
+                  >
+                    Crear primera ficha
+                  </Button>
+                ) : undefined
+              }
+            >
+              No se encontraron alumnos.
+            </Empty>
+          )}
+          {q.items.length > 0 &&
+            (wide ? (
+              <Table
+                items={q.items}
+                sort={() => sort(!asc)}
+                selected={selected ?? undefined}
+                ascending={asc}
+                select={open}
+              />
+            ) : (
+              q.items.map((r) => (
+                <Row
+                  key={r.studentId}
+                  avatar={full(r)}
+                  title={
+                    <span className="student-name">
+                      <span>{full(r)}</span>
+                      <span className="school-id">{r.studentId}</span>
+                    </span>
+                  }
+                  detail={
+                    <span className="student-rank">
+                      <Belt name={r.rankName} />
+                      {r.groupNames && <span>{r.groupNames}</span>}
+                    </span>
+                  }
+                  onClick={(button) => open(r.studentId, button)}
+                />
+              ))
+            ))}
+          <More {...q.more} />
+        </div>
         {selected && (
           <Details key={selected} studentId={selected} close={close} />
         )}
@@ -848,9 +827,7 @@ function Directory() {
           }}
         />
       )}
-      {id === "nuevo" && can("students.create") && can("ranks.list") && (
-        <StudentEditor close={close} />
-      )}
+      {id === "nuevo" && canCreate && <StudentEditor close={close} />}
     </>
   );
 }

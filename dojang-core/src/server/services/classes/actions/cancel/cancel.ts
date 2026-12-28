@@ -18,7 +18,7 @@ export async function classesCancel(
   c: Context,
   i: z.output<typeof classesCancelInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   await lesson(c, i.classId);
   return write(c, "classes.cancel", i.classId, [
     stmt(

@@ -7,50 +7,43 @@ import {
   write,
   z,
 } from "../services/core";
-import { grants } from "../permissions";
 
 export const allowedRoles = {
   "milestones.create": [],
   "milestones.archive": [],
-  "milestones.list": ["coach", "student", "guardian"],
-  "milestones.getProgress": ["coach", "student", "guardian"],
+  "milestones.list": ["student", "guardian"],
+  "milestones.getProgress": ["student", "guardian"],
   "milestones.evaluate": [],
-  "milestones.award": ["coach"],
+  "milestones.award": [],
   "milestones.revoke": [],
-  "milestones.listBadges": ["coach", "student", "guardian"],
+  "milestones.listBadges": ["student", "guardian"],
   "examinations.create": [],
   "examinations.createSeries": [],
   "examinations.endSeries": [],
-  "examinations.listSeries": ["coach"],
-  "examinations.list": ["coach"],
-  "examinations.get": ["coach"],
+  "examinations.listSeries": [],
+  "examinations.list": [],
+  "examinations.get": [],
   "examinations.reschedule": [],
   "examinations.cancel": [],
   "examinations.close": [],
   "examinations.setRule": [],
-  "examinations.listRules": ["coach"],
-  "examinations.assignExaminer": [],
-  "examinations.removeExaminer": [],
+  "examinations.listRules": [],
   "examinations.register": [],
   "examinations.withdraw": [],
-  "examinations.getRoster": ["coach"],
-  "examinations.grade": ["coach"],
-  "examinations.getGrades": ["coach"],
+  "examinations.getRoster": [],
+  "examinations.grade": [],
+  "examinations.getGrades": [],
   "me.getExaminations": ["student", "guardian"],
-  "examinations.recordResult": ["coach"],
-  "fees.generateBulk": [],
+  "examinations.recordResult": [],
   "enrollment.createBulk": [],
   "students.importBulk": [],
   "reports.dashboard": [],
   "reports.attendance": [],
-  "billing.getTransactions": [],
   "accounts.resendInvitation": [],
   "accounts.listInvitations": [],
   "guardians.update": [],
   "students.getProfile": [],
   "guardians.listForStudent": [],
-  "classes.getAssignments": ["coach"],
-  "me.getClasses": ["coach"],
   "accounts.get": [],
   "accounts.grantPermission": [],
   "accounts.invite": [],
@@ -61,27 +54,22 @@ export const allowedRoles = {
   "accounts.revokeRole": [],
   "accounts.revokeSessions": [],
   "accounts.suspend": [],
-  "attendance.correct": ["coach"],
-  "attendance.finalize": ["coach"],
-  "attendance.getRevisions": ["coach"],
-  "attendance.getRoster": ["coach"],
-  "attendance.getSummary": ["coach"],
-  "attendance.record": ["coach"],
-  "attendance.recordBulk": ["coach"],
-  "attendance.scanStudentId": ["coach"],
-  "billing.getStatement": ["student", "guardian"],
-  "billing.getStudentBalance": ["student", "guardian"],
-  "billing.getSummary": [],
+  "attendance.correct": [],
+  "attendance.finalize": [],
+  "attendance.getRevisions": [],
+  "attendance.getRoster": [],
+  "attendance.getSummary": [],
+  "attendance.record": [],
+  "attendance.recordBulk": [],
+  "attendance.scanStudentId": [],
   "classes.assignGroup": [],
-  "classes.assignInstructor": [],
-  "classes.cancel": ["coach"],
+  "classes.cancel": [],
   "classes.create": [],
-  "classes.get": ["coach"],
+  "classes.get": [],
   "classes.list": [],
   "classes.removeGroup": [],
-  "classes.removeInstructor": [],
   "classes.reschedule": [],
-  "classes.start": ["coach"],
+  "classes.start": [],
   "contacts.archive": [],
   "contacts.create": [],
   "contacts.get": [],
@@ -92,10 +80,6 @@ export const allowedRoles = {
   "enrollment.getHistory": [],
   "enrollment.remove": [],
   "enrollment.transfer": [],
-  "fees.adjust": [],
-  "fees.generate": [],
-  "fees.get": [],
-  "fees.getOutstanding": [],
   "groups.archive": [],
   "groups.create": [],
   "groups.get": [],
@@ -109,44 +93,25 @@ export const allowedRoles = {
   "guardians.unlink": [],
   "identification.rotateCard": [],
   "identification.getStudentCard": ["student", "guardian"],
-  "instructors.activate": [],
-  "instructors.create": [],
-  "instructors.deactivate": [],
-  "instructors.getSchedule": ["coach"],
-  "instructors.list": [],
   "me.getAttendance": ["student", "guardian"],
-  "me.getPermissions": ["coach", "guardian", "student", "user"],
-  "me.getPortalContext": ["coach", "guardian", "student"],
-  "me.getProfile": ["coach", "guardian", "student", "user"],
+  "me.getPermissions": ["guardian", "student", "user"],
+  "me.getPortalContext": ["guardian", "student"],
+  "me.getProfile": ["guardian", "student", "user"],
   "me.getProgress": ["student", "guardian"],
   "me.getPromotions": ["student", "guardian"],
   "me.getSchedule": ["student", "guardian"],
-  "me.getStudents": ["coach", "guardian", "student", "user"],
+  "me.getStudents": ["guardian", "student", "user"],
   "medical.get": [],
-  "medical.getEmergencySummary": ["coach"],
+  "medical.getEmergencySummary": [],
   "medical.update": [],
-  "memberships.create": [],
-  "memberships.end": [],
-  "memberships.get": [],
-  "memberships.getHistory": [],
-  "memberships.list": [],
-  "memberships.pause": [],
-  "memberships.resume": [],
-  "memberships.updateTerms": [],
-  "payments.get": [],
-  "payments.list": [],
-  "payments.record": [],
-  "payments.reverse": [],
-  "progress.getEligibility": ["student", "guardian", "coach"],
+  "progress.getEligibility": ["student", "guardian"],
   "progress.getHistory": [],
-  "progress.recordEvaluation": ["coach"],
-  "promotions.complete": ["coach"],
+  "progress.recordEvaluation": [],
+  "promotions.complete": [],
   "promotions.correct": [],
   "promotions.list": [],
   "ranks.get": [],
   "ranks.list": [],
-  "receipts.get": ["student", "guardian"],
-  "receipts.list": ["student", "guardian"],
   "requirements.archive": [],
   "requirements.create": [],
   "requirements.get": [],
@@ -171,10 +136,6 @@ export const allowedRoles = {
 } as const;
 export type Operation = keyof typeof allowedRoles;
 export const operations = Object.keys(allowedRoles) as Operation[];
-export const optIn: Partial<Record<Operation, (typeof grants)[number]>> = {
-  "promotions.complete": "promotions.approve",
-  "examinations.recordResult": "promotions.approve",
-};
 export const prerequisites: Partial<Record<Operation, Operation[]>> = {
   "examinations.recordResult": [
     "promotions.complete",
@@ -188,32 +149,24 @@ export const prerequisites: Partial<Record<Operation, Operation[]>> = {
   "students.getProfile": [
     "students.get",
     "guardians.listForStudent",
-    "memberships.list",
     "groups.list",
     "ranks.get",
   ],
   "guardians.listForStudent": ["contacts.get", "guardians.getStudents"],
-  "classes.getAssignments": ["classes.get"],
-  "me.getClasses": ["instructors.getSchedule"],
   "reports.attendance": ["students.list", "attendance.getSummary"],
-  "reports.dashboard": ["students.list", "billing.getSummary", "classes.list"],
-  "billing.getTransactions": ["payments.list", "fees.get"],
+  "reports.dashboard": ["students.list", "classes.list"],
 };
-const editable = operations.filter(
-  (op) => allowedRoles[op].length && !optIn[op],
-);
-export const permission = z.enum([...grants, ...editable]);
+const editable = operations.filter((op) => allowedRoles[op].length);
+export const permission = z.enum(editable);
 export function permitted(
   roles: string[],
   op: Operation,
   access: ReadonlySet<string>,
 ): boolean {
   if (roles.includes("admin")) return true;
-  const required = optIn[op];
   return (
     allowedRoles[op].some((r) => roles.includes(r)) &&
     !access.has("deny:" + op) &&
-    (!required || access.has(required)) &&
     (prerequisites[op] ?? []).every((key) => permitted(roles, key, access))
   );
 }
@@ -244,9 +197,8 @@ export async function changePermission(
   },
   grant: boolean,
 ) {
-  const special = operations.find((key) => optIn[key] === i.permission);
-  const op = special ?? (i.permission as Operation);
-  const key = special ? i.permission : "deny:" + op;
+  const op = i.permission as Operation;
+  const key = "deny:" + op;
   return write(
     c,
     grant ? "accounts.grantPermission" : "accounts.revokePermission",
@@ -260,7 +212,7 @@ export async function changePermission(
       ),
       stmt(
         c,
-        grant === Boolean(special)
+        !grant
           ? "INSERT INTO @permission_grant(user_id,permission) VALUES(?,?)"
           : "DELETE FROM @permission_grant WHERE user_id=? AND permission=?",
         i.userId,

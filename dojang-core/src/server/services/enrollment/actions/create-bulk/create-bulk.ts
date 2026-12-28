@@ -26,7 +26,7 @@ export async function enrollmentCreateBulk(
     stmt(
       c,
       `INSERT INTO @personGroup(personId,groupId)
-SELECT p.id,g.id FROM json_each(?) j JOIN @registration r ON r.student_id=j.value JOIN @persons p ON p.id=r.person_id JOIN @groups g ON g.public_id=? WHERE p.archived_at IS NULL AND p.isCoach=0 AND g.archived_at IS NULL`,
+SELECT p.id,g.id FROM json_each(?) j JOIN @registration r ON r.student_id=j.value JOIN @persons p ON p.id=r.person_id JOIN @groups g ON g.public_id=? WHERE p.archived_at IS NULL AND g.archived_at IS NULL`,
       JSON.stringify(i.studentIds),
       i.groupId,
     ),

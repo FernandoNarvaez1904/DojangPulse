@@ -120,6 +120,20 @@
       "when": 1798354374063,
       "tag": "0016_student_membership_card",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798415751574,
+      "tag": "0017_remove_finance",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1798416710645,
+      "tag": "0018_remove_instructors",
+      "breakpoints": true
     }
   ]
 }

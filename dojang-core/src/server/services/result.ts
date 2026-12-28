@@ -1,28 +1,18 @@
 import { ORPCError } from "@orpc/server";
 const rules = [
+  [/overlap/i, "CLASS_CONFLICT", "The group already has a class at that time."],
   [
     /last admin/i,
     "LAST_ADMIN",
     "At least one administrator must remain active.",
   ],
   [
-    /overlap|duplicate instructor/i,
-    "CLASS_CONFLICT",
-    "The class conflicts with another assignment.",
-  ],
-  [
-    /overpayment/i,
-    "OVERPAYMENT",
-    "The payment exceeds the outstanding amount.",
-  ],
-  [
     /invalid promotion|final examination/i,
     "PROMOTION_CONFLICT",
     "The promotion cannot be applied.",
   ],
-  [/active instructor/i, "INACTIVE_INSTRUCTOR", "Choose an active instructor."],
   [
-    /immutable|permanent registration|paid fee locked|invoiced membership/i,
+    /immutable|permanent registration/i,
     "PROTECTED_RECORD",
     "This record is protected.",
   ],

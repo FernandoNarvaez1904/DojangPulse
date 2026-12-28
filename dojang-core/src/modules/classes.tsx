@@ -7,13 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Status } from "@/components/ui/common";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, Plus, ChevronLeft, ChevronRight } from "lucide-react";
 import { api, rpc, type Lesson } from "../client/client";
 import { usePages } from "../client/pages";
 import { Row, Heading, State, Empty, More } from "../components/ui/common";
 import { EditForm } from "../components/ui/form";
 import { useView } from "../lib/navigation";
-import { full, label, localDate } from "../lib/format";
+import { label, localDate } from "../lib/format";
 import { Roster } from "./attendance";
 
 export function Banner(props: {
@@ -73,11 +73,6 @@ export function Agenda(props: { items: Lesson[]; readOnly?: boolean }) {
 }
 export function QuickClass(props: { close: () => void; day: string }) {
   const { school, go } = useView();
-  const coaches = useQuery(
-    api.instructors.list.queryOptions({
-      input: { limit: 100, sortBy: "name" },
-    }),
-  );
   const groups = useQuery(
     api.groups.list.queryOptions({ input: { limit: 100, sortBy: "name" } }),
   );
@@ -93,13 +88,14 @@ export function QuickClass(props: { close: () => void; day: string }) {
           options: groups.data?.items.map((r) => [r.id, r.name]) ?? [],
         },
         {
-          name: "coach",
-          label: "Instructor",
-          source: coaches,
-          options: coaches.data?.items.map((r) => [r.studentId, full(r)]) ?? [],
+          name: "day",
+          half: true,
+          section: "Horario",
+          label: "Día",
+          type: "date",
+          initial: props.day,
         },
-        { name: "day", label: "Día", type: "date", initial: props.day },
-        { name: "start", label: "Hora de inicio", type: "time" },
+        { name: "start", half: true, label: "Hora de inicio", type: "time" },
         {
           name: "duration",
           label: "Duración en minutos",
@@ -116,7 +112,6 @@ export function QuickClass(props: { close: () => void; day: string }) {
         ).toZonedDateTime(school.timezone).epochMilliseconds;
         await rpc.classes.create({
           groups: [v.group!],
-          coachId: v.coach!,
           start,
           end: start + Number(v.duration) * 60_000,
         });
@@ -145,12 +140,10 @@ export default function Classes() {
   const input = scan
     ? { state: "active" as const, limit: 100 }
     : { startDate: from, endDate: to, limit: 100 };
-  const coach = role === "coach";
-  const allowed = can(coach ? "me.getClasses" : "classes.list");
+  const allowed = can("classes.list");
   const list = usePages(
     ["classes", role, input],
-    (cursor) =>
-      (coach ? rpc.me.getClasses : rpc.classes.list)({ ...input, cursor }),
+    (cursor) => rpc.classes.list({ ...input, cursor }),
     allowed,
     30000,
   );
@@ -190,18 +183,15 @@ export default function Classes() {
   return (
     <>
       <Heading title={scan ? "Selecciona una clase activa" : "Clases"}>
-        {!scan &&
-          can("classes.create") &&
-          can("groups.list") &&
-          can("instructors.list") && (
-            <Button variant="action" onClick={() => setAdd(true)}>
-              <Plus />
-              Nueva clase
-            </Button>
-          )}
+        {!scan && can("classes.create") && can("groups.list") && (
+          <Button variant="action" onClick={() => setAdd(true)}>
+            <Plus />
+            Nueva clase
+          </Button>
+        )}
       </Heading>
       {!scan && (
-        <div className="tools">
+        <div className="tools class-date">
           <Button
             variant="ghost"
             size="icon"
@@ -248,7 +238,14 @@ export default function Classes() {
       )}
       <State query={list} shape="agenda" />
       {list.data && !lessons.length && (
-        <Empty>
+        <Empty
+          icon={CalendarDays}
+          hint={
+            scan
+              ? "Elige una clase en curso para abrir la lista."
+              : "Prueba con otra fecha en el calendario."
+          }
+        >
           {scan
             ? "Inicia una clase antes de escanear."
             : "Sin clases para este período."}
@@ -266,8 +263,7 @@ export default function Classes() {
               " · " +
               fmt.time(l.startTime) +
               " – " +
-              fmt.time(l.endTime) +
-              (l.coachName ? " · " + l.coachName : "")
+              fmt.time(l.endTime)
             }
             end={<Status value={l.state} />}
             onClick={() =>
@@ -329,7 +325,6 @@ function Calendar({
               >
                 <time>{fmt.time(l.startTime)}</time>
                 <strong>{l.groupNames || "Clase"}</strong>
-                {l.coachName && <span>{l.coachName}</span>}
                 <span>{label(l.state)}</span>
               </Button>
             ))}

@@ -1,5 +1,4 @@
 import { publicId, resolveId } from "../../../identity";
-import { assigned } from "../../../academic";
 import {
   type Context,
   allow,
@@ -19,14 +18,13 @@ export async function progressRecordEvaluation(
   c: Context,
   input: z.output<typeof progressRecordEvaluationInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   const i = {
     ...input,
     requirementId: await resolveId(c, "rankRequirement", input.requirementId),
   };
 
   const p = await person(c, i.studentId);
-  await assigned(c, p);
   return write(c, "progress.recordEvaluation", i.studentId, [
     stmt(
       c,

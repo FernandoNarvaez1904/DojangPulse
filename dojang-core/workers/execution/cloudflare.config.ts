@@ -2,7 +2,7 @@ import { defineConfig, triggers, bindings } from "cf/config";
 import { target } from "../../deployment.ts";
 import { mailSettings } from "./mail-settings.ts";
 export default defineConfig(() => {
-  const { DB, queue, suffix, url, files, env } = target();
+  const { DB, queue, suffix, url, env } = target();
   const { from } = mailSettings(env, process.env);
   return {
     worker: {
@@ -21,7 +21,6 @@ export default defineConfig(() => {
       ],
       env: {
         DB,
-        PRIVATE_FILES: files,
         EMAIL: bindings.sendEmail({ allowedSenderAddresses: [from] }),
         FROM: bindings.text(from),
         BETTER_AUTH_URL: bindings.text(url),

@@ -19,7 +19,7 @@ export async function identificationRotateCard(
   return write(c, "identification.rotateCard", i.studentId, [
     stmt(
       c,
-      "UPDATE @persons SET card_token=lower(hex(randomblob(16))) WHERE id=(SELECT person_id FROM @registration WHERE student_id=?) AND archived_at IS NULL AND isCoach=0 AND ?||card_token=?",
+      "UPDATE @persons SET card_token=lower(hex(randomblob(16))) WHERE id=(SELECT person_id FROM @registration WHERE student_id=?) AND archived_at IS NULL AND ?||card_token=?",
       i.studentId,
       new URL("/id/", c.config.BETTER_AUTH_URL).href,
       i.url,

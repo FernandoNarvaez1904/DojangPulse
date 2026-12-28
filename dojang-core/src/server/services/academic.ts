@@ -1,27 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import {
-  type Context,
-  one,
-  rows,
-  settings,
-  isAdmin,
-  fail,
-  guard,
-  stmt,
-} from "./core";
-export async function assigned(c: Context, p: number) {
-  if (isAdmin(c)) return;
-  if (!c.roles.includes("coach")) fail("FORBIDDEN");
-  await one(
-    c,
-    `SELECT 1 FROM @persons coach JOIN @classSession s ON
-(s.coach_id=coach.id OR EXISTS(SELECT 1 FROM @classInstructor ci WHERE ci.session_id=s.id AND ci.coach_id=coach.id))
-JOIN @classSessionGroup sg ON sg.session_id=s.id JOIN @personGroup pg ON pg.groupId=sg.group_id
-WHERE coach.user_id=? AND coach.isCoach=1 AND coach.archived_at IS NULL AND pg.personId=? AND pg.removed_at IS NULL AND s.state IN ('scheduled','active')`,
-    c.userId,
-    p,
-  );
-}
+import { type Context, one, rows, settings, fail, guard, stmt } from "./core";
 const reached =
   "SELECT count(DISTINCT date) FROM @examination WHERE series_id IS NOT NULL AND state<>'cancelled' AND date>? AND date<=?";
 const minimum =

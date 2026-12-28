@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { useRef, useState, useEffect } from "react";
+import { useLayoutEffect, useRef, useState, useEffect } from "react";
 import {
   hydrate,
   QueryClientProvider,
@@ -15,7 +15,6 @@ import {
   BookOpen,
   Users,
   Home,
-  Wallet,
   Ellipsis,
   ScanLine,
   Medal,
@@ -29,9 +28,7 @@ import {
   ShieldCheck,
   CalendarClock,
   Award,
-  UserRound,
   ContactRound,
-  BriefcaseBusiness,
   ChartColumn,
 } from "lucide-react";
 import { preparePage } from "../../client/prepare-page";
@@ -49,10 +46,9 @@ import {
 } from "../../lib/navigation";
 import { formats } from "../../lib/format";
 import { Avatar, Modal, Row, Heading, State, Empty } from "../ui/common";
-import Coach from "../../modules/classes";
+import Classes from "../../modules/classes";
 import Family from "../../modules/family";
 import Students from "../../modules/students";
-import Billing from "../../modules/billing";
 import Academy from "../../modules/academy";
 import Exams from "../../modules/exams";
 import Management from "../../modules/management";
@@ -61,17 +57,14 @@ const icons = {
   alumnos: Users,
   expediente: IdCard,
   clases: CalendarDays,
-  cobros: Wallet,
   mas: Ellipsis,
   escanear: ScanLine,
   exam: Medal,
   horario: CalendarDays,
   carne: IdCard,
   progreso: ChartNoAxesCombined,
-  pagos: Wallet,
   asistencia: ClipboardCheck,
   grupos: Users,
-  instructores: UserRound,
   turnos: CalendarClock,
   grados: BookOpen,
   insignias: Award,
@@ -79,19 +72,15 @@ const icons = {
   cuentas: ShieldCheck,
   ajustes: Settings,
   familia: ContactRound,
-  membresias: BriefcaseBusiness,
 };
 const needs: Partial<Record<Page, string>> = {
   alumnos: "students.list",
-  cobros: "fees.getOutstanding",
   escanear: "attendance.scanStudentId",
   carne: "identification.getStudentCard",
   horario: "me.getSchedule",
   asistencia: "me.getAttendance",
-  pagos: "billing.getStudentBalance",
   progreso: "me.getProgress",
   grupos: "groups.list",
-  instructores: "instructors.list",
   turnos: "schedules.list",
   grados: "ranks.list",
   insignias: "milestones.list",
@@ -99,7 +88,6 @@ const needs: Partial<Record<Page, string>> = {
   cuentas: "accounts.list",
   ajustes: "settings.get",
   familia: "contacts.list",
-  membresias: "memberships.list",
 };
 type ShellProps = {
   initial?: Awaited<
@@ -334,18 +322,10 @@ function Account(props: AuthProps) {
   const school = context.data,
     fmt = formats(school, now);
   function available(p: Page) {
-    if (
-      p === "pagos" &&
-      role === "student" &&
-      !linked.data?.items.some((s) => s.self && s.adult)
-    )
-      return false;
     if (p === "insignias" && family) return can("milestones.listBadges");
     const op =
       p === "clases"
-        ? role === "coach"
-          ? "me.getClasses"
-          : "classes.list"
+        ? "classes.list"
         : p === "exam"
           ? family
             ? "me.getExaminations"
@@ -358,6 +338,24 @@ function Account(props: AuthProps) {
   const home = nav[0] ?? "mas";
   const legacyHome = props.search.page === "hoy" && !nav.includes("hoy");
   const page = legacyHome ? home : (props.search.page ?? home);
+  const shortcuts = more.filter((p) =>
+    [
+      "grupos",
+      "turnos",
+      "exam",
+      "grados",
+      "insignias",
+      "informes",
+      "progreso",
+      "asistencia",
+    ].includes(p),
+  );
+  const activeTab = nav.findIndex(
+    (p) =>
+      p === page ||
+      (p === "alumnos" && page === "expediente") ||
+      (p === "mas" && more.includes(page)),
+  );
   const prepare = (destination: Destination) => {
     if (!online || !role || !destination.page) return;
 
@@ -378,8 +376,13 @@ function Account(props: AuthProps) {
   };
   const intent = (target: Page) =>
     target === page ? undefined : () => prepare({ page: target });
-  const go = (target: Page, id?: string, day?: string) => {
-    const destination = { page: target, id, day };
+  const go = (
+    target: Page,
+    id?: string,
+    day?: string,
+    returnClass?: string,
+  ) => {
+    const destination = { page: target, id, day, returnClass };
     if (target !== page || id !== props.search.id || day !== props.search.day) {
       prepare(destination);
       props.navigate(destination);
@@ -424,10 +427,9 @@ function Account(props: AuthProps) {
       );
     if (family) return <Family id={familyId} select={selectStudent} />;
     if (page === "alumnos") return <Students />;
-    if (page === "cobros") return <Billing key={props.search.id} />;
     if (page === "exam") return <Exams />;
 
-    if (["clases", "escanear"].includes(page)) return <Coach key={page} />;
+    if (["clases", "escanear"].includes(page)) return <Classes key={page} />;
     if (["informes", "cuentas", "ajustes"].includes(page))
       return <Management />;
     return <Academy key={page} />;
@@ -445,9 +447,10 @@ function Account(props: AuthProps) {
         page,
         id: legacyHome ? undefined : props.search.id,
         day: legacyHome ? undefined : props.search.day,
+        returnClass: props.search.returnClass,
       }}
     >
-      <main className="workspace" key={role}>
+      <main className="workspace portal" key={role}>
         <header className="shell">
           <div className="shell-in">
             <Button
@@ -459,6 +462,7 @@ function Account(props: AuthProps) {
               <img src="/ji-do-kwan.png" alt="Ji Do Kwan" />
             </Button>
             <div className="phone-title">
+              <span>Ji Do Kwan</span>
               <strong>
                 {page === "hoy" || page === "escanear"
                   ? titles[page]
@@ -474,7 +478,22 @@ function Account(props: AuthProps) {
                 </small>
               )}
             </div>
-            <nav aria-label="Principal">
+            <nav
+              aria-label="Principal"
+              style={
+                {
+                  "--tabs": nav.length,
+                  "--current": activeTab,
+                } as React.CSSProperties
+              }
+            >
+              {activeTab >= 0 && (
+                <span
+                  className="tab-marker"
+                  data-shortcut={shortcuts.includes(page)}
+                  aria-hidden
+                />
+              )}
               {nav.map((p) => {
                 const Icon = icons[p];
                 return (
@@ -482,9 +501,8 @@ function Account(props: AuthProps) {
                     variant="plain"
                     key={p}
                     aria-current={
-                      page === p ||
-                      (p === "alumnos" && page === "expediente") ||
-                      (p === "mas" && more.includes(page))
+                      p === nav[activeTab] &&
+                      !(wide && shortcuts.includes(page))
                         ? "page"
                         : undefined
                     }
@@ -493,11 +511,43 @@ function Account(props: AuthProps) {
                     onTouchStart={intent(p)}
                     onClick={() => go(p)}
                   >
-                    <Icon size={23} />
+                    <Icon size={21} strokeWidth={1.85} />
                     {titles[p]}
                   </Button>
                 );
               })}
+              {shortcuts.length > 0 && (
+                <div className="shortcuts">
+                  <span>Academia</span>
+                  {shortcuts.map((p) => {
+                    const Icon = icons[p];
+                    return (
+                      <a
+                        href={"/portal?page=" + p}
+                        key={p}
+                        aria-current={page === p ? "page" : undefined}
+                        onPointerEnter={intent(p)}
+                        onFocus={intent(p)}
+                        onClick={(event) => {
+                          if (
+                            event.ctrlKey ||
+                            event.metaKey ||
+                            event.altKey ||
+                            event.shiftKey ||
+                            event.button !== 0
+                          )
+                            return;
+                          event.preventDefault();
+                          go(p);
+                        }}
+                      >
+                        <Icon size={18} aria-hidden />
+                        {titles[p]}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
             </nav>
             <Button
               variant="plain"
@@ -516,7 +566,12 @@ function Account(props: AuthProps) {
             Sin conexión. Vuelve a conectarte para guardar cambios.
           </Alert>
         )}
-        <div ref={canvas} className="canvas">
+        <div
+          ref={canvas}
+          className="canvas"
+          data-page={page}
+          data-tab={activeTab}
+        >
           {page === "hoy" && (
             <div className="desk-title">
               <h1>Hoy</h1>
@@ -529,7 +584,7 @@ function Account(props: AuthProps) {
               </p>
             </div>
           )}
-          {screen()}
+          <PageBody page={page}>{screen()}</PageBody>
         </div>
         {menu && (
           <Modal title={user.name} close={() => setMenu(false)}>
@@ -550,5 +605,34 @@ function Account(props: AuthProps) {
         )}
       </main>
     </ViewContext.Provider>
+  );
+}
+
+// Keep the canvas and its controls mounted. A tab change moves only the incoming content.
+function PageBody({
+  page,
+  children,
+}: {
+  page: Page;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const previous = useRef(page);
+  useLayoutEffect(() => {
+    if (previous.current === page) return;
+    previous.current = page;
+    const content = ref.current;
+    if (!content || matchMedia("(prefers-reduced-motion: reduce)").matches)
+      return;
+    const movement = content.animate(
+      [{ transform: "translateY(6px)" }, { transform: "translateY(0)" }],
+      { duration: 190, easing: "cubic-bezier(.2,.78,.25,1)" },
+    );
+    return () => movement.cancel();
+  }, [page]);
+  return (
+    <div ref={ref} className="page-body">
+      {children}
+    </div>
   );
 }

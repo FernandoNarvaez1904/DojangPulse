@@ -17,7 +17,7 @@ export async function studentsRestore(
   return write(c, "students.restore", i.studentId, [
     stmt(
       c,
-      "UPDATE @persons SET archived_at=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?) AND isCoach=0 AND archived_at IS NOT NULL",
+      "UPDATE @persons SET archived_at=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?) AND archived_at IS NOT NULL",
       null,
       i.studentId,
     ),

@@ -15,7 +15,7 @@ export async function examinationsGetGrades(
   return (
     await rows(
       c,
-      `SELECT coach_id,scores,weighted/100.0 score,recorded_at FROM @exam_grade WHERE exam_id=? AND student_id=? ORDER BY coach_id ${order(i.sort)} LIMIT ? OFFSET ?`,
+      `SELECT scores,weighted/100.0 score,recorded_at FROM @exam_grade WHERE exam_id=? AND student_id=? ORDER BY sequence ${order(i.sort)} LIMIT ? OFFSET ?`,
       i.examId,
       await person(c, i.studentId),
       i.limit + 1,

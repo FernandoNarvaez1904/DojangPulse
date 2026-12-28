@@ -6,7 +6,7 @@ export async function attendanceGetSummary(
   c: Context,
   i: z.output<typeof attendanceGetSummaryInput>,
 ) {
-  allow(c, "coach");
+  allow(c);
   const s = await lesson(c, i.classId);
   return rows(
     c,

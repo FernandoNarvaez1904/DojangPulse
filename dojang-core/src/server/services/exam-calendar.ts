@@ -58,8 +58,8 @@ export function generateCycles(
 ) {
   return stmt(
     c,
-    `INSERT INTO @examination(public_id,name,series_id,cycle,date,fee_minor,rubric)
-  SELECT json_extract(j.value,'$.id'),s.name,s.public_id,json_extract(j.value,'$.cycle'),json_extract(j.value,'$.date'),s.fee_minor,s.rubric
+    `INSERT INTO @examination(public_id,name,series_id,cycle,date,rubric)
+  SELECT json_extract(j.value,'$.id'),s.name,s.public_id,json_extract(j.value,'$.cycle'),json_extract(j.value,'$.date'),s.rubric
   FROM @exam_series s,json_each(?) j WHERE s.public_id=? AND s.revision=?
   AND (s.end_date IS NULL OR json_extract(j.value,'$.date')<=s.end_date)
   ON CONFLICT(series_id,cycle) DO NOTHING`,

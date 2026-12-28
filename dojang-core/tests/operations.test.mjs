@@ -105,10 +105,9 @@ test("School lifecycle and permission boundaries", async (t) => {
     );
   }
   const admin = api("admin"),
-    coach = api("coach"),
     student = api("student"),
     guardian = api("guardian");
-  for (const id of ["coach", "student", "guardian"])
+  for (const id of ["student", "guardian"])
     await sql(
       "INSERT INTO @user(id,name,email) VALUES(?,?,?)",
       id,
@@ -152,50 +151,31 @@ test("School lifecycle and permission boundaries", async (t) => {
     name: "School",
     timezone: "America/Managua",
     locale: "es-NI",
-    currency: "NIO",
-    precision: 2,
-    billingDay: 31,
-    graceDays: 3,
-    firstMonth: "full",
-    receiptPrefix: "REC",
     adultAge: 18,
     correctionHours: 12,
     address: "School",
     phone: "123",
   };
-  await admin.settings.initialize({ config });
+  await admin.settings.initialize({ config: { ...config, name: "Initial" } });
+  await admin.settings.update({ config });
+  assert.deepEqual(await admin.settings.get({}), config);
   const profile = {
     firstName: "Test",
     lastName: "Student",
     birthDate: "2015-01-01",
     rankId: rank.id,
   };
-  await assert.rejects(admin.students.create(profile), { code: "BAD_REQUEST" });
-  const { studentId } = await admin.students.create({
-    ...profile,
-    membership: { plan: "Monthly", fee: 1000, start: "2026-01-01" },
-  });
-  const member = (await admin.memberships.list({ studentId })).items[0];
-  assert.equal(member.plan, "Monthly");
-  const { studentId: teacher } = await admin.instructors.create({
-    ...profile,
-    firstName: "Coach",
-  });
-  await sql(
-    "UPDATE @persons SET user_id=CASE WHEN isCoach THEN ? ELSE ? END",
-    "coach",
-    "student",
-  );
+  const { studentId } = await admin.students.create(profile);
+  await sql("UPDATE @persons SET user_id=?", "student");
   const group = await admin.groups.create({ name: "Test" });
   await admin.enrollment.create({ studentId, groupId: group.id });
   const { id: classId } = await admin.classes.create({
     start: Date.now(),
     end: Date.now() + 3600000,
-    coachId: teacher,
     groups: [group.id],
   });
-  await assert.rejects(api("coach", "stranger").classes.start({ classId }));
-  await coach.classes.start({ classId });
+  await assert.rejects(api("student", "stranger").classes.start({ classId }));
+  await admin.classes.start({ classId });
 
   const { attendanceStream } = await import("../src/server/api/stream.ts");
   const openStream = (role, userId = role) =>
@@ -205,9 +185,9 @@ test("School lifecycle and permission boundaries", async (t) => {
       ),
       async () => ({ roles: [role], userId, db }),
     );
-  await assert.rejects(openStream("coach", "stranger"));
+  await assert.rejects(openStream("student", "stranger"));
   await assert.rejects(openStream("guardian"));
-  const stream = await openStream("coach");
+  const stream = await openStream("admin");
   const reader = stream.body.getReader();
   const event = async () => {
     const { value } = await reader.read();
@@ -232,7 +212,7 @@ test("School lifecycle and permission boundaries", async (t) => {
   await admin.identification.rotateCard({ studentId, url: digital.url });
   assert.equal((await publicCard(db, new Request(digital.url))).status, 404);
   await assert.rejects(
-    coach.attendance.scanStudentId({
+    admin.attendance.scanStudentId({
       classId,
       cardUrl: digital.url,
       method: "student_qr",
@@ -240,7 +220,7 @@ test("School lifecycle and permission boundaries", async (t) => {
     }),
   );
   const fresh = await student.identification.getStudentCard({ studentId });
-  await coach.attendance.scanStudentId({
+  await admin.attendance.scanStudentId({
     classId,
     cardUrl: fresh.url,
     method: "student_qr",
@@ -248,21 +228,21 @@ test("School lifecycle and permission boundaries", async (t) => {
   });
   const scan = { studentId, classId, method: "barcode", idempotencyKey: "one" };
   await Promise.all([
-    coach.attendance.record({ studentId, classId, status: "present" }),
-    coach.attendance.scanStudentId(scan),
+    admin.attendance.record({ studentId, classId, status: "present" }),
+    admin.attendance.scanStudentId(scan),
   ]);
   assert.equal((await sql("SELECT * FROM @attendance")).results.length, 1);
   await assert.rejects(
-    coach.attendance.scanStudentId({ ...scan, method: "student_qr" }),
+    admin.attendance.scanStudentId({ ...scan, method: "student_qr" }),
   );
-  await coach.attendance.scanStudentId({
+  await admin.attendance.scanStudentId({
     ...scan,
     method: "student_qr",
     idempotencyKey: "second",
   });
-  await coach.attendance.record({ studentId, classId, status: "present" });
+  await admin.attendance.record({ studentId, classId, status: "present" });
   await assert.rejects(
-    coach.attendance.recordBulk({
+    admin.attendance.recordBulk({
       classId,
       marks: [
         { studentId, status: "present" },
@@ -271,29 +251,23 @@ test("School lifecycle and permission boundaries", async (t) => {
     }),
   );
   assert.equal(
-    (await coach.attendance.getSummary({ classId })).items[0].total,
+    (await admin.attendance.getSummary({ classId })).items[0].total,
     1,
   );
-  await coach.attendance.correct({
+  await admin.attendance.correct({
     classId,
     studentId,
     status: "excused",
     revision: 1,
     reason: "Correction",
   });
-  await assert.rejects(coach.attendance.scanStudentId(scan));
+  await assert.rejects(admin.attendance.scanStudentId(scan));
   const after = await event();
   assert.ok(after.revision > before.revision);
   assert.equal(after.items[0].status, "excused");
-  await sql(
-    "INSERT INTO @permission_grant(user_id,permission) VALUES('coach','deny:attendance.getRoster')",
-  );
-  assert.equal((await reader.read()).done, true);
-  await assert.rejects(openStream("coach"), { code: "FORBIDDEN" });
-  await sql("DELETE FROM @permission_grant WHERE user_id='coach'");
   await reader.cancel();
   await assert.rejects(
-    coach.attendance.correct({
+    admin.attendance.correct({
       classId,
       studentId,
       revision: 1,
@@ -302,12 +276,12 @@ test("School lifecycle and permission boundaries", async (t) => {
     }),
   );
   assert.equal(
-    (await coach.attendance.getRevisions({ classId })).items.length,
+    (await admin.attendance.getRevisions({ classId })).items.length,
     1,
   );
-  await coach.attendance.finalize({ classId, markRemainingAbsent: false });
+  await admin.attendance.finalize({ classId, markRemainingAbsent: false });
   assert.equal(
-    (await coach.attendance.getRoster({ classId })).items[0].status,
+    (await admin.attendance.getRoster({ classId })).items[0].status,
     "excused",
   );
   assert.match(
@@ -316,70 +290,6 @@ test("School lifecycle and permission boundaries", async (t) => {
   );
   await assert.rejects(guardian.students.get({ studentId }));
 
-  const generate = () =>
-    admin.fees.generate({ membershipId: member.id, period: "2026-02" });
-  const fee = await generate();
-  assert.deepEqual(await generate(), null);
-  const requestPayment = {
-    feeId: fee.id,
-    amount: 700,
-    method: "cash",
-    idempotencyKey: "test1",
-  };
-  const [a, b] = await Promise.all([
-    admin.payments.record(requestPayment),
-    admin.payments.record(requestPayment),
-  ]);
-  assert.deepEqual(a, b);
-  await assert.rejects(
-    admin.payments.record({ ...requestPayment, idempotencyKey: "second" }),
-  );
-  const reverse = {
-    paymentId: a.paymentId,
-    idempotencyKey: "reversal",
-    amount: 500,
-    reason: "wrong amount",
-  };
-  await assert.rejects(coach.payments.reverse(reverse));
-  await admin.payments.reverse(reverse);
-  await admin.payments.reverse(reverse);
-  await assert.rejects(
-    admin.payments.reverse({ ...reverse, idempotencyKey: "over" }),
-  );
-  await assert.rejects(admin.payments.reverse({ ...reverse, amount: 1 }));
-  const delta = {
-    feeId: fee.id,
-    delta: -10,
-    reason: "credit",
-    idempotencyKey: "credit",
-  };
-  await admin.fees.adjust(delta);
-  await admin.fees.adjust(delta);
-  await admin.fees.adjust({ ...delta, delta: 10, idempotencyKey: "debit" });
-  await assert.rejects(coach.fees.adjust(delta));
-  await assert.rejects(
-    admin.payments.record({ ...requestPayment, amount: 600 }),
-  );
-  assert.deepEqual(await admin.payments.record(requestPayment), a);
-
-  assert.equal(
-    (await admin.billing.getStudentBalance({ studentId })).items[0].outstanding,
-    800,
-  );
-  await assert.rejects(student.billing.getStudentBalance({ studentId }));
-  await admin.payments.record({
-    ...requestPayment,
-    idempotencyKey: "final",
-    amount: 800,
-  });
-  assert.equal(
-    (await admin.billing.getStudentBalance({ studentId })).items[0].outstanding,
-    0,
-  );
-  assert.equal(
-    (await admin.receipts.get({ studentId, receiptId: a.receiptId })).balance,
-    300,
-  );
   const contact = await admin.contacts.create({
     name: "Guardian",
     phone: "123",
@@ -396,33 +306,12 @@ test("School lifecycle and permission boundaries", async (t) => {
     contact.id,
     studentId,
   );
-  assert.equal((await guardian.receipts.list({ studentId })).items.length, 2);
   assert.equal(
     (await guardian.me.getAttendance({ studentId })).items[0].status,
     "excused",
   );
   await admin.guardians.unlink({ studentId, contactId: contact.id });
-  await assert.rejects(guardian.receipts.list({ studentId }));
-  await admin.memberships.pause({ id: member.id });
-  assert.deepEqual(await generate(), null);
-  await admin.memberships.resume({ id: member.id });
-  await admin.settings.update({ config: { ...config, firstMonth: "next" } });
-  const part = await admin.memberships.create({
-    studentId,
-    plan: "Partial",
-    start: "2026-02-15",
-    end: "2026-02-28",
-    fee: 1000,
-  });
-  const partial = (period) =>
-    admin.fees.generate({ membershipId: part.id, period });
-  for (const month of ["2026-01", "2026-02", "2026-03"])
-    assert.deepEqual(await partial(month), null);
-  await admin.settings.update({
-    config: { ...config, firstMonth: "prorated" },
-  });
-  assert.equal((await partial("2026-02")).amountMinor, 500);
-  await admin.settings.update({ config });
+  await assert.rejects(guardian.me.getAttendance({ studentId }));
   const next = catalog[1];
   const req = await admin.requirements.create({
     rankId: next.id,
@@ -444,7 +333,6 @@ test("School lifecycle and permission boundaries", async (t) => {
   assert.equal(eligibility.eligible, true);
   await admin.promotions.complete({
     studentId,
-    coachId: teacher,
     from: rank.id,
     to: next.id,
     passed: true,
@@ -466,7 +354,6 @@ test("School lifecycle and permission boundaries", async (t) => {
   };
   const env = {
     DB: client,
-    PRIVATE_FILES: bucket,
     INVITATION_SECRET: crypto.randomUUID(),
     BETTER_AUTH_SECRET: crypto.randomUUID(),
     BETTER_AUTH_URL: "http://localhost:3000",
@@ -608,7 +495,6 @@ test("School lifecycle and permission boundaries", async (t) => {
     "settings/get",
     "reports/dashboard",
     "reports/attendance",
-    "fees/getOutstanding",
   ]) {
     const response = await rpc(
       new Request(env.BETTER_AUTH_URL + "/rpc/v1/" + operation, {
@@ -688,7 +574,6 @@ test("School lifecycle and permission boundaries", async (t) => {
   await accept(ctx, repeat, new Headers({ cookie }));
   assert.equal((await parentApi.me.getStudents({})).items.length, 1);
   const { studentId: second } = await admin.students.create({
-    membership: { plan: "Monthly", fee: 1000, start: "2026-01-01" },
     ...profile,
     firstName: "Second",
   });
@@ -723,7 +608,7 @@ test("School lifecycle and permission boundaries", async (t) => {
     "expired@example.com",
   );
   await assert.rejects(accept(ctx, { ...form, token: invalid }, new Headers()));
-  await coach.attendance.correct({
+  await admin.attendance.correct({
     classId,
     studentId,
     status: "present",
@@ -735,7 +620,7 @@ test("School lifecycle and permission boundaries", async (t) => {
     classId,
   );
   await assert.rejects(
-    coach.attendance.correct({
+    admin.attendance.correct({
       classId,
       studentId,
       status: "absent",
@@ -744,7 +629,6 @@ test("School lifecycle and permission boundaries", async (t) => {
     }),
   );
   const schedule = await admin.schedules.create({
-    coachId: teacher,
     groupId: group.id,
     minute: 30,
     weekday: 2,
@@ -762,19 +646,13 @@ test("School lifecycle and permission boundaries", async (t) => {
     ).results.length >= 4,
   );
   // Exercise public references on both direct and nested responses.
-  assert.equal((await coach.classes.get({ classId })).coachId, teacher);
+  assert.equal((await admin.classes.get({ classId })).state, "completed");
   assert.equal(
     (await admin.schedules.get({ id: schedule.id })).groupId,
     group.id,
   );
   assert.equal((await admin.ranks.get({ id: rank.id })).nextRankId, next.id);
   assert.equal((await admin.requirements.get({ id: req.id })).rankId, next.id);
-  assert.equal(
-    (await admin.memberships.get({ id: member.id })).studentId,
-    studentId,
-  );
-  assert.equal((await admin.fees.get({ id: fee.id })).membershipId, member.id);
-  assert.equal((await admin.payments.get({ id: a.paymentId })).feeId, fee.id);
   assert.equal((await admin.contacts.get({ id: contact.id })).name, "Guardian");
   assert.equal(
     (await admin.enrollment.getHistory({ studentId })).items[0].groupId,
@@ -785,8 +663,8 @@ test("School lifecycle and permission boundaries", async (t) => {
     req.id,
   );
   assert.equal(
-    (await admin.promotions.list({ studentId })).items[0].coachId,
-    teacher,
+    (await admin.promotions.list({ studentId })).items[0].fromRank,
+    rank.id,
   );
   assert.equal(
     (await student.me.getPromotions({ studentId })).items[0].fromRank,
@@ -796,28 +674,15 @@ test("School lifecycle and permission boundaries", async (t) => {
     (await student.me.getProgress({ studentId })).items[0].requirementId,
     req.id,
   );
-  assert.equal(
-    (await admin.billing.getStatement({ studentId })).items[0].membershipId,
-    member.id,
-  );
   const jobs = [];
   await scheduler.scheduled(
     { scheduledTime: Date.now() },
     { DB: client, JOBS: { send: async (j) => jobs.push(j) } },
   );
   for (const j of jobs) await execute(env, j.id);
-  assert.equal(storage.size, 2);
-  const receipt = await serve(
-    ctx,
-    bucket,
-    new Request(
-      env.BETTER_AUTH_URL + "/files/receipt/" + studentId + "/" + a.receiptId,
-    ),
-  );
-  assert.equal(receipt.status, 200);
+  assert.equal(storage.size, 0);
   const later = Date.now() + 7 * 86400000 + 6 * 3600000;
   const { id: bulkClass } = await admin.classes.create({
-    coachId: teacher,
     groups: [group.id],
     start: later,
     end: later + 3600000,
@@ -828,23 +693,19 @@ test("School lifecycle and permission boundaries", async (t) => {
       ...profile,
       firstName: "Bulk",
       lastName: String(x),
-      membership: { plan: "Regular", fee: 1000, start: "2099-01-01" },
     })),
   });
-  await sql(
-    "UPDATE @membership SET paused=1 WHERE person_id IN (SELECT id FROM @persons WHERE firstName='Bulk')",
-  );
   await sql(
     "INSERT INTO @personGroup(personId,groupId) SELECT id,(SELECT id FROM @groups WHERE public_id=?) FROM @persons WHERE firstName='Bulk'",
     group.id,
   );
-  await coach.classes.start({ classId: bulkClass });
-  const { items: roster } = await coach.attendance.getRoster({
+  await admin.classes.start({ classId: bulkClass });
+  const { items: roster } = await admin.attendance.getRoster({
     classId: bulkClass,
   });
   assert.equal(roster.length, 50);
   await assert.rejects(
-    coach.attendance.finalize({
+    admin.attendance.finalize({
       classId: bulkClass,
       markRemainingAbsent: false,
     }),
@@ -854,15 +715,15 @@ test("School lifecycle and permission boundaries", async (t) => {
     status: "present",
   }));
   assert.equal(
-    (await coach.attendance.recordBulk({ classId: bulkClass, marks })).count,
+    (await admin.attendance.recordBulk({ classId: bulkClass, marks })).count,
     50,
   );
-  await coach.attendance.finalize({
+  await admin.attendance.finalize({
     classId: bulkClass,
     markRemainingAbsent: true,
   });
   await assert.rejects(
-    coach.attendance.record({ classId: bulkClass, ...marks[0] }),
+    admin.attendance.record({ classId: bulkClass, ...marks[0] }),
   );
   assert.equal(
     (
@@ -878,17 +739,13 @@ test("School lifecycle and permission boundaries", async (t) => {
     admin,
 
     student,
-    coach,
     api,
     sql,
     studentId,
-    teacher,
     group,
     rank,
     next,
     profile,
-    member,
-    part,
     schedule,
     contact,
     req,
@@ -900,11 +757,8 @@ test("School lifecycle and permission boundaries", async (t) => {
 
     api,
     student,
-    coach,
     sql,
     studentId,
-    teacher,
-    member,
     ctx,
     bucket,
     serve,
@@ -929,11 +783,9 @@ test("School lifecycle and permission boundaries", async (t) => {
     client,
     env,
     execute,
-    teacher,
     group,
-    coach,
   });
-  await twoCyclePromotion({ admin, teacher, profile, sql });
+  await twoCyclePromotion({ admin, profile, sql });
   assert.deepEqual(
     operations.filter((op) => !covered.has(op)),
     [],
@@ -962,7 +814,7 @@ test("School lifecycle and permission boundaries", async (t) => {
       userId: "unlinked",
     }),
   );
-  for (const role of ["guardian", "student", "coach"])
+  for (const role of ["guardian", "student"])
     await assert.rejects(
       getCard("?format=card", { ...ctx, roles: [role], userId: role }),
       { code: "FORBIDDEN" },

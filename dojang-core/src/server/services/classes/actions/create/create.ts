@@ -3,16 +3,13 @@ import {
   type Context,
   allow,
   z,
-  student,
   ulid,
   stmt,
   guard,
   write,
-  person,
 } from "../../../core";
 
 export const classesCreateInput = z.strictObject({
-  coachId: student,
   groups: z.array(publicId).min(1).max(20),
   start: z.number().int().positive(),
   end: z.number().int().positive(),
@@ -24,15 +21,13 @@ export async function classesCreate(
   allow(c);
   const i = { ...input, groups: await resolveMany(c, "groups", input.groups) };
 
-  const key = ulid(),
-    coach = await person(c, i.coachId);
+  const key = ulid();
   return (
     await write(c, "classes.create", key, [
       stmt(
         c,
-        "INSERT INTO @classSession(public_id,coach_id,start_time,end_time) VALUES(?,?,?,?)",
+        "INSERT INTO @classSession(public_id,start_time,end_time) VALUES(?,?,?)",
         key,
-        coach,
         i.start,
         i.end,
       ),

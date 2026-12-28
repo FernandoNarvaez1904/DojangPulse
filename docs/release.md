@@ -70,8 +70,7 @@ remain intact. The updated API expects rank codes in place of opaque IDs.
 After the first healthy release, initialize the school only if it has no
 settings. Run the commands with the production credentials from dojang-core.
 Supply a private JSON file validated by schoolInput with name, address,
-phone, timezone, locale, currency, precision, billingDay, graceDays,
-firstMonth (full, next or prorated), receiptPrefix, adultAge and correctionHours.
+phone, timezone, locale, adultAge and correctionHours.
 The school must select all values explicitly.
 
 ```sh
@@ -93,7 +92,7 @@ Disable DEPLOYMENTS_ENABLED and cancel pending releases during an incident.
 Compare /version and the GitHub SHA. Check /health and /ready, Worker exceptions,
 queue depth, dead letters, failed delivery attempts and D1 constraints. Check
 outbox rows with completed_at null and an expired lease. Diagnose uncertain
-email delivery before replay. Receipt generation uses deterministic object keys.
+email delivery before replay.
 Reissue expired invitations from the admin API.
 
 Restore the prior compatible Worker versions for application failures.
@@ -112,20 +111,16 @@ Worker emits `job-failed` on individual failures. Route these events to the
 school's alert destination when configuring Cloudflare observability.
 
 
-## Student card and membership upgrade
+## Upgrade to 0017
 
-Before applying 0015 and 0016, check for non-instructors (including archived
-students) with no linked plan. Resolve each using verified terms before release.
-Migration 0016 stops if any are missing. No fee or plan is inferred.
+For installations before 0016, check the student plan prerequisite in migration 0016 before proceeding. Preserve the historical migrations.
 
-```sql
-SELECT g.student_id FROM "dojang-core_persons" p
-JOIN "dojang-core_registration" g ON g.person_id=p.id
-WHERE p.isCoach=0 AND NOT EXISTS (
-  SELECT 1 FROM "dojang-core_membership" m WHERE m.person_id=p.id AND m.public_id IS NOT NULL
-);
-```
+Migration 0017 permanently removes memberships, charges, payments, reversals and receipts from D1. Export and verify any records required for retention before applying it. Separately retain or dispose of existing private receipt PDFs in R2 according to school policy. The migration only changes D1.
 
-Coordinate the Worker release with the schema change, since older Workers
-refer to the removed attendance window and cannot supply the initial plan.
-Reprint existing cards for QR links. Their Code 128 barcodes remain usable.
+Pause writes and scheduled jobs during the upgrade. Release the application, execution and scheduler Workers together. Verify an existing public card link, student creation, class attendance and exam registration.
+
+## Upgrade to 0018
+
+Take a D1 recovery bookmark and pause writes before rebuilding the schedule, class and examination tables. Apply 0017 first. Verify permanent JDK codes, existing rosters, past grades and promotions after migration. Verify group conflicts when rescheduling classes.
+
+The migration removes the teaching role and invalidates affected sessions. Other roles remain intact. Accounts with no remaining role have no portal access. Former teaching profiles without a linked student role are archived and unlinked to preserve historical records. Grades keep their scores without identifying the grader. Administrators handle classes, attendance, assessments and promotions.

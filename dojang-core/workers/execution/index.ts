@@ -4,19 +4,14 @@ import { extendCalendar } from "../../src/server/services/exam-calendar";
 import type {
   D1Database,
   MessageBatch,
-  R2Bucket,
   SendEmail,
 } from "@cloudflare/workers-types";
-import { PDFDocument } from "pdf-lib";
-import { Temporal } from "@js-temporal/polyfill";
 import { background } from "../shared";
-import { settings, stmt, one, digest } from "../../src/server/services/core";
-import { generate } from "../../src/server/services/finance";
+import { stmt, digest } from "../../src/server/services/core";
 import { expand } from "../../src/server/services/calendar";
 import { inviteToken } from "../../src/server/services/invitations";
 interface Env {
   DB: D1Database;
-  PRIVATE_FILES: R2Bucket;
   EMAIL: SendEmail;
   FROM: string;
   INVITATION_SECRET: string;
@@ -51,55 +46,6 @@ export async function execute(env: Env, key: string) {
     case "schedule":
       await expand(c, id);
       break;
-    case "membership": {
-      const s = await settings(c);
-      const today = Temporal.Now.plainDateISO(s.timezone);
-      if (today.day >= Math.min(s.billingDay, today.daysInMonth))
-        await generate(c, id, today.toString().slice(0, 7));
-      break;
-    }
-    case "receipt.generate": {
-      const row = await one(
-        c,
-        "SELECT id,snapshot FROM @receipt WHERE public_id=?",
-        id,
-      );
-      const data = JSON.parse(String(row.snapshot));
-      const pdf = await PDFDocument.create();
-      const page = pdf.addPage();
-      const money = (n: number) =>
-        new Intl.NumberFormat("es", {
-          style: "currency",
-          currency: data.currency,
-          minimumFractionDigits: data.precision,
-          maximumFractionDigits: data.precision,
-        }).format(n / 10 ** data.precision);
-      const lines = [
-        data.school,
-        data.prefix + "-" + row.id,
-        data.student,
-        data.studentId,
-        data.source?.startsWith("exam:")
-          ? "Examen · " + data.period
-          : data.period,
-        new Date(data.time).toISOString(),
-        data.method,
-        "Pago " + money(data.amount),
-        "Saldo " + money(data.balance),
-      ];
-      lines.forEach((s, n) =>
-        page.drawText(String(s).replace(/[^\x20-\x7e\xa0-\xff]/g, " "), {
-          x: 40,
-          y: 760 - n * 32,
-          size: 14,
-          maxWidth: 490,
-        }),
-      );
-      await env.PRIVATE_FILES.put("receipts/" + id + ".pdf", await pdf.save(), {
-        httpMetadata: { contentType: "application/pdf" },
-      });
-      break;
-    }
     case "email.password-recovery": {
       const v = await stmt(
         c,

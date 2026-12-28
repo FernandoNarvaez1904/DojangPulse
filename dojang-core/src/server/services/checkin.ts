@@ -35,7 +35,7 @@ export async function record(
     statements.push(
       guard(
         c,
-        "EXISTS(SELECT 1 FROM @persons p JOIN @registration r ON r.person_id=p.id WHERE r.student_id=? AND p.card_token=? AND p.isCoach=0)",
+        "EXISTS(SELECT 1 FROM @persons p JOIN @registration r ON r.person_id=p.id WHERE r.student_id=? AND p.card_token=?)",
         marks[0]!.studentId,
         cardToken,
       ),

@@ -1,8 +1,4 @@
-import {
-  getTableConfig,
-  SQLiteTable,
-  getViewConfig,
-} from "drizzle-orm/sqlite-core";
+import { getTableConfig, SQLiteTable } from "drizzle-orm/sqlite-core";
 import { is } from "drizzle-orm";
 import * as schema from "../src/server/db/schema.ts";
 import { readFileSync } from "node:fs";
@@ -51,16 +47,6 @@ test("D1 constraints and single-school permissions", async (t) => {
   assert.deepEqual(
     tables.map((t) => t.name).sort(),
     actual.results.map((r) => r.name),
-  );
-  const view = getViewConfig(schema.balance);
-  const balanceColumns = await client
-    .prepare('PRAGMA table_info("' + view.name + '")')
-    .all();
-  assert.deepEqual(
-    balanceColumns.results.map((c) => c.name).sort(),
-    Object.values(view.selectedFields)
-      .map((c) => c.name)
-      .sort(),
   );
   for (const table of tables) {
     const columns = await client
@@ -245,12 +231,6 @@ test("D1 constraints and single-school permissions", async (t) => {
     ),
   );
   await assert.rejects(
-    admin.accounts.grantPermission({
-      ...permission,
-      permission: "promotions.approve",
-    }),
-  );
-  await assert.rejects(
     admin.accounts.revokePermission({ ...permission, userId: "second" }),
   );
   await rpc("v1/medical/get", { studentId: "JDK-7K3M9X2Q" }, 403);
@@ -274,17 +254,10 @@ test("D1 constraints and single-school permissions", async (t) => {
   await rpc("v1/ranks/list", { cursor }, 400);
   await assert.rejects(admin.groups.list({ cursor }), { code: "BAD_REQUEST" });
   await rpc("v1/groups/list", { cursor: cursor.slice(2) }, 400);
-  await sql`insert into "dojang-core_user"(id,name,email,role) values('temporary','Demo','temporary@example.test','coach')`;
-  for (const grant of ["promotions.approve"]) {
-    await admin.accounts.grantPermission({
-      ...permission,
-      userId: "temporary",
-      permission: grant,
-    });
-  }
+  await sql`insert into "dojang-core_user"(id,name,email,role) values('temporary','Demo','temporary@example.test','guardian')`;
   await admin.accounts.revokeRole({
     id: "temporary",
-    role: "coach",
+    role: "guardian",
     reason: "Assignment ended",
   });
   assert.equal(
@@ -308,38 +281,30 @@ test("D1 constraints and single-school permissions", async (t) => {
     sql`update "dojang-core_ranks" set name='New' where code='GUP_10'`,
     /Immutable Taekwondo rank/,
   );
-  const person = (rankId, coach) =>
-    sql`insert into "dojang-core_persons" ("firstName","lastName","birthDate","currentRank","isCoach") values('Sam','Test','2000-01-01',${rankId},${coach}) returning id`;
+  const person = (rankId) =>
+    sql`insert into "dojang-core_persons" ("firstName","lastName","birthDate","currentRank") values('Sam','Test','2000-01-01',${rankId}) returning id`;
 
-  const [coach] = await person(white.id, true);
-  await assert.rejects(person(white.id, false), /FOREIGN KEY|internal error/i);
-  const [inserted] = await client.batch([
-    client
-      .prepare(
-        `INSERT INTO "dojang-core_persons"(firstName,lastName,birthDate,currentRank) VALUES ('Sam','Test','2000-01-01',?) RETURNING id`,
-      )
-      .bind(white.id),
-    client.prepare(
-      `INSERT INTO "dojang-core_membership"(public_id,person_id,plan,monthly_fee_minor,currency,starts_on) SELECT initial_membership,id,'Regular',3500,'USD','2025-01-01' FROM "dojang-core_persons" WHERE isCoach=0 ORDER BY id`,
-    ),
-  ]);
-  const student = inserted.results[0];
-  await assert.rejects(
-    sql`DELETE FROM "dojang-core_membership" WHERE person_id=${student.id}`,
-    /FOREIGN KEY|internal error/i,
-  );
-
+  const [student] = await person(white.id);
+  const [card] =
+    await sql`SELECT card_token FROM "dojang-core_persons" WHERE id=${student.id}`;
+  assert.match(card.card_token, /^[a-f0-9]{32}$/);
   const enroll = () =>
     sql`insert into "dojang-core_personGroup" ("personId","groupId") values (${student.id},${group.id})`;
   await enroll();
   await assert.rejects(enroll(), /UNIQUE/);
   await sql`update "dojang-core_personGroup" set removed_at=unixepoch()*1000`;
   await enroll();
-  const session = (id, end) =>
-    sql`insert into "dojang-core_classSession"(coach_id,start_time,end_time) values(${id},1000,${end}) returning id`;
-  await assert.rejects(session(student.id, 1100), /Active instructor/);
-  await assert.rejects(session(coach.id, 900), /CHECK/);
-  const [lesson] = await session(coach.id, 1100);
+  const session = (end) =>
+    sql`insert into "dojang-core_classSession"(start_time,end_time) values(1000,${end}) returning id`;
+  await assert.rejects(session(900), /CHECK/);
+  const [lesson] = await session(1100);
+  const [later] =
+    await sql`INSERT INTO "dojang-core_classSession"(start_time,end_time) VALUES(1100,1200) RETURNING id`;
+  await sql`INSERT INTO "dojang-core_classSessionGroup"(session_id,group_id) VALUES(${lesson.id},${group.id}),(${later.id},${group.id})`;
+  await assert.rejects(
+    sql`UPDATE "dojang-core_classSession" SET start_time=1099 WHERE id=${later.id}`,
+    /reschedule overlap/,
+  );
   const mark = (status) =>
     sql`insert into "dojang-core_attendance"(session_id,person_id,status) values(${lesson.id},${student.id},${status})`;
   await mark("present");
@@ -482,6 +447,59 @@ test("school upgrade preserves records and assigns stable random school IDs", as
   for (const file of readdirSync("migrations")
     .filter((f) => f.endsWith(".sql") && f >= "0006")
     .sort()) {
+    if (file.startsWith("0018_")) {
+      await run(
+        `INSERT INTO "dojang-core_examination"(public_id,name,date) VALUES('legacy','Legacy','2025-02-01')`,
+      );
+      await run(
+        `INSERT INTO "dojang-core_exam_candidate"(exam_id,student_id,from_rank,to_rank) SELECT 'legacy',2,source,target FROM "dojang-core_rank_path" LIMIT 1`,
+      );
+      await run(
+        `INSERT INTO "dojang-core_examiner" VALUES('legacy',1),('legacy',3)`,
+      );
+      await run(
+        `INSERT INTO "dojang-core_exam_grade"(exam_id,student_id,coach_id,scores,weighted) VALUES('legacy',2,1,'[80]',8000),('legacy',2,3,'[90]',9000)`,
+      );
+      await migrate(file);
+      assert.deepEqual(
+        await run(
+          'SELECT weighted FROM "dojang-core_exam_grade" ORDER BY weighted',
+        ),
+        [{ weighted: 8000 }, { weighted: 9000 }],
+      );
+      assert.deepEqual(
+        await run(
+          "SELECT name FROM sqlite_schema WHERE lower(sql) LIKE '%coach%' OR lower(sql) LIKE '%instructor%' OR lower(sql) LIKE '%examiner%'",
+        ),
+        [],
+      );
+      continue;
+    }
+    if (file.startsWith("0017_")) {
+      const identities =
+        'SELECT p.id,p.card_token,p.public_id,r.student_id FROM "dojang-core_persons" p LEFT JOIN "dojang-core_registration" r ON r.person_id=p.id ORDER BY p.id';
+      const before = await run(identities);
+      await run(
+        "INSERT INTO \"dojang-core_school_settings\" VALUES(1,json_object('name','School','currency','USD','billingDay',1,'adultAge',18))",
+      );
+      await migrate(file);
+      assert.deepEqual(await run(identities), before);
+      const [settings] = await run(
+        'SELECT config FROM "dojang-core_school_settings"',
+      );
+      assert.deepEqual(JSON.parse(settings.config), {
+        name: "School",
+        adultAge: 18,
+      });
+      assert.deepEqual(
+        await run(
+          "SELECT name FROM sqlite_schema WHERE name IN ('dojang-core_membership','dojang-core_payment','dojang-core_receipt','dojang-core_fee','dojang-core_balance')",
+        ),
+        [],
+      );
+      assert.deepEqual(await run("PRAGMA foreign_key_check"), []);
+      continue;
+    }
     if (!file.startsWith("0013_")) {
       await migrate(file);
       continue;
@@ -507,7 +525,7 @@ test("school upgrade preserves records and assigns stable random school IDs", as
     await run(
       `SELECT role FROM "dojang-core_user" WHERE id IN ('mixed','office') ORDER BY id`,
     ),
-    [{ role: "guardian,coach" }, { role: "user" }],
+    [{ role: "guardian" }, { role: "user" }],
   );
   assert.deepEqual(
     await run(`SELECT state FROM "dojang-core_invitation" WHERE id='old'`),
@@ -525,41 +543,9 @@ test("school upgrade preserves records and assigns stable random school IDs", as
     ),
     [],
   );
-  assert.deepEqual(
-    await run('SELECT source,amount_minor FROM "dojang-core_fee"'),
-    [{ source: "monthly", amount_minor: 5000 }],
-  );
-  await assert.rejects(
-    run(
-      `INSERT INTO "dojang-core_fee"(membership_id,period,due_on,amount_minor) VALUES(1,'2026-01','2026-01-01',100)`,
-    ),
-    /UNIQUE/,
-  );
-  await assert.rejects(
-    run(`UPDATE "dojang-core_fee" SET source='other'`),
-    /Immutable/,
-  );
-  assert.equal(await rank(), 2);
-  await assert.rejects(
-    run('UPDATE "dojang-core_payment" SET amount_minor=2'),
-    /Immutable payment/,
-  );
   await assert.rejects(
     run('UPDATE "dojang-core_rankPromotion" SET success=0'),
     /Final examination/,
-  );
-  await assert.rejects(
-    run('UPDATE "dojang-core_fee" SET amount_minor=2'),
-    /Paid fee locked/,
-  );
-  await assert.rejects(
-    run('UPDATE "dojang-core_payment" SET public_id=NULL'),
-    /Immutable public identifier/,
-  );
-
-  assert.equal(
-    (await run('SELECT outstanding FROM "dojang-core_balance"'))[0].outstanding,
-    0,
   );
   assert.equal(
     (await run('SELECT count(*) n FROM "dojang-core_class_roster"'))[0].n,
