@@ -12,7 +12,7 @@ import {
 import { Button, type ButtonProps } from "./button";
 
 type ConfirmationProps = {
-  title: string;
+  title: ReactNode;
   description?: ReactNode;
   action: string;
   destructive?: boolean;

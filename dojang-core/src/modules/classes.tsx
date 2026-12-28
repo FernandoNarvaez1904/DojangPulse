@@ -1,3 +1,4 @@
+import { StudentName } from "./student-name";
 import {
   Table,
   TableHead,
@@ -21,7 +22,7 @@ import { usePages } from "../client/pages";
 import { Row, Heading, State, Empty, More } from "../components/ui/common";
 import { EditForm } from "../components/ui/form";
 import { useView } from "../lib/navigation";
-import { full, label, localDate } from "../lib/format";
+import { label, localDate } from "../lib/format";
 import { Roster } from "./attendance";
 
 export function Banner(props: {
@@ -155,7 +156,9 @@ function ExpectedStudents({ classId }: { classId: string }) {
               {students.map((student) => (
                 <TableRow key={student.studentId}>
                   <TableCell>
-                    <strong>{full(student)}</strong>
+                    <strong>
+                      <StudentName student={student} />
+                    </strong>
                   </TableCell>
                   <TableCell>
                     <code>{student.studentId}</code>

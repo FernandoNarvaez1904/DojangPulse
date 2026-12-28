@@ -1,3 +1,4 @@
+import { StudentName } from "./student-name";
 import { Loading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
 import { rankCode, type RankCode } from "../ranks";
@@ -294,7 +295,9 @@ export function Roster(props: RosterProps) {
           {(pending ? left : rows).map((r) => (
             <div key={r.studentId} className="mark-row">
               <div className="spread">
-                <strong>{full(r)}</strong>
+                <strong>
+                  <StudentName student={r} />
+                </strong>
                 {options(r)}
               </div>
               {r.status ? (
@@ -320,7 +323,7 @@ export function Roster(props: RosterProps) {
         </div>
       </div>
       {selected && !modal && (
-        <Modal title={full(selected)} close={close}>
+        <Modal title={<StudentName student={selected} />} close={close}>
           {selected.status && <p>{label(selected.status)}</p>}
           {selected.status &&
             can("attendance.correct") &&

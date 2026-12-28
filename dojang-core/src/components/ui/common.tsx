@@ -32,7 +32,7 @@ export type QueryState = {
   refetch: () => unknown;
 };
 type ModalProps = Content & {
-  title: string;
+  title: ReactNode;
   close: () => void;
   busy?: boolean;
   dirty?: boolean;
@@ -193,7 +193,11 @@ export function Modal(props: ModalProps) {
       <DialogContent className="workspace" showCloseButton={false}>
         <DialogHeader className="flex-row items-center justify-between gap-3">
           <DialogTitle className="text-xl font-extrabold">
-            <RankTitle title={props.title} />
+            {typeof props.title === "string" ? (
+              <RankTitle title={props.title} />
+            ) : (
+              props.title
+            )}
           </DialogTitle>
           <DialogClose
             render={<Button variant="ghost" size="icon" />}

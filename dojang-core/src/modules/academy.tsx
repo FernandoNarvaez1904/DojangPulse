@@ -1,3 +1,4 @@
+import { StudentName } from "./student-name";
 import {
   Table,
   TableHead,
@@ -282,17 +283,23 @@ function GroupRoster(props: { id: string; name: string; close: () => void }) {
                 variant="link"
                 onClick={() => go("expediente", r.studentId)}
               >
-                {full(r)}
+                <StudentName student={r} />
               </Button>
             ) : (
-              full(r)
+              <StudentName student={r} />
             )
           }
           detail={r.studentId}
           end={
             can("enrollment.remove") && (
               <ConfirmButton
-                title={"¿Retirar a " + full(r) + " del grupo?"}
+                title={
+                  <StudentName
+                    student={r}
+                    prefix="¿Retirar a "
+                    suffix=" del grupo?"
+                  />
+                }
                 action="Retirar"
                 disabled={action.busy}
                 destructive

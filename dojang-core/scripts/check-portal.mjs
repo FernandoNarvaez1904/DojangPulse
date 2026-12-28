@@ -381,6 +381,18 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await page.getByRole("dialog").waitFor({ state: "hidden" });
   if (!phone) {
     await click("Clases");
+    const mateo = await sql(
+      "SELECT student_id FROM @registration WHERE person_id=3",
+    ).first();
+    const photoPath = "/files/photo/" + mateo.student_id;
+    const upload = await page.request.put(origin + photoPath, {
+      headers: { origin, "content-type": "image/jpeg" },
+      data: await page.screenshot({
+        type: "jpeg",
+        clip: { x: 0, y: 0, width: 32, height: 32 },
+      }),
+    });
+    assert.equal(upload.status(), 204);
     await page.getByLabel("Período").selectOption("week");
     await page.locator(".calendar").getByText("Juvenil avanzado").waitFor();
     await page.getByRole("table", { name: "Horario semanal" }).waitFor();
@@ -396,6 +408,11 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
       .getByRole("table", { name: "Alumnos inscritos" })
       .getByText("Mateo Díaz")
       .waitFor();
+    const photo = page.locator(
+      '.expected-students img[src="' + photoPath + '"]',
+    );
+    await photo.waitFor();
+    assert.equal(await photo.evaluate((img) => img.naturalWidth), 32);
     assert.equal(
       await page.getByRole("button", { name: "Presente", exact: true }).count(),
       0,
@@ -822,6 +839,11 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .waitFor();
   assert.equal(await tableGroups.locator("[data-slot=avatar]").count(), 0);
   await tableGroups.getByRole("button", { name: "Juvenil avanzado" }).click();
+  await page
+    .getByRole("dialog")
+    .locator("[data-slot=avatar]")
+    .first()
+    .waitFor();
   await page.getByRole("dialog").waitFor();
   await click("Inscribir alumno");
   const finder = page.getByRole("dialog").getByLabel("Buscar alumno");
