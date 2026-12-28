@@ -1,3 +1,4 @@
+import { expectedStudents } from "../../../roster";
 import { publicId } from "../../../identity";
 import {
   type Context,
@@ -26,7 +27,7 @@ export async function classesStart(
     stmt(
       c,
       `INSERT INTO @class_roster(session_id,person_id)
-SELECT DISTINCT cg.session_id,p.id FROM @classSessionGroup cg JOIN @personGroup pg ON cg.group_id=pg.groupId JOIN @persons p ON pg.personId=p.id WHERE cg.session_id=? AND pg.removed_at IS NULL AND p.archived_at IS NULL`,
+${expectedStudents}`,
       Number(s.id),
     ),
   ]);

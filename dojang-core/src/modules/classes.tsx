@@ -21,7 +21,7 @@ import { usePages } from "../client/pages";
 import { Row, Heading, State, Empty, More } from "../components/ui/common";
 import { EditForm } from "../components/ui/form";
 import { useView } from "../lib/navigation";
-import { label, localDate } from "../lib/format";
+import { full, label, localDate } from "../lib/format";
 import { Roster } from "./attendance";
 
 export function Banner(props: {
@@ -128,6 +128,49 @@ export function QuickClass(props: { close: () => void; day: string }) {
     ></EditForm>
   );
 }
+function ExpectedStudents({ classId }: { classId: string }) {
+  const preview = useQuery({
+    queryKey: ["expectedStudents", classId],
+    queryFn: () => rpc.attendance.getRoster({ classId }),
+    staleTime: 0,
+    refetchInterval: 30000,
+  });
+  if (!preview.data || preview.error)
+    return <State query={preview} shape="roster" />;
+  const students = preview.data.items;
+  return (
+    <>
+      <h2 className="roster-title">Alumnos inscritos ({students.length})</h2>
+      {students.length ? (
+        <>
+          <p className="class-note">Inicia la clase para marcar asistencia.</p>
+          <Table className="expected-students" aria-label="Alumnos inscritos">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Alumno</TableHead>
+                <TableHead>Código</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {students.map((student) => (
+                <TableRow key={student.studentId}>
+                  <TableCell>
+                    <strong>{full(student)}</strong>
+                  </TableCell>
+                  <TableCell>
+                    <code>{student.studentId}</code>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      ) : (
+        <Empty>No hay alumnos inscritos en los grupos de esta clase.</Empty>
+      )}
+    </>
+  );
+}
 export default function Classes() {
   const { fmt, go, day, id, role, page, can, wide, school } = useView();
   const [add, setAdd] = useState(false);
@@ -191,43 +234,9 @@ export default function Classes() {
         >
           <Roster key={current.id} lesson={current} />
         </Heading>
-        <p className="class-note">
-          La lista de asistencia se crea al iniciar la clase.
-        </p>
-        <h2 className="day-title">Clases del día</h2>
-        <Table className="day-sessions" aria-label="Clases del día">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Horario</TableHead>
-              <TableHead>Grupo</TableHead>
-              <TableHead>Estado</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {lessons.map((l) => (
-              <TableRow
-                key={l.id}
-                aria-current={current.id === l.id ? "true" : undefined}
-              >
-                <TableCell>{slot(l)}</TableCell>
-                <TableCell>
-                  {l.id === current.id ? (
-                    <strong>{l.groupNames || "Clase"}</strong>
-                  ) : (
-                    <Button
-                      variant="link"
-                      onClick={() => go("clases", l.id, date)}
-                    >
-                      {l.groupNames || "Clase"}
-                    </Button>
-                  )}
-                </TableCell>
-                <TableCell>{label(l.state)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <More {...list.more} />
+        {can("attendance.getRoster") && (
+          <ExpectedStudents key={current.id} classId={current.id} />
+        )}
       </>
     );
   }

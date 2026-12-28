@@ -860,13 +860,13 @@ main.workspace {
   background: var(--muted);
   color: var(--primary);
 }
-.workspace :is(.week-grid, .day-sessions) :is(th, td) {
+.workspace :is(.week-grid, .expected-students) :is(th, td) {
   padding: 10px 12px;
   text-align: left;
   border-bottom: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
 }
-.workspace :is(.week-grid, .day-sessions) thead th {
+.workspace :is(.week-grid, .expected-students) thead th {
   background: var(--table-heading);
   font-weight: 650;
 }
@@ -899,20 +899,19 @@ main.workspace {
   color: var(--muted-foreground);
 }
 .workspace .class-note {
+  margin-bottom: 12px;
   font-size: 14px;
 }
-.workspace .day-title {
+.workspace .roster-title {
   font-size: 17px;
   margin: 28px 0 12px;
 }
-.day-sessions tr[aria-current] {
-  background: var(--muted);
+.expected-students td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.day-sessions td:first-child {
+.expected-students td:last-child {
   width: 32%;
-}
-.day-sessions td:last-child {
-  width: 24%;
 }
 @media (max-width: 700px) {
   .workspace .heading:has(.class-actions) {
@@ -920,14 +919,10 @@ main.workspace {
     align-items: flex-start;
     gap: 12px;
   }
-  .workspace .day-sessions :is(td, th) {
+  .workspace .expected-students :is(td, th) {
     white-space: normal;
     font-size: 13px;
     padding: 8px 4px;
-  }
-  .workspace .day-sessions button {
-    white-space: normal;
-    text-align: left;
   }
 }
 .desk-title p::first-letter,

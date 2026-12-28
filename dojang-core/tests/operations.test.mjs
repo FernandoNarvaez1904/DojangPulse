@@ -730,11 +730,27 @@ test("School lifecycle and permission boundaries", async (t) => {
     "INSERT INTO @personGroup(personId,groupId) SELECT id,(SELECT id FROM @groups WHERE public_id=?) FROM @persons WHERE firstName='Bulk'",
     group.id,
   );
+  const preview = await admin.attendance.getRoster({ classId: bulkClass });
+  assert.equal(preview.items.length, 50);
+  assert.ok(preview.items.every((r) => r.status === null));
+  assert.equal(
+    (
+      await sql(
+        "SELECT * FROM @class_roster WHERE session_id=(SELECT id FROM @classSession WHERE public_id=?)",
+        bulkClass,
+      )
+    ).results.length,
+    0,
+  );
   await admin.classes.start({ classId: bulkClass });
   const { items: roster } = await admin.attendance.getRoster({
     classId: bulkClass,
   });
   assert.equal(roster.length, 50);
+  assert.deepEqual(
+    roster.map((r) => r.studentId).sort(),
+    preview.items.map((r) => r.studentId).sort(),
+  );
   await assert.rejects(
     admin.attendance.finalize({
       classId: bulkClass,

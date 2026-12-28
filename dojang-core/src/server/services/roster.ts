@@ -1,4 +1,5 @@
 import { type Context, rows } from "./core";
+export const expectedStudents = `SELECT DISTINCT cg.session_id,p.id AS person_id FROM @classSessionGroup cg JOIN @personGroup pg ON cg.group_id=pg.groupId JOIN @persons p ON pg.personId=p.id WHERE cg.session_id=? AND pg.removed_at IS NULL AND p.archived_at IS NULL`;
 export function rosterRows(c: Context, sessionId: number) {
   return rows(
     c,

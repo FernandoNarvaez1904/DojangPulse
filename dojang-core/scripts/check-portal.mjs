@@ -54,6 +54,7 @@ export async function seedPortal(db) {
     ),
     "INSERT INTO @classSessionGroup(session_id,group_id) SELECT id,id FROM @classSession",
     "INSERT INTO @personGroup(personId,groupId) SELECT id,1 FROM @persons",
+    "INSERT INTO @personGroup(personId,groupId) VALUES(3,2)",
     "INSERT INTO @class_roster(session_id,person_id) SELECT 1,id FROM @persons",
     "INSERT INTO @attendance(session_id,person_id,status) SELECT 1,id,CASE id WHEN 17 THEN 'absent' WHEN 18 THEN 'excused' ELSE 'present' END FROM @persons WHERE id BETWEEN 3 AND 18",
     `INSERT INTO @classSession(start_time,end_time,state) VALUES(${day.add({ hours: 8 }).epochMilliseconds},${day.add({ hours: 9 }).epochMilliseconds},'completed')`,
@@ -390,17 +391,15 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
       .getByText("Adultos", { exact: true })
       .first()
       .click();
-    const daily = page.getByRole("table", { name: "Clases del día" });
-    await daily
-      .locator('tr[aria-current="true"]')
-      .getByText("Adultos")
-      .waitFor();
     await page.getByRole("button", { name: "Iniciar clase" }).waitFor();
-    await daily.getByRole("button", { name: "Cintas negras" }).click();
-    await daily
-      .locator('tr[aria-current="true"]')
-      .getByText("Cintas negras")
+    await page
+      .getByRole("table", { name: "Alumnos inscritos" })
+      .getByText("Mateo Díaz")
       .waitFor();
+    assert.equal(
+      await page.getByRole("button", { name: "Presente", exact: true }).count(),
+      0,
+    );
   }
   await click("Alumnos");
   const archived = page.getByRole("button", {
