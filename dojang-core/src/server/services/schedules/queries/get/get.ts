@@ -1,3 +1,4 @@
+import { scheduleDays } from "../../../calendar";
 import { publicId, resolveId } from "../../../identity";
 import { type Context, allow, z, one } from "../../../core";
 
@@ -9,5 +10,6 @@ export async function schedulesGet(
   allow(c);
   const i = { ...input, id: await resolveId(c, "schedule", input.id) };
 
-  return one(c, "SELECT * FROM @schedule WHERE id=?", i.id);
+  const row = await one(c, "SELECT * FROM @schedule WHERE id=?", i.id);
+  return { ...row, weekdays: scheduleDays(row) };
 }

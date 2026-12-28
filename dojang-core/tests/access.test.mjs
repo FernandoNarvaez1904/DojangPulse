@@ -76,6 +76,7 @@ test("Every v1 school procedure rejects a missing session and enforces role or M
       (schema.required ?? []).map((k) => [k, sample(schema.properties[k], k)]),
     );
     if (op === "attendance.scanStudentId") request.studentId = studentId;
+    if (op === "schedules.create") request.weekdays = [1, 3];
     assert.ok(
       input.safeParse(request).success,
       op + " " + input.safeParse(request).error,

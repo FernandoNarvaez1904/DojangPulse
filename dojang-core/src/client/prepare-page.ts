@@ -39,7 +39,17 @@ export async function preparePage({
     );
   }
   function list(key: QueryKey, load: () => Promise<unknown>) {
-    read(key, async () => ({ pages: [await load()], pageParams: [undefined] }));
+    if (cache.getQueryData(key) !== undefined) return;
+    // Match usePages even when its observer mounts before the prefetch finishes.
+    reads.push(
+      cache.prefetchInfiniteQuery({
+        queryKey: key,
+        queryFn: load,
+        initialPageParam: undefined,
+        getNextPageParam: () => undefined,
+        retry: false,
+      }),
+    );
   }
   if (role === "guardian" || role === "student") {
     if (!student || !(role === "guardian" ? student.dependent : student.self))
@@ -73,7 +83,7 @@ export async function preparePage({
       case "alumnos":
       case "expediente": {
         if (page === "alumnos" && can("students.list"))
-          list(["directory", "", true, false], () =>
+          list(["directory", "", true, false, "", ""], () =>
             rpc.students.list({ sort: "asc", sortBy: "name", archived: false }),
           );
         if (

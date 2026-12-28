@@ -105,12 +105,14 @@ const dates = { startsOn: text, endsOn: optionalText },
   timing = z.object({
     ...dates,
     weekday: num,
+    weekdays: z.array(num.min(1).max(7)).min(1).max(7),
     startMinute: num,
     durationMinutes: num,
     timezone: text,
     archivedAt: nullableNumber,
   });
 export const schedule = timing.extend({
+    groupName: optionalText.optional(),
     id: publicId,
     groupId: publicId,
   }),
@@ -211,6 +213,12 @@ export const rosterEvent = list(roster).extend({
 export const groupRecord = group.extend({
   revision: num,
   archivedAt: nullableNumber,
+});
+export const groupSummary = groupRecord.extend({
+  studentCount: nullableNumber,
+  slots: z
+    .array(z.object({ days: z.array(num), minute: num, duration: num }))
+    .nullable(),
 });
 export const guardianContact = group.extend({
   phone: optionalText,

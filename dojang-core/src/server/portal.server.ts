@@ -50,7 +50,7 @@ export async function loadPortal() {
     const destination = searchSchema.parse(
       Object.fromEntries(new URL(request.url).searchParams),
     );
-    if (destination.page === "hoy" && role === "admin") {
+    if (destination.page === "hoy" && role !== "guardian") {
       destination.page = undefined;
       destination.id = undefined;
       destination.day = undefined;

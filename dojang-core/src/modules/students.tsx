@@ -1,6 +1,10 @@
 import { medicalRecord } from "../client/client";
 import { Belt } from "../components/ui/belt";
-import { rankCode } from "../ranks";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { belts, rankCode, type RankCode } from "../ranks";
 import { ConfirmButton, Confirmation } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +20,7 @@ import {
   ArrowDownAZ,
   ArrowUpZA,
   SearchX,
+  SlidersHorizontal,
   Archive,
   UsersRound,
   Camera,
@@ -642,14 +647,33 @@ function Directory({
     document.addEventListener("keydown", focusSearch);
     return () => document.removeEventListener("keydown", focusSearch);
   }, [hidden]);
-  const q = usePages(["directory", term, asc, archived], (cursor) =>
-    rpc.students.list({
-      cursor,
-      search: term || undefined,
-      sort: asc ? "asc" : "desc",
-      sortBy: "name",
-      archived,
-    }),
+  const [filters, showFilters] = useState(false);
+  const [rank, setRank] = useState<RankCode | "">("");
+  const [group, setGroup] = useState("");
+  const rankId = can("ranks.get") ? rank : "";
+  const groupId = can("groups.list") ? group : "";
+  const count = Number(!!rankId) + Number(!!groupId);
+  const groups = usePages(
+    ["directory-groups"],
+    (cursor) => rpc.groups.list({ sortBy: "name", limit: 100, cursor }),
+    filters && can("groups.list"),
+  );
+  const resetFilters = () => {
+    setRank("");
+    setGroup("");
+  };
+  const q = usePages(
+    ["directory", term, asc, archived, rankId, groupId],
+    (cursor) =>
+      rpc.students.list({
+        cursor,
+        search: term || undefined,
+        rankId: rankId || undefined,
+        groupId: groupId === "none" ? null : groupId || undefined,
+        sort: asc ? "asc" : "desc",
+        sortBy: "name",
+        archived,
+      }),
   );
   const [restore, requestRestore] = useState("");
   const canCreate = can("students.create") && can("ranks.list");
@@ -719,6 +743,19 @@ function Directory({
               >
                 {asc ? <ArrowDownAZ /> : <ArrowUpZA />}
               </Button>
+              {(can("ranks.get") || can("groups.list")) && (
+                <Button
+                  variant={count ? "action" : "outline"}
+                  size="icon"
+                  aria-label="Filtros"
+                  aria-expanded={filters}
+                  title="Filtros"
+                  onClick={() => showFilters(!filters)}
+                >
+                  <SlidersHorizontal />
+                  {count > 0 && <span>{count}</span>}
+                </Button>
+              )}
             </div>
             <div
               role="group"
@@ -744,21 +781,87 @@ function Directory({
               ))}
             </div>
           </div>
+          {filters && (
+            <div className="directory-filters">
+              {can("ranks.get") && (
+                <Label>
+                  Grado
+                  <NativeSelect
+                    aria-label="Filtrar por grado"
+                    value={rankId}
+                    onChange={(e) =>
+                      setRank(
+                        e.target.value ? rankCode.parse(e.target.value) : "",
+                      )
+                    }
+                  >
+                    <NativeSelectOption value="">
+                      Todos los grados
+                    </NativeSelectOption>
+                    {belts.map((b) => (
+                      <NativeSelectOption key={b.code} value={b.code}>
+                        {b.name}
+                      </NativeSelectOption>
+                    ))}
+                  </NativeSelect>
+                </Label>
+              )}
+              {can("groups.list") && (
+                <div>
+                  <Label>
+                    Grupo
+                    <NativeSelect
+                      aria-label="Filtrar por grupo"
+                      value={groupId}
+                      onChange={(e) => setGroup(e.target.value)}
+                    >
+                      <NativeSelectOption value="">
+                        Todos los grupos
+                      </NativeSelectOption>
+                      <NativeSelectOption value="none">
+                        Sin grupo
+                      </NativeSelectOption>
+                      {groups.items.map((g) => (
+                        <NativeSelectOption key={g.id} value={g.id}>
+                          {g.name}
+                        </NativeSelectOption>
+                      ))}
+                    </NativeSelect>
+                  </Label>
+                  {groups.error != null && <State query={groups} />}
+                  <More {...groups.more} />
+                </div>
+              )}
+              {count > 0 && (
+                <Button variant="link" onClick={resetFilters}>
+                  Limpiar filtros
+                </Button>
+              )}
+            </div>
+          )}
           <State query={q} shape="directory" />
           {q.data && !q.items.length && (
             <Empty
-              icon={term ? SearchX : archived ? Archive : UsersRound}
+              icon={term || count ? SearchX : archived ? Archive : UsersRound}
               hint={
-                term
-                  ? "Prueba otro nombre o código JDK."
-                  : archived
-                    ? "Aquí aparecerán los alumnos que archives."
-                    : canCreate
-                      ? "Crea la primera ficha para empezar a organizar tu academia."
-                      : "Aquí aparecerán los alumnos registrados."
+                count
+                  ? "Prueba otro grado o grupo."
+                  : term
+                    ? "Prueba otro nombre o código JDK."
+                    : archived
+                      ? "Aquí aparecerán los alumnos que archives."
+                      : canCreate
+                        ? "Crea la primera ficha para empezar a organizar tu academia."
+                        : "Aquí aparecerán los alumnos registrados."
               }
               action={
-                term ? (
+                count ? (
+                  !filters && (
+                    <Button variant="outline" onClick={resetFilters}>
+                      Limpiar filtros
+                    </Button>
+                  )
+                ) : term ? (
                   <Button
                     variant="outline"
                     onClick={() => {
@@ -791,6 +894,7 @@ function Directory({
             (wide ? (
               <Table
                 items={q.items}
+                more={q.more}
                 sort={() => sort(!asc)}
                 ascending={asc}
                 select={open}
@@ -817,7 +921,7 @@ function Directory({
                 />
               ))
             ))}
-          <More {...q.more} />
+          {!wide && <More {...q.more} />}
         </div>
       </div>
       {restore && (

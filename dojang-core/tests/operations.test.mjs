@@ -645,6 +645,37 @@ test("School lifecycle and permission boundaries", async (t) => {
       )
     ).results.length >= 4,
   );
+  const weekly = {
+    groupId: group.id,
+    minute: 230,
+    duration: 30,
+    start: "2024-01-01",
+    weekdays: [5, 1, 3],
+  };
+  await assert.rejects(admin.schedules.create({ ...weekly, weekdays: [1, 1] }));
+  const multi = await admin.schedules.create(weekly);
+  assert.deepEqual(
+    (await admin.schedules.get({ id: multi.id })).weekdays,
+    [1, 3, 5],
+  );
+  const summary = (await admin.groups.list({})).items.find(
+    (g) => g.id === group.id,
+  );
+  assert.ok(summary.studentCount > 0);
+  assert.ok(summary.slots.some((s) => s.days.join() === "1,3,5"));
+  for (let i = 0; i < 2; i++) await admin.schedules.generate({ id: multi.id });
+  const times = (
+    await sql(
+      "SELECT start_time FROM @classSession WHERE schedule_id=(SELECT id FROM @schedule WHERE public_id=?)",
+      multi.id,
+    )
+  ).results.map((r) => r.start_time);
+  assert.ok(times.length >= 12 && times.length <= 14);
+  assert.equal(new Set(times).size, times.length);
+  assert.deepEqual(
+    [...new Set(times.map((t) => new Date(t - 21600000).getUTCDay()))].sort(),
+    [1, 3, 5],
+  );
   // Exercise public references on both direct and nested responses.
   assert.equal((await admin.classes.get({ classId })).state, "completed");
   assert.equal(

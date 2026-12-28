@@ -548,3 +548,56 @@
     max-height: calc(100dvh - 208px);
   }
 }
+
+.directory-filters {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+  margin-bottom: 20px;
+}
+.directory-filters label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+.directory-filters > div {
+  min-width: 0;
+}
+.directory-filters button {
+  justify-self: start;
+}
+@container (min-width:620px) {
+  .directory-filters {
+    grid-template-columns: minmax(0, 300px) minmax(0, 260px) auto;
+  }
+  .directory-filters > button {
+    margin-top: 24px;
+  }
+}
+.workspace table.group-list {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+}
+.workspace table.group-list :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.workspace table.group-list :nth-child(2):is(th, td) {
+  width: 24%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.workspace table.group-list :first-child:is(th, td) {
+  width: 32%;
+}
+@media (max-width: 600px) {
+  .workspace table.group-list :is(th, td) {
+    padding: 10px 4px;
+    font-size: 12px;
+  }
+  .workspace table.group-list :nth-child(2):is(th, td) {
+    width: 65px;
+  }
+}

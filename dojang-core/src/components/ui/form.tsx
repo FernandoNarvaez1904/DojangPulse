@@ -31,6 +31,7 @@ export type Field = {
   initial?: string;
   source?: QueryState;
   options?: [string, string][];
+  multiple?: boolean;
 };
 type FormProps = {
   title: string;
@@ -69,7 +70,9 @@ export function EditForm(props: FormProps) {
                         Number(value) >= (f.min ?? 0) &&
                         Number(value) <= (f.max ?? 1e12)
                       : f.options
-                        ? f.options.some((o) => o[0] === value)
+                        ? (f.multiple ? value.split(",") : [value]).every((v) =>
+                            f.options!.some((o) => o[0] === v),
+                          )
                         : true,
               f.type === "email"
                 ? "Escribe un correo válido."
@@ -98,6 +101,7 @@ export function EditForm(props: FormProps) {
     });
   const {
     register,
+    setValue,
     control,
     handleSubmit,
     formState: { errors, isDirty },
@@ -159,6 +163,41 @@ export function EditForm(props: FormProps) {
                       {fieldLabel}
                       <State query={f.source} shape="select" />
                     </div>
+                  ) : f.multiple && f.options ? (
+                    <fieldset
+                      aria-describedby={input["aria-describedby"]}
+                      className="min-w-0"
+                    >
+                      <legend className="field-label mb-2">{f.label}</legend>
+                      <div className="grid grid-cols-4 gap-2">
+                        {f.options.map(([value, name]) => {
+                          const chosen =
+                            values[f.name]?.split(",").filter(Boolean) ?? [];
+                          return (
+                            <Button
+                              key={value}
+                              type="button"
+                              variant="outline"
+                              className="aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                              aria-label={name}
+                              aria-pressed={chosen.includes(value)}
+                              onClick={() =>
+                                setValue(
+                                  f.name,
+                                  (chosen.includes(value)
+                                    ? chosen.filter((v) => v !== value)
+                                    : [...chosen, value]
+                                  ).join(","),
+                                  { shouldDirty: true, shouldValidate: true },
+                                )
+                              }
+                            >
+                              {name.slice(0, 3)}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
                   ) : (
                     <Label>
                       {fieldLabel}

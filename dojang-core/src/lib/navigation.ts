@@ -55,7 +55,7 @@ export type Destination = z.output<typeof searchSchema>;
 export const tabs: Record<Role, Page[]> = {
   admin: ["alumnos", "clases", "escanear", "mas"],
 
-  student: ["hoy", "horario", "carne", "progreso", "mas"],
+  student: ["carne", "horario", "progreso", "mas"],
   guardian: ["hoy", "horario", "carne", "mas"],
 };
 const management: Page[] = [

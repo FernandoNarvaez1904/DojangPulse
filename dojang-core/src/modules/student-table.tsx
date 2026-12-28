@@ -21,11 +21,12 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Avatar } from "../components/ui/common";
+import { Avatar, More } from "../components/ui/common";
 import type { Student } from "../client/client";
 import { full } from "../lib/format";
 type TableProps = {
   items: Student[];
+  more: Parameters<typeof More>[0];
   sort: () => void;
   ascending: boolean;
   select: (id: string) => void;
@@ -105,92 +106,95 @@ export default function StudentTable(props: TableProps) {
   });
   const parts = virtual.getVirtualItems();
   return (
-    <Table
-      containerClassName="scroll-table"
-      aria-label="Directorio de alumnos"
-      containerRef={scroll}
-      className="table-fixed"
-      style={{ minWidth: table.getTotalSize() }}
-    >
-      <TableHeader>
-        <TableRow>
-          {table.getHeaderGroups()[0]?.headers.map((h) => (
-            <TableHead
-              key={h.id}
-              scope="col"
-              aria-sort={
-                h.column.id === "Alumno"
-                  ? props.ascending
-                    ? "ascending"
-                    : "descending"
-                  : undefined
-              }
-              style={{ width: h.getSize() }}
-            >
-              {flexRender(h.column.columnDef.header, h.getContext())}
-              <Button
-                variant="plain"
-                className="column-resizer"
-                aria-label={"Cambiar ancho de " + h.id}
-                onDoubleClick={() => h.column.resetSize()}
-                onTouchStart={h.getResizeHandler()}
-                onMouseDown={h.getResizeHandler()}
-                onKeyDown={(e) => {
-                  if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-                  e.preventDefault();
-                  table.setColumnSizing((prev) => ({
-                    ...prev,
-                    [h.column.id]: Math.max(
-                      h.column.columnDef.minSize ?? 100,
-                      h.getSize() + (e.key === "ArrowRight" ? 16 : -16),
-                    ),
-                  }));
+    <>
+      <Table
+        containerClassName="scroll-table"
+        aria-label="Directorio de alumnos"
+        containerRef={scroll}
+        className="table-fixed"
+        style={{ minWidth: table.getTotalSize() }}
+      >
+        <TableHeader>
+          <TableRow>
+            {table.getHeaderGroups()[0]?.headers.map((h) => (
+              <TableHead
+                key={h.id}
+                scope="col"
+                aria-sort={
+                  h.column.id === "Alumno"
+                    ? props.ascending
+                      ? "ascending"
+                      : "descending"
+                    : undefined
+                }
+                style={{ width: h.getSize() }}
+              >
+                {flexRender(h.column.columnDef.header, h.getContext())}
+                <Button
+                  variant="plain"
+                  className="column-resizer"
+                  aria-label={"Cambiar ancho de " + h.id}
+                  onDoubleClick={() => h.column.resetSize()}
+                  onTouchStart={h.getResizeHandler()}
+                  onMouseDown={h.getResizeHandler()}
+                  onKeyDown={(e) => {
+                    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+                    e.preventDefault();
+                    table.setColumnSizing((prev) => ({
+                      ...prev,
+                      [h.column.id]: Math.max(
+                        h.column.columnDef.minSize ?? 100,
+                        h.getSize() + (e.key === "ArrowRight" ? 16 : -16),
+                      ),
+                    }));
+                  }}
+                />
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow aria-hidden>
+            <TableCell
+              colSpan={4}
+              style={{ height: parts[0]?.start ?? 0, padding: 0 }}
+            />
+          </TableRow>
+          {parts.map((part) => {
+            const row = rows[part.index]!;
+            return (
+              <TableRow
+                ref={virtual.measureElement}
+                onClick={(event) => {
+                  if (
+                    !(event.target as Element).closest("button") &&
+                    !window.getSelection()?.toString()
+                  )
+                    props.select(row.id);
                 }}
-              />
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        <TableRow aria-hidden>
-          <TableCell
-            colSpan={4}
-            style={{ height: parts[0]?.start ?? 0, padding: 0 }}
-          />
-        </TableRow>
-        {parts.map((part) => {
-          const row = rows[part.index]!;
-          return (
-            <TableRow
-              ref={virtual.measureElement}
-              onClick={(event) => {
-                if (
-                  !(event.target as Element).closest("button") &&
-                  !window.getSelection()?.toString()
-                )
-                  props.select(row.id);
+                data-index={part.index}
+                key={row.id}
+              >
+                {row.getVisibleCells().map((cell) => (
+                  <TableCell key={cell.id}>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
+              </TableRow>
+            );
+          })}
+          <TableRow aria-hidden>
+            <TableCell
+              colSpan={4}
+              style={{
+                height: virtual.getTotalSize() - (parts.at(-1)?.end ?? 0),
+                padding: 0,
               }}
-              data-index={part.index}
-              key={row.id}
-            >
-              {row.getVisibleCells().map((cell) => (
-                <TableCell key={cell.id}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
-            </TableRow>
-          );
-        })}
-        <TableRow aria-hidden>
-          <TableCell
-            colSpan={4}
-            style={{
-              height: virtual.getTotalSize() - (parts.at(-1)?.end ?? 0),
-              padding: 0,
-            }}
-          />
-        </TableRow>
-      </TableBody>
-    </Table>
+            />
+          </TableRow>
+        </TableBody>
+      </Table>
+      <More {...props.more} atEnd={parts.at(-1)?.index === rows.length - 1} />
+    </>
   );
 }

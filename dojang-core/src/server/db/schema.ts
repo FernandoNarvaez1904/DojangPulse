@@ -403,6 +403,7 @@ export const schedules = createTable(
     publicId: text("public_id"),
     groupId: groupRef(),
     weekday: integer("weekday").notNull(),
+    weekdayMask: integer("weekday_mask"),
     startMinute: integer("start_minute").notNull(),
     duration: integer("duration_minutes").notNull(),
     timezone: text("timezone").notNull(),

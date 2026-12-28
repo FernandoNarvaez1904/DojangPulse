@@ -22,7 +22,9 @@ export function usePages<T>(
     more: {
       next: result.data?.pages.at(-1)?.nextCursor,
       busy: result.isFetchingNextPage,
-      onClick: () => void result.fetchNextPage(),
+      blocked: !enabled || result.isFetching,
+      failed: result.isError,
+      onClick: () => void result.fetchNextPage({ cancelRefetch: false }),
     },
   };
 }

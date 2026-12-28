@@ -42,6 +42,16 @@ export async function management({
   const entry = async () =>
     (await admin.students.list({ search: studentId })).items[0];
   assert.equal((await entry()).photoUrl, null);
+  for (const [rankId, groupId, n] of [
+    ["GUP_9", group.id, 1],
+    ["GUP_10", group.id, 0],
+    ["GUP_9", null, 0],
+  ])
+    assert.equal(
+      (await admin.students.list({ search: studentId, rankId, groupId })).items
+        .length,
+      n,
+    );
   const setPhoto = (key) =>
     sql(
       "UPDATE @persons SET photo_key=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?)",

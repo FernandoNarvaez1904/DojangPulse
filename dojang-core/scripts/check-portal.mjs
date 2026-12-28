@@ -120,7 +120,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     ["page=expediente&id=" + first, "Sin ficha registrada."],
     ["page=cuentas", "operator@example.test"],
     ["page=grados", "Negro · 9.º Dan"],
-    ["page=turnos", "Aún no hay registros."],
+    ["page=turnos", phone ? "Juvenil avanzado" : "Aún no hay registros."],
   ])
     await serverPage(path, label);
   await shot(phone ? "directory-phone" : "directory-wide");
@@ -390,10 +390,36 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     name: "Archivados",
     exact: true,
   });
+  if (!phone)
+    await sql(
+      "WITH RECURSIVE n(v) AS (VALUES(101) UNION ALL SELECT v+1 FROM n WHERE v<130) INSERT INTO @persons(firstName,lastName,currentRank,birthDate,archived_at) SELECT 'Prueba','Archivo'||v,1,'2013-06-04',1 FROM n",
+    ).run();
   await archived.click();
+  await page
+    .getByText(/Prueba Archivo101/)
+    .first()
+    .waitFor();
+  const scrollArea = page.locator(phone ? ".canvas" : ".scroll-table");
+  await scrollArea.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page.waitForFunction(() =>
+    document.querySelector(".directory")?.textContent?.includes("Archivo126"),
+  );
+  await scrollArea.evaluate((el) => (el.scrollTop = 0));
   assert.equal(await archived.getAttribute("aria-pressed"), "true");
   await click("Activos");
   assert.equal(await archived.getAttribute("aria-pressed"), "false");
+  await click("Filtros");
+  await page.getByLabel("Filtrar por grado").selectOption("GUP_4");
+  const groupFilter = page.getByLabel("Filtrar por grupo");
+  await groupFilter.selectOption({ label: "Juvenil avanzado" });
+  await page
+    .getByRole("button", { name: /Lucía López/ })
+    .first()
+    .waitFor();
+  await groupFilter.selectOption("none");
+  await page.getByText("No se encontraron alumnos.", { exact: true }).waitFor();
+  await click("Limpiar filtros");
+  await click("Filtros");
   await page.getByLabel("Buscar alumno").fill("ZZZ-no-result");
   await page.getByText("No se encontraron alumnos.", { exact: true }).waitFor();
   assert.equal(await page.locator("[data-loading]").count(), 0);
@@ -574,7 +600,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await shot(phone ? "digital-mobile" : "digital-desktop");
   await click("Mi cuenta");
   await click("Estudiante");
-  await page.getByText("Ver carné", { exact: true }).waitFor();
+  await checkHome("Carné");
+  await page.getByRole("img", { name: "Código de barras" }).waitFor();
   if (phone) await click("Más");
   await page
     .locator(phone ? ".menu-list" : "nav")
@@ -694,11 +721,60 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     phone ? "absent" : "excused",
   );
   assert.equal(await page.getByText("QR de clase").count(), 0);
+  if (phone) await click("Más");
+  await click("Horarios");
+  await click("Agregar");
+  const weekForm = page.getByRole("dialog");
+  await weekForm
+    .getByRole("combobox")
+    .selectOption({ label: "Juvenil avanzado" });
+  for (const name of ["Lunes", "Miércoles"])
+    await weekForm.getByRole("button", { name }).click();
+  await weekForm.locator("input[type=time]").fill("17:00");
+  await weekForm.getByRole("button", { name: "Guardar" }).click();
+  await page
+    .getByText(/Lun, Mié/)
+    .first()
+    .waitFor();
+  if (phone) await click("Más");
+  await click("Grupos");
+  const tableGroups = page.getByRole("table", { name: "Grupos" });
+  await tableGroups
+    .getByText(/Lun, Mié/)
+    .first()
+    .waitFor();
+  await tableGroups.getByRole("button", { name: "Juvenil avanzado" }).click();
+  await page.getByRole("dialog").waitFor();
+  await click("Inscribir alumno");
+  const finder = page.getByRole("dialog").getByLabel("Buscar alumno");
+  await finder.fill("lucia lopez");
+  await page.getByText("No hay coincidencias disponibles.").waitFor();
+  await click("Cerrar");
+  await click("Cerrar");
+  await tableGroups
+    .getByRole("button", { name: phone ? "Adultos" : "Cintas negras" })
+    .click();
+  await click("Inscribir alumno");
+  await finder.fill("lucia lopez");
+  await page.getByRole("dialog").getByText("Lucía López").waitFor();
+  await click("Inscribir");
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Inscribir", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Retirar" })
+    .first()
+    .waitFor();
   await sql("UPDATE @persons SET user_id=NULL WHERE user_id=?", id).run();
   await sql("UPDATE @user SET role='student' WHERE id=?", id).run();
   await sql("UPDATE @persons SET user_id=? WHERE id=1", id).run();
+  await serverPage("", "Código de barras");
+  await serverPage("page=hoy", "Código de barras");
   await page.goto(origin + "/portal");
-  await page.getByText("Ver carné", { exact: true }).waitFor();
+  await checkHome("Carné");
+  await page.getByRole("img", { name: "Código de barras" }).waitFor();
   assert.equal(await page.getByText("Escanear QR de clase").count(), 0);
   await click("Horario");
   await page

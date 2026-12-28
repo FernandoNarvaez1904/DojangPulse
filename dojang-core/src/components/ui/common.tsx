@@ -262,15 +262,48 @@ export function More(props: {
   next?: string | null;
   onClick: () => void;
   busy: boolean;
+  blocked: boolean;
+  failed: boolean;
+  atEnd?: boolean;
 }) {
-  return props.next ? (
-    <Button
-      variant="outline"
-      className="w-full mt-3"
-      busy={props.busy}
-      onClick={props.onClick}
+  const ref = useRef<HTMLDivElement>(null);
+  const { next, onClick, blocked, failed, atEnd } = props;
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || !next || blocked || failed) return;
+    if (atEnd !== undefined) {
+      if (atEnd) onClick();
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          onClick();
+        }
+      },
+      {
+        rootMargin: "200px",
+        scrollMargin: "200px",
+      } as IntersectionObserverInit,
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [next, onClick, blocked, failed, atEnd]);
+  if (!next) return null;
+  return (
+    <div
+      ref={ref}
+      className="min-h-px text-center text-sm text-muted-foreground"
+      role="status"
     >
-      Cargar más
-    </Button>
-  ) : null;
+      {failed ? (
+        <Button variant="link" disabled={blocked} onClick={onClick}>
+          Reintentar carga
+        </Button>
+      ) : props.busy ? (
+        <span className="block p-3">Cargando…</span>
+      ) : null}
+    </div>
+  );
 }

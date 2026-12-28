@@ -728,7 +728,7 @@ export function createRouter(
         "groups.list",
         groupsListInput,
         groupsList,
-        dto.list(dto.groupRecord),
+        dto.list(dto.groupSummary),
       ),
       create: bind("groups.create", groupsCreateInput, groupsCreate, dto.group),
       archive: bind(
