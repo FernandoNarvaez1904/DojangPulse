@@ -1,6 +1,10 @@
 import { dehydrate, QueryClient } from "@tanstack/react-query";
 import { preparePage } from "../client/prepare-page";
-import { isRole, searchSchema } from "../lib/navigation";
+import {
+  availablePortals,
+  accessibleStudent,
+  searchSchema,
+} from "../lib/navigation";
 import { createRouterClient } from "@orpc/server";
 import { getRequest } from "@tanstack/react-start/server";
 import { redirect } from "@tanstack/react-router";
@@ -35,11 +39,11 @@ export async function loadPortal() {
   const access = await client.me.getPermissions({});
 
   const can = (op: string) => access.operations.includes(op);
-  const roles = access.roles.filter(isRole);
+  const roles = availablePortals(access.roles);
   const role = roles.length === 1 ? roles[0] : undefined;
   const [school, linked] = await Promise.all([
     can("me.getPortalContext") ? client.me.getPortalContext({}) : undefined,
-    (role === "student" || role === "guardian") && can("me.getStudents")
+    role === "family" && can("me.getStudents")
       ? client.me.getStudents({})
       : undefined,
   ]);
@@ -55,9 +59,7 @@ export async function loadPortal() {
       destination.id = undefined;
       destination.day = undefined;
     }
-    const students = linked?.items.filter((s) =>
-      role === "student" ? s.self : s.dependent,
-    );
+    const students = linked?.items.filter(accessibleStudent);
     await preparePage({
       cache,
       rpc: client,

@@ -54,11 +54,25 @@ export const searchSchema = z.object({
   day: z.iso.date().optional().catch(undefined),
 });
 export type Destination = z.output<typeof searchSchema>;
-export const tabs: Record<Role, Page[]> = {
+export const portals = {
+  admin: "Administración",
+  family: "Estudiantes y responsables",
+};
+export type Portal = keyof typeof portals;
+export function availablePortals(grants: readonly string[]): Portal[] {
+  const views: Portal[] = [];
+  if (grants.includes("admin")) views.push("admin");
+  if (grants.includes("student") || grants.includes("guardian"))
+    views.push("family");
+  return views;
+}
+export function accessibleStudent(s: { self: boolean; dependent: boolean }) {
+  return s.self || s.dependent;
+}
+export const tabs: Record<Portal, Page[]> = {
   admin: ["alumnos", "clases", "escanear", "mas"],
 
-  student: ["carne", "horario", "progreso", "mas"],
-  guardian: ["horario", "carne", "mas"],
+  family: ["carne", "horario", "progreso", "mas"],
 };
 const management: Page[] = [
   "ausencias",
@@ -70,14 +84,13 @@ const management: Page[] = [
   "insignias",
   "informes",
 ];
-export const extra: Record<Role, Page[]> = {
+export const extra: Record<Portal, Page[]> = {
   admin: [...management, "cuentas", "ajustes"],
 
-  student: ["historial", "asistencia", "exam", "insignias"],
-  guardian: ["historial", "asistencia", "exam", "progreso", "insignias"],
+  family: ["historial", "asistencia", "exam", "insignias"],
 };
 export type UserView = {
-  role: Role;
+  role: Portal;
   can: (operation: string) => boolean;
   school: School;
   fmt: ReturnType<typeof formats>;

@@ -598,7 +598,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await sql("INSERT INTO @guardian_access VALUES(?,1,1)", id).run();
   for (const [view, label] of [
     ["admin", "Alumnos"],
-    ["guardian", "Horario"],
+    ["guardian", "Código de barras"],
   ]) {
     await sql("UPDATE @user SET role=? WHERE id=?", view, id).run();
     const response = await page.request.get(origin + "/portal");
@@ -621,14 +621,9 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await sql("UPDATE @persons SET user_id=? WHERE id=1", id).run();
   await sql("UPDATE @user SET role='student,guardian' WHERE id=?", id).run();
   await page.goto(origin + "/portal");
-  await page
-    .getByRole("button", { name: "Responsable", exact: true })
-    .waitFor();
+  await checkHome("Carné");
+  assert.equal(await page.locator(".student-chooser").count(), 0);
   assert.equal(await page.getByText("Oficina", { exact: true }).count(), 0);
-  await click("Responsable");
-  await checkHome("Horario");
-  await page.getByText("Lucía López", { exact: true }).first().waitFor();
-  await click("Carné");
   await page
     .getByRole("img", { name: "Código de barras" })
     .evaluate((img) => img.decode());
@@ -700,6 +695,10 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await sql(
     "INSERT INTO @personContact(person_id,contact_id,relationship,guardian,emergency) VALUES(3,1,'Madre',1,0)",
   ).run();
+  await sql(
+    "DELETE FROM @guardian_access WHERE person_id=1 AND user_id=?",
+    id,
+  ).run();
   await sql("INSERT INTO @guardian_access VALUES(?,3,1)", id).run();
   await page.goto(origin + "/portal");
   const picker = page.locator(".student-chooser");
@@ -715,19 +714,29 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await page.locator("header.shell .profile").waitFor();
   await shot(phone ? "choose-mobile" : "choose-wide");
   await picker.getByRole("button", { name: /Mateo Díaz/ }).click();
-  await checkHome("Horario");
+  await checkHome("Carné");
   await page
-    .locator(".heading")
-    .getByText("Mateo Díaz", { exact: true })
+    .locator(".pass-title h2")
+    .filter({ hasText: /Mateo.*Díaz/ })
     .waitFor();
+  await page
+    .getByRole("button", { name: "Ficha médica y emergencias" })
+    .waitFor();
+  await click("Horario");
   await click("Mi cuenta");
   await click("Cambiar estudiante");
   await picker.getByRole("button", { name: /Lucía López/ }).click();
-  await checkHome("Horario");
+  await checkHome("Carné");
   await page
-    .locator(".heading")
-    .getByText("Lucía López", { exact: true })
+    .locator(".pass-title h2")
+    .filter({ hasText: /Lucía.*López/ })
     .waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: "Ficha médica y emergencias" })
+      .count(),
+    0,
+  );
   await sql(
     "DELETE FROM @guardian_access WHERE person_id=3 AND user_id=?",
     id,
@@ -735,8 +744,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await sql(
     "DELETE FROM @personContact WHERE person_id=3 AND contact_id=1",
   ).run();
-  await click("Mi cuenta");
-  await click("Estudiante");
+  await page.goto(origin + "/portal");
   await checkHome("Carné");
   await page.getByRole("img", { name: "Código de barras" }).waitFor();
   if (phone) await click("Más");

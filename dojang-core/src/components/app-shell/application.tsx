@@ -36,13 +36,14 @@ import {
 import { preparePage } from "../../client/prepare-page";
 import { rpc, api, createCache, UserError } from "../../client/client";
 import {
-  roles,
+  portals,
   titles,
   tabs,
   extra,
-  isRole,
+  availablePortals,
+  accessibleStudent,
   ViewContext,
-  type Role,
+  type Portal,
   type Page,
   type Destination,
 } from "../../lib/navigation";
@@ -116,7 +117,9 @@ type Session = z.infer<typeof sessionSchema>;
 type AuthProps = ShellProps & { session: Session };
 function currentRole(id: string) {
   const selected = sessionStorage.getItem("view:" + id);
-  return selected && isRole(selected) ? selected : undefined;
+  return selected === "family"
+    ? selected
+    : availablePortals([selected ?? ""])[0];
 }
 async function getSession() {
   const res = await fetch("/auth/get-session", { cache: "no-store" });
@@ -194,7 +197,7 @@ function Account(props: AuthProps) {
       session: { id },
       user,
     } = props.session;
-  const [chosen, choose] = useState<Role | undefined>();
+  const [chosen, choose] = useState<Portal | undefined>();
   const [menu, setMenu] = useState(false),
     [logoutError, setLogoutError] = useState(false);
   const canvas = useRef<HTMLDivElement>(null);
@@ -226,7 +229,7 @@ function Account(props: AuthProps) {
     staleTime: 0,
     refetchOnMount: !props.initial,
   });
-  const allowed = access.data?.roles.filter(isRole) ?? [];
+  const allowed = availablePortals(access.data?.roles ?? []);
   const role =
     allowed.length === 1
       ? allowed[0]
@@ -242,8 +245,7 @@ function Account(props: AuthProps) {
   const [familyId, selectStudent] = useState("");
   const linked = useQuery({
     ...api.me.getStudents.queryOptions({ input: {} }),
-    enabled:
-      (role === "student" || role === "guardian") && can("me.getStudents"),
+    enabled: role === "family" && can("me.getStudents"),
   });
   const [now, setNow] = useState(() => props.initial?.now ?? Date.now());
   useEffect(() => {
@@ -265,7 +267,7 @@ function Account(props: AuthProps) {
       setLogoutError(true);
     }
   }
-  function switchRole(next: Role) {
+  function switchRole(next: Portal) {
     sessionStorage.setItem("view:" + id, next);
     setMenu(false);
     selectStudent("");
@@ -290,7 +292,7 @@ function Account(props: AuthProps) {
     </>
   );
   const choices = allowed.map((r) => (
-    <Row key={r} title={roles[r]} onClick={() => switchRole(r)} />
+    <Row key={r} title={portals[r]} onClick={() => switchRole(r)} />
   ));
   if (
     access.isPending ||
@@ -325,7 +327,7 @@ function Account(props: AuthProps) {
         </div>
       </main>
     );
-  const family = role === "guardian" || role === "student";
+  const family = role === "family";
   const school = context.data,
     fmt = formats(school, now);
   function available(p: Page) {
@@ -366,18 +368,15 @@ function Account(props: AuthProps) {
       (p === "alumnos" && page === "expediente") ||
       (p === "mas" && more.includes(page)),
   );
-  const dependents =
-    role === "guardian" && can("me.getStudents")
-      ? (linked.data?.items.filter((s) => s.dependent) ?? [])
+  const students =
+    family && can("me.getStudents")
+      ? (linked.data?.items.filter(accessibleStudent) ?? [])
       : [];
   const picking =
-    dependents.length > 1 && !dependents.some((s) => s.studentId === familyId);
+    students.length > 1 && !students.some((s) => s.studentId === familyId);
   const prepare = (destination: Destination) => {
     if (!online || !role || !destination.page) return;
 
-    const students = linked.data?.items.filter((s) =>
-      role === "student" ? s.self : s.dependent,
-    );
     const student =
       students?.find((s) => s.studentId === familyId) ??
       (students?.length === 1 ? students[0] : undefined);
@@ -411,10 +410,11 @@ function Account(props: AuthProps) {
     if (picking)
       return (
         <StudentChooser
-          students={dependents}
+          students={students}
           photos={can("students.get")}
           select={(studentId) => {
             selectStudent(studentId);
+            go(home);
             canvas.current?.scrollTo(0, 0);
             window.scrollTo(0, 0);
           }}
@@ -432,7 +432,7 @@ function Account(props: AuthProps) {
     if (page === "mas")
       return (
         <>
-          <Heading title="Más" subtitle={roles[role!]} />
+          <Heading title="Más" subtitle={portals[role!]} />
           <div className="menu-list">
             {more.map((p) => {
               const Icon = icons[p];
@@ -467,9 +467,9 @@ function Account(props: AuthProps) {
   const accountMenu = menu && (
     <Modal title={user.name} close={() => setMenu(false)}>
       <p>
-        {roles[role]} · {school.name}
+        {portals[role]} · {school.name}
       </p>
-      {dependents.length > 1 && !picking && (
+      {students.length > 1 && !picking && (
         <Row
           title="Cambiar estudiante"
           onClick={() => {
@@ -523,7 +523,7 @@ function Account(props: AuthProps) {
               <strong>
                 {page === "hoy" || page === "escanear"
                   ? titles[page]
-                  : roles[role]}
+                  : portals[role]}
               </strong>
               {page === "hoy" && (
                 <small>

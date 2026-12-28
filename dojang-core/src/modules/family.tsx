@@ -1,3 +1,4 @@
+import { accessibleStudent } from "../lib/navigation";
 import StudentHistory from "./student-history";
 import { bloodType } from "../lib/blood-type";
 import { EditForm } from "../components/ui/form";
@@ -209,7 +210,7 @@ function FamilyMedical({
   );
 }
 function Linked(props: { student: FamilyStudent }) {
-  const { page, fmt, go, school, can, role } = useView(),
+  const { page, fmt, go, school, can } = useView(),
     { student } = props,
     { studentId } = student;
   const [editing, setEditing] = useState(false);
@@ -226,8 +227,7 @@ function Linked(props: { student: FamilyStudent }) {
     return (
       <div className="stack">
         <StudentCard studentId={studentId} />
-        {((role === "student" && student.self && student.adult) ||
-          (role === "guardian" && student.dependent)) &&
+        {((student.self && student.adult) || student.dependent) &&
           can("me.getMedical") &&
           can("me.updateMedical") && (
             <>
@@ -341,16 +341,14 @@ export function StudentChooser({
   );
 }
 export default function Family({ id }: { id: string }) {
-  const { role, page, can } = useView();
+  const { page, can } = useView();
 
   const q = useQuery({
     ...api.me.getStudents.queryOptions({ input: {} }),
     enabled: can("me.getStudents"),
     staleTime: 15000,
   });
-  const students =
-    q.data?.items.filter((r) => (role === "student" ? r.self : r.dependent)) ??
-    [];
+  const students = q.data?.items.filter(accessibleStudent) ?? [];
   const student =
     students.find((s) => s.studentId === id) ??
     (students.length === 1 ? students[0] : undefined);

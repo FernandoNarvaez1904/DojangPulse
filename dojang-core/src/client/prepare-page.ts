@@ -2,12 +2,18 @@ import { scheduleMonth } from "../lib/format";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { SchoolClient } from "../server/router";
 import { api, type FamilyStudent } from "./client";
-import { tabs, extra, type Destination, type Role } from "../lib/navigation";
+import {
+  tabs,
+  extra,
+  type Destination,
+  accessibleStudent,
+  type Portal,
+} from "../lib/navigation";
 
 type Options = {
   cache: QueryClient;
   rpc: SchoolClient;
-  role: Role;
+  role: Portal;
   today: string;
   can: (operation: string) => boolean;
   destination: Destination;
@@ -52,9 +58,8 @@ export async function preparePage({
       }),
     );
   }
-  if (role === "guardian" || role === "student") {
-    if (!student || !(role === "guardian" ? student.dependent : student.self))
-      return;
+  if (role === "family") {
+    if (!student || !accessibleStudent(student)) return;
     const { studentId } = student;
     const input = { studentId };
     if (page === "horario" && can("me.getSchedule")) {
