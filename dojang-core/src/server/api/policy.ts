@@ -100,6 +100,8 @@ export const allowedRoles = {
   "me.getProgress": ["student", "guardian"],
   "me.getPromotions": ["student", "guardian"],
   "me.getSchedule": ["student", "guardian"],
+  "me.getMedical": ["student"],
+  "me.updateMedical": ["student"],
   "me.getStudents": ["guardian", "student", "user"],
   "medical.get": [],
   "medical.getEmergencySummary": [],

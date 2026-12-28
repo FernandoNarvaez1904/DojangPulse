@@ -1,3 +1,6 @@
+import { bloodType } from "../lib/blood-type";
+import { EditForm } from "../components/ui/form";
+import { Modal } from "../components/ui/common";
 import { useState } from "react";
 import { StudentName } from "./student-name";
 import { Delayed, PageLoading } from "../components/ui/loading";
@@ -124,10 +127,82 @@ function FamilyRecords(props: { studentId: string }) {
     </>
   );
 }
+function OwnMedical({
+  studentId,
+  close,
+}: {
+  studentId: string;
+  close: () => void;
+}) {
+  const q = useQuery({
+    queryKey: ["own-medical", studentId],
+    queryFn: () => rpc.me.getMedical({ studentId }),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+  const previous = q.data;
+  const title = "Ficha médica y emergencias";
+  if (!previous)
+    return (
+      <Modal title={title} close={close}>
+        <State query={q} shape="fields" />
+      </Modal>
+    );
+  const labels = {
+    emergencyName: "Contacto de emergencia",
+    emergencyRelationship: "Parentesco",
+    emergencyPhone: "Teléfono",
+    allergies: "Alergias",
+    conditions: "Condiciones",
+    instructions: "Indicaciones",
+  } as const;
+  return (
+    <EditForm
+      title={title}
+      close={close}
+      fields={[
+        ...Object.entries(labels).map(([name, label]) => ({
+          name,
+          label,
+          initial: previous[name as keyof typeof labels] ?? "",
+          optional: true,
+        })),
+        {
+          name: "bloodType",
+          label: "Tipo de sangre",
+          options: bloodType.options.map((type) => [type, type]),
+          initial: previous.bloodType ?? "",
+          optional: true,
+        },
+      ]}
+      submit={(v) =>
+        rpc.me.updateMedical({
+          studentId,
+          previous,
+          bloodType: v.bloodType ? bloodType.parse(v.bloodType) : null,
+          emergencyName: v.emergencyName?.trim() || null,
+          emergencyRelationship: v.emergencyRelationship?.trim() || null,
+          emergencyPhone: v.emergencyPhone?.trim() || null,
+          allergies: v.allergies?.trim() || null,
+          conditions: v.conditions?.trim() || null,
+          instructions: v.instructions?.trim() || null,
+        })
+      }
+    >
+      <p>
+        Cualquier persona con el enlace o el QR de tu carné público puede ver
+        estos datos, excepto tu tipo de sangre.
+      </p>
+    </EditForm>
+  );
+}
 function Linked(props: { student: FamilyStudent }) {
-  const { page, fmt, go, school, can } = useView(),
+  const { page, fmt, go, school, can, role } = useView(),
     { student } = props,
     { studentId } = student;
+  const [editing, setEditing] = useState(false);
+
   const home = page === "hoy";
   const classes = usePages(
     ["schedule", studentId, fmt.today],
@@ -136,7 +211,29 @@ function Linked(props: { student: FamilyStudent }) {
   );
   const current = classes.items.find((l) => l.endTime > Date.now());
 
-  if (page === "carne") return <StudentCard studentId={studentId} />;
+  if (page === "carne")
+    return (
+      <div className="stack">
+        <StudentCard studentId={studentId} />{" "}
+        {role === "student" &&
+          student.self &&
+          student.adult &&
+          can("me.getMedical") &&
+          can("me.updateMedical") && (
+            <>
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                Ficha médica y emergencias
+              </Button>
+              {editing && (
+                <OwnMedical
+                  studentId={studentId}
+                  close={() => setEditing(false)}
+                />
+              )}
+            </>
+          )}
+      </div>
+    );
   if (page === "horario") return <MonthlySchedule studentId={studentId} />;
   if (!home) return <FamilyRecords studentId={studentId} />;
   const links: [Page, string][] = [

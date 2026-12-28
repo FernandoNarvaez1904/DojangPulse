@@ -1,4 +1,12 @@
 import {
+  meGetMedical,
+  meGetMedicalInput,
+} from "./services/me/queries/get-medical/get-medical";
+import {
+  meUpdateMedical,
+  meUpdateMedicalInput,
+} from "./services/me/actions/update-medical/update-medical";
+import {
   enrollmentCreateBulk,
   enrollmentCreateBulkInput,
 } from "./services/enrollment/actions/create-bulk/create-bulk";
@@ -1150,6 +1158,18 @@ export function createRouter(
       ),
     },
     me: {
+      getMedical: bind(
+        "me.getMedical",
+        meGetMedicalInput,
+        meGetMedical,
+        dto.medical,
+      ),
+      updateMedical: bind(
+        "me.updateMedical",
+        meUpdateMedicalInput,
+        meUpdateMedical,
+        dto.ack,
+      ),
       getExaminations: bind(
         "me.getExaminations",
         meGetExaminationsInput,

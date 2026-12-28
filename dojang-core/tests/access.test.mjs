@@ -21,6 +21,10 @@ const school = {
 const id = "a".repeat(32),
   studentId = "JDK-7K3M9X2Q";
 function sample(schema, key) {
+  if (key === "previous")
+    return Object.fromEntries(
+      Object.keys(schema.properties).map((k) => [k, null]),
+    );
   if (key === "url") return "https://example.test/id/" + id;
   if (key === "scores") return [80];
   if (key === "students")
@@ -59,7 +63,7 @@ test("Every v1 school procedure rejects a missing session and enforces role or M
     ),
     { context: { headers: new Headers() } },
   );
-  assert.equal(contracts.size, 124);
+  assert.equal(contracts.size, 126);
   assert.ok(
     [...contracts.keys()].every(
       (op) =>

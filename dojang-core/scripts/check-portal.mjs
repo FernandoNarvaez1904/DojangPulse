@@ -900,6 +900,26 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await checkHome("Carné");
   await page.getByRole("img", { name: "Código de barras" }).waitFor();
   assert.equal(await page.getByText("Escanear QR de clase").count(), 0);
+  const medicalButton = page.getByRole("button", {
+    name: "Ficha médica y emergencias",
+  });
+  assert.equal(await medicalButton.count(), 0);
+  await sql("UPDATE @persons SET birthDate='1992-02-29' WHERE id=1").run();
+  await page.reload();
+  await medicalButton.click();
+  await page.getByLabel("Alergias").fill("Prueba");
+  await page.getByLabel("Teléfono").fill("55555555");
+  await click("Guardar");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  assert.equal(
+    (
+      await sql(
+        "SELECT emergency_phone FROM @medical WHERE person_id=1",
+      ).first()
+    ).emergency_phone,
+    "55555555",
+  );
+  await sql("UPDATE @persons SET birthDate='2012-02-29' WHERE id=1").run();
   await click("Horario");
   await page.locator('.family-month time[aria-current="date"]').waitFor();
   await shot(phone ? "month-mobile" : "month-desktop");

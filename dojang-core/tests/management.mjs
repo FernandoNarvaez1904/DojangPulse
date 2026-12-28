@@ -121,6 +121,50 @@ export async function management({
   assert.equal((await parentApi.me.getStudents({})).items.length, 0);
   const blank = await admin.medical.get({ studentId });
   assert.equal(blank.bloodType, null);
+  const own = {
+    studentId,
+    ...blank,
+    previous: blank,
+    bloodType: "B-",
+    allergies: "Test",
+    emergencyPhone: "12345678",
+  };
+  await assert.rejects(student.me.getMedical({ studentId }), {
+    code: "FORBIDDEN",
+  });
+  await assert.rejects(student.me.updateMedical(own), { code: "FORBIDDEN" });
+  const changeBirth =
+    "UPDATE @persons SET birthDate=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?)";
+  const before = await first(
+    "SELECT birthDate FROM @persons p JOIN @registration r ON p.id=r.person_id WHERE r.student_id=?",
+    studentId,
+  );
+  await sql(changeBirth, "1990-01-01", studentId);
+  await assert.rejects(parentApi.me.updateMedical(own), { code: "FORBIDDEN" });
+  const otherStudent = await first(
+    "SELECT student_id FROM @registration WHERE student_id<>?",
+    studentId,
+  );
+  await assert.rejects(
+    student.me.getMedical({ studentId: otherStudent.student_id }),
+  );
+  await assert.rejects(
+    student.me.updateMedical({ ...own, studentId: otherStudent.student_id }),
+  );
+  await student.me.updateMedical(own);
+  await assert.rejects(student.me.updateMedical({ ...own, allergies: null }));
+  const saved = await student.me.getMedical({ studentId });
+  assert.equal(saved.emergencyPhone, "12345678");
+  assert.deepEqual(
+    await first(
+      "SELECT blood_type,allergies,emergency_phone FROM @medical JOIN @registration USING(person_id) WHERE student_id=?",
+      studentId,
+    ),
+    { blood_type: "B-", allergies: "Test", emergency_phone: "12345678" },
+  );
+  await student.me.updateMedical({ studentId, ...blank, previous: saved });
+  assert.deepEqual(await student.me.getMedical({ studentId }), blank);
+  await sql(changeBirth, before.birthDate, studentId);
   const info = {
     studentId,
     allergies: null,
