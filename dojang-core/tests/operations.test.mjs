@@ -224,8 +224,22 @@ test("School lifecycle and permission boundaries", async (t) => {
       html.includes("tel:+12025550101") &&
       html.includes("1 de enero de 2015"),
   );
+  assert.doesNotMatch(html, /Tipo de sangre/);
   await sql(
-    "UPDATE @medical SET emergency_name=NULL,emergency_phone=NULL,allergies=NULL WHERE person_id=(SELECT person_id FROM @registration WHERE student_id=?)",
+    "UPDATE @medical SET card_visibility=512,blood_type='AB+' WHERE person_id=(SELECT person_id FROM @registration WHERE student_id=?)",
+    studentId,
+  );
+  const restricted = await (
+    await publicCard(db, new Request(digital.url))
+  ).text();
+  assert.match(restricted, /Tipo de sangre<\/dt><dd>AB\+/);
+  assert.doesNotMatch(
+    restricted,
+    /tel:|A &amp; B|&lt;test&gt;|Fecha de nacimiento|1 de enero de 2015|Grado|Alergias|data:image|Condiciones médicas|Indicaciones de emergencia/,
+  );
+  assert.ok(!restricted.includes(digital.firstName));
+  await sql(
+    "UPDATE @medical SET card_visibility=511,blood_type=NULL,emergency_name=NULL,emergency_phone=NULL,allergies=NULL WHERE person_id=(SELECT person_id FROM @registration WHERE student_id=?)",
     studentId,
   );
   await assert.rejects(

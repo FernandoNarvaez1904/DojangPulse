@@ -678,6 +678,23 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     403,
   );
   await shot(phone ? "digital-mobile" : "digital-desktop");
+  await click("Privacidad del carné público");
+  const privacyDialog = page.getByRole("dialog");
+  const birth = privacyDialog.getByRole("checkbox", {
+    name: "Fecha de nacimiento",
+  });
+  const blood = privacyDialog.getByRole("checkbox", { name: "Tipo de sangre" });
+  const beforeBirth = await birth.isChecked(),
+    beforeBlood = await blood.isChecked();
+  await birth.click();
+  await blood.click();
+  await click("Guardar");
+  await privacyDialog.waitFor({ state: "hidden" });
+  await click("Privacidad del carné público");
+  await blood.waitFor();
+  assert.equal(await blood.isChecked(), !beforeBlood);
+  assert.equal(await birth.isChecked(), !beforeBirth);
+  await privacyDialog.getByRole("button", { name: "Cerrar" }).click();
   await click("Ficha médica y emergencias");
   const guardianForm = page.getByRole("dialog");
   await guardianForm.getByLabel("Teléfono").fill("55551234");

@@ -21,6 +21,8 @@ const school = {
 const id = "a".repeat(32),
   studentId = "JDK-7K3M9X2Q";
 function sample(schema, key) {
+  if (schema.type === "array" && schema.items?.enum)
+    return [schema.items.enum[0]];
   if (key === "previous")
     return Object.fromEntries(
       Object.keys(schema.properties).map((k) => [k, null]),
@@ -63,7 +65,7 @@ test("Every v1 school procedure rejects a missing session and enforces role or M
     ),
     { context: { headers: new Headers() } },
   );
-  assert.equal(contracts.size, 131);
+  assert.equal(contracts.size, 133);
   assert.ok(
     [...contracts.keys()].every(
       (op) =>

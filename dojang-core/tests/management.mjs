@@ -237,6 +237,26 @@ export async function management({
   });
   await assert.rejects(student.me.updateMedical(own), { code: "FORBIDDEN" });
   assert.deepEqual(await parentApi.me.getMedical({ studentId }), blank);
+  const { fields: original } = await parentApi.me.getCardVisibility({
+    studentId,
+  });
+  assert.equal(original.length, 9);
+  assert.ok(!original.includes("blood"));
+  const privacy = { studentId, previous: original, fields: ["rank"] };
+  await assert.rejects(student.me.updateCardVisibility(privacy), {
+    code: "FORBIDDEN",
+  });
+  await parentApi.me.updateCardVisibility(privacy);
+  assert.equal(
+    (
+      await first(
+        "SELECT card_visibility FROM @medical JOIN @registration USING(person_id) WHERE student_id=?",
+        studentId,
+      )
+    ).card_visibility,
+    4,
+  );
+  await assert.rejects(parentApi.me.updateCardVisibility(privacy));
   await parentApi.me.updateMedical(own);
   const edited = await parentApi.me.getMedical({ studentId });
   assert.equal(edited.bloodType, "B-");
@@ -258,6 +278,11 @@ export async function management({
     studentId,
   );
   await sql(changeBirth, "1990-01-01", studentId);
+  await student.me.updateCardVisibility({
+    studentId,
+    previous: ["rank"],
+    fields: original,
+  });
   assert.deepEqual(await parentApi.me.getMedical({ studentId }), blank);
   await parentApi.me.updateMedical(own);
   assert.deepEqual(await student.me.getMedical({ studentId }), edited);
@@ -265,6 +290,13 @@ export async function management({
   const otherStudent = await first(
     "SELECT student_id FROM @registration WHERE student_id<>?",
     studentId,
+  );
+  await assert.rejects(
+    parentApi.me.updateCardVisibility({
+      ...privacy,
+      studentId: otherStudent.student_id,
+    }),
+    { code: "FORBIDDEN" },
   );
   await assert.rejects(
     student.me.getMedical({ studentId: otherStudent.student_id }),

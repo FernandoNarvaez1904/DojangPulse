@@ -176,6 +176,13 @@
       "when": 1798435615023,
       "tag": "0024_schedule_name",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1798483281296,
+      "tag": "0025_card_visibility",
+      "breakpoints": true
     }
   ]
 }

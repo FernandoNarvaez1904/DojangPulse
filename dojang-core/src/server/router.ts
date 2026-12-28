@@ -1,3 +1,12 @@
+import { visibility } from "../lib/card-visibility";
+import {
+  meGetCardVisibility,
+  meGetCardVisibilityInput,
+} from "./services/me/queries/get-card-visibility/get-card-visibility";
+import {
+  meUpdateCardVisibility,
+  meUpdateCardVisibilityInput,
+} from "./services/me/actions/update-card-visibility/update-card-visibility";
 import {
   schedulesUpdate,
   schedulesUpdateInput,
@@ -1207,6 +1216,18 @@ export function createRouter(
         meGetHistoryInput,
         meGetHistory,
         dto.list(dto.activity),
+      ),
+      getCardVisibility: bind(
+        "me.getCardVisibility",
+        meGetCardVisibilityInput,
+        meGetCardVisibility,
+        z.strictObject({ fields: visibility }),
+      ),
+      updateCardVisibility: bind(
+        "me.updateCardVisibility",
+        meUpdateCardVisibilityInput,
+        meUpdateCardVisibility,
+        dto.ack,
       ),
       getMedical: bind(
         "me.getMedical",

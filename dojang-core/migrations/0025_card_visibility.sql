@@ -1,0 +1,1 @@
+ALTER TABLE `dojang-core_medical` ADD `card_visibility` integer DEFAULT 511 NOT NULL;

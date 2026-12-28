@@ -1,3 +1,5 @@
+import { visibleFields } from "./card-visibility";
+import { cardLabels } from "../../lib/card-visibility";
 import type { R2Bucket } from "@cloudflare/workers-types";
 import { Buffer } from "node:buffer";
 import type { Database } from "../db";
@@ -28,7 +30,7 @@ export async function publicCard(db: Database, req: Request, files?: R2Bucket) {
       ? await db.$client
           .prepare(
             `SELECT p.firstName,p.lastName,p.birthDate,p.photo_key,r.name AS rank,
- m.allergies,m.conditions,m.instructions,m.emergency_name,m.emergency_relationship,m.emergency_phone,
+ m.card_visibility,m.blood_type,m.allergies,m.conditions,m.instructions,m.emergency_name,m.emergency_relationship,m.emergency_phone,
  (SELECT json_group_array(json_object('name',c.name,'relationship',pc.relationship,'phone',c.phone))
  FROM "dojang-core_personContact" pc JOIN "dojang-core_contacts" c ON c.id=pc.contact_id
  WHERE pc.person_id=p.id AND pc.emergency=1 AND c.archived_at IS NULL) AS contacts
@@ -48,6 +50,8 @@ export async function publicCard(db: Database, req: Request, files?: R2Bucket) {
             emergency_name: string | null;
             emergency_relationship: string | null;
             emergency_phone: string | null;
+            card_visibility: number | null;
+            blood_type: string | null;
             allergies: string | null;
             conditions: string | null;
             instructions: string | null;
@@ -55,9 +59,12 @@ export async function publicCard(db: Database, req: Request, files?: R2Bucket) {
       : null;
   if (!card)
     return new Response("Carné no disponible", { status: 404, headers });
-  const belt = beltByName(card.rank);
+  const show = new Set(visibleFields(card.card_visibility ?? 0));
+  const belt = show.has("rank") ? beltByName(card.rank) : undefined;
   const photo =
-    card.photo_key && files ? await files.get(card.photo_key) : null;
+    show.has("photo") && card.photo_key && files
+      ? await files.get(card.photo_key)
+      : null;
   const date = new Intl.DateTimeFormat("es-NI", {
     dateStyle: "long",
     timeZone: "UTC",
@@ -66,11 +73,10 @@ export async function publicCard(db: Database, req: Request, files?: R2Bucket) {
     name: string | null;
     phone: string | null;
     relationship: string | null;
-  }[] = JSON.parse(card.contacts);
+  }[] = show.has("contacts") ? JSON.parse(card.contacts) : [];
   if (
-    card.emergency_name ||
-    card.emergency_phone ||
-    card.emergency_relationship
+    show.has("emergency") &&
+    (card.emergency_name || card.emergency_phone || card.emergency_relationship)
   )
     contacts.unshift({
       name: card.emergency_name,
@@ -81,6 +87,34 @@ export async function publicCard(db: Database, req: Request, files?: R2Bucket) {
     const number = phone?.replace(/[^+0-9]/g, "");
     return `<div class="contact"><div><b>${escape(name || "Contacto de emergencia")}</b><small>${escape(relationship || "")}</small></div>${number && phone ? `<a href="tel:${number}">${escape(phone)}</a>` : "Sin teléfono"}</div>`;
   });
+  const details = (
+    [
+      ["blood", card.blood_type],
+      ["allergies", card.allergies],
+      ["conditions", card.conditions],
+      ["instructions", card.instructions],
+    ] as const
+  )
+    .filter(([key]) => show.has(key))
+    .map(
+      ([key, value]) =>
+        `<dt>${cardLabels[key]}</dt><dd>${escape(value || "Sin datos")}</dd>`,
+    )
+    .join("");
+  const identity = show.has("name")
+    ? `<h1>${escape(card.firstName)}<br>${escape(card.lastName)}</h1>`
+    : "";
+  const facts =
+    (show.has("birth")
+      ? `<div><small>Fecha de nacimiento</small>${escape(date)}</div>`
+      : "") +
+    (show.has("rank")
+      ? `<div><small>Grado</small><i></i>${escape(card.rank)}</div>`
+      : "");
+  const emergency =
+    show.has("emergency") || show.has("contacts")
+      ? [...new Set(rows)].join("") || "<p>Sin contactos registrados</p>"
+      : "";
   return new Response(
     `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Carné digital · Ji Do Kwan</title>
 <style>*{box-sizing:border-box}body{margin:0;min-height:100svh;padding:16px;display:grid;place-items:center;background:#edf1f7;font:16px system-ui,sans-serif;color:#101f39}
@@ -106,10 +140,9 @@ dl{margin:0}dt{font-weight:700;margin-top:14px;font-size:14px}dd{margin:3px 0 0}
 label{margin-left:auto;font-size:10px;letter-spacing:1.4px;color:#234f9f;font-weight:750}
 main{overflow-wrap:anywhere}dd{white-space:pre-wrap}i{background:${belt ? beltColor(belt) : "#eee"};border:1px solid #0003}</style>
 <main><header><img src="/ji-do-kwan.png" alt=""><div><strong>Ji Do Kwan</strong><small>Ciudad El Doral</small></div><label>CARNÉ DIGITAL</label></header>
-<section>${photo ? `<img class="face" alt="" src="data:image/jpeg;base64,${Buffer.from(await photo.arrayBuffer()).toString("base64")}">` : ""}<h1>${escape(card.firstName)}<br>${escape(card.lastName)}</h1></section>
-<article><div><small>Fecha de nacimiento</small>${escape(date)}</div><div><small>Grado</small><i></i>${escape(card.rank)}</div></article>
-<footer><h2>Emergencias</h2>${rows.length ? [...new Set(rows)].join("") : "<p>Sin contactos registrados</p>"}
-<dl><dt>Alergias</dt><dd>${escape(card.allergies || "Sin datos")}</dd><dt>Condiciones médicas</dt><dd>${escape(card.conditions || "Sin datos")}</dd><dt>Indicaciones de emergencia</dt><dd>${escape(card.instructions || "Sin datos")}</dd></dl></footer></main></html>`,
+<section>${photo ? `<img class="face" alt="" src="data:image/jpeg;base64,${Buffer.from(await photo.arrayBuffer()).toString("base64")}">` : ""}${identity || (!photo ? "<h1>Carné digital</h1>" : "")}</section>
+${facts ? `<article>${facts}</article>` : ""}
+${emergency || details ? `<footer><h2>Emergencias</h2>${emergency}<dl>${details}</dl></footer>` : ""}</main></html>`,
     { headers },
   );
 }

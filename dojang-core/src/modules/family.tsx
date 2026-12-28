@@ -1,3 +1,4 @@
+import { CardPrivacy } from "./card-privacy";
 import { accessibleStudent } from "../lib/navigation";
 import StudentHistory from "./student-history";
 import { bloodType } from "../lib/blood-type";
@@ -227,6 +228,11 @@ function Linked(props: { student: FamilyStudent }) {
     return (
       <div className="stack">
         <StudentCard studentId={studentId} />
+        {((student.self && student.adult) || student.dependent) &&
+          can("me.getCardVisibility") &&
+          can("me.updateCardVisibility") && (
+            <CardPrivacy key={studentId} studentId={studentId} />
+          )}
         {((student.self && student.adult) || student.dependent) &&
           can("me.getMedical") &&
           can("me.updateMedical") && (
