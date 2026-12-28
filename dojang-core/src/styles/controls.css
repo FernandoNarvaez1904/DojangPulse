@@ -189,8 +189,8 @@
 
 /* Data grids */
 .workspace [data-slot="table-container"] {
-  border: 1px solid var(--border);
-  border-radius: 13px;
+  border: 0;
+  border-radius: 0;
   background: white;
   isolation: isolate;
   scrollbar-width: thin;
@@ -229,7 +229,9 @@
 .workspace .scroll-table tbody tr[data-index] {
   cursor: pointer;
 }
-.workspace .scroll-table tbody tr[data-index]:is(:hover, :focus-within) {
+.workspace
+  [data-slot="table-body"]
+  tr:is([data-index], .cursor-pointer):is(:hover, :focus-within) {
   background: #eff5ff;
 }
 .workspace .scroll-table tbody tr[data-state="selected"] {
@@ -249,7 +251,14 @@
   border-color: var(--primary);
   height: 24px;
 }
-.workspace .scroll-table .student-link {
+.workspace [data-slot="table"] :is(.student-link, .table-person) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+  height: auto;
+  padding: 0;
   min-height: 44px;
   font-size: 14px;
   font-weight: 620;
@@ -262,7 +271,7 @@
   color: #415575;
   white-space: nowrap;
 }
-.workspace .scroll-table .group-cell {
+.workspace [data-slot="table"] .group-cell {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -575,83 +584,28 @@
     margin-top: 24px;
   }
 }
-.workspace table.group-list {
+
+.workspace [data-slot="table"]:not(.report-table) {
   table-layout: fixed;
-  width: 100%;
-  min-width: 0;
-}
-.workspace table.group-list :is(th, td) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.workspace table.group-list :nth-child(2):is(th, td) {
-  width: 24%;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.workspace table.group-list :first-child:is(th, td) {
-  width: 32%;
-}
-@media (max-width: 600px) {
-  .workspace table.group-list :is(th, td) {
-    padding: 10px 4px;
-    font-size: 12px;
-  }
-  .workspace table.group-list :nth-child(2):is(th, td) {
-    width: 65px;
-  }
-}
-.workspace table.contact-list {
-  table-layout: fixed;
-  width: 100%;
-  min-width: 0;
-}
-.workspace table.contact-list :is(th, td) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-.workspace table.contact-list a {
-  color: var(--primary);
-  font-variant-numeric: tabular-nums;
-}
-.workspace table.contact-list a:hover {
-  text-decoration: underline;
-}
-@media (max-width: 600px) {
-  .workspace table.contact-list :is(th, td) {
-    padding: 12px 6px;
-    font-size: 12px;
-  }
-  .workspace table.contact-list th:nth-child(2) {
-    width: 29%;
-  }
-  .workspace table.contact-list th:first-child {
-    width: 35%;
-  }
-}
-.portal .directory .scroll-table:has(.account-table) {
-  max-height: none;
-  min-height: 0;
-}
-.workspace .account-table {
-  table-layout: fixed;
-}
-.workspace table.account-table :is(th, td) {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  text-align: left;
-}
-.workspace table.account-table .student-link {
-  white-space: normal;
-  text-align: left;
-  height: auto;
 }
 .workspace
-  .account-table:not(.invitation-list)
-  tbody
-  tr:is(:hover, :focus-within) {
-  background: #eff5ff;
+  [data-slot="table"]
+  :is(.student-link, .table-person)
+  > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.workspace .contact-list a {
+  color: var(--primary);
+}
+.workspace .contact-list a:hover {
+  text-decoration: underline;
+}
+.workspace .group-list th:first-child {
+  width: 36%;
+}
+.workspace .group-list th:nth-child(2):not(:last-child) {
+  width: 18%;
 }
 .workspace .account-table:not(.invitation-list) th:last-child {
   width: 18%;
@@ -660,26 +614,38 @@
   width: 29%;
 }
 @media (max-width: 767px) {
-  .workspace .account-table thead {
+  .workspace
+    :is(.account-table, .group-list, .contact-list, .schedule-list)
+    thead {
     position: absolute;
     clip-path: inset(50%);
     width: 1px;
     height: 1px;
     overflow: hidden;
   }
-  .workspace .account-table,
-  .workspace .account-table tbody {
+  .workspace :is(.account-table, .group-list, .contact-list, .schedule-list),
+  .workspace
+    :is(.account-table, .group-list, .contact-list, .schedule-list)
+    tbody {
     display: block;
   }
-  .workspace .account-table tbody tr {
+  .workspace
+    :is(.account-table, .group-list, .contact-list, .schedule-list)
+    tbody
+    tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 4px 8px;
     align-items: center;
-    padding: 14px 6px;
+    padding: 13px 0;
+    min-height: 72px;
     border-bottom: 1px solid var(--border);
   }
-  .workspace table.account-table tbody tr td {
+  .workspace
+    table:is(.account-table, .group-list, .contact-list, .schedule-list)
+    tbody
+    tr
+    td {
     height: auto;
     padding: 0;
     border: 0;
@@ -687,22 +653,72 @@
     color: var(--muted-foreground);
     grid-column: 1/-1;
   }
-  .workspace table.account-table tbody tr td:first-child {
-    font-weight: 600;
+  .workspace
+    table:is(.account-table, .group-list, .contact-list, .schedule-list)
+    tbody
+    tr
+    td:first-child {
+    font-weight: 640;
     color: var(--foreground);
     font-size: 14px;
     grid-column: 1;
   }
   .workspace table.account-table:not(.invitation-list) tbody tr td:last-child,
-  .workspace table.invitation-list tbody tr td:nth-child(3) {
+  .workspace table.invitation-list tbody tr td:nth-child(3),
+  .workspace table.group-list tbody tr td.row-summary {
     grid-column: 2;
     grid-row: 1;
   }
-  .workspace table.account-table .student-link {
-    padding: 0;
-    justify-content: start;
+  .workspace
+    table:is(.account-table, .group-list, .contact-list, .schedule-list):not(
+      .invitation-list
+    )
+    tbody
+    tr
+    td:not(:first-child) {
+    padding-left: 48px;
+  }
+  .workspace table.account-table:not(.invitation-list) tbody tr td:last-child,
+  .workspace table.group-list tbody tr td.row-summary {
+    padding-left: 0;
+  }
+  .workspace
+    table:is(.account-table, .group-list, .contact-list, .schedule-list)
+    :is(.student-link, .table-person) {
+    min-height: 0;
   }
   .workspace .account-table td:empty {
     display: none;
+  }
+  .workspace .report-table tbody tr {
+    padding-inline: 0;
+  }
+}
+
+@media (min-width: 768px) {
+  .workspace .schedule-list th:first-child {
+    width: 23%;
+  }
+  .workspace .schedule-list th:nth-child(4) {
+    width: 100px;
+  }
+  .workspace .schedule-list th:nth-child(3) {
+    width: 122px;
+  }
+  .workspace .schedule-list th:nth-child(6) {
+    width: 154px;
+  }
+}
+@media (max-width: 767px) {
+  .workspace table.schedule-list tbody tr td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+    padding-left: 0;
+  }
+  .workspace table.schedule-list tbody tr td:nth-child(6) {
+    text-align: left;
+  }
+  .workspace table.schedule-list tbody tr td:nth-child(6) button {
+    padding-inline: 0;
   }
 }

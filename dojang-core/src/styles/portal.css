@@ -1196,11 +1196,11 @@ main.workspace {
   .workspace .directory .student-link:hover {
     text-decoration: none;
   }
-  .directory .scroll-table thead th {
+  .directory [data-slot="table-container"] thead th {
     font-size: 13px;
     font-weight: 600;
   }
-  .directory .scroll-table thead {
+  .directory [data-slot="table-container"] thead {
     border-radius: 8px;
   }
 }
@@ -1271,12 +1271,12 @@ main.workspace {
     max-width: none;
     padding: 24px var(--gutter) 48px;
   }
-  .portal .directory .scroll-table {
+  .portal .directory [data-slot="table-container"] {
     min-height: 0;
     border: 0;
     border-radius: 0;
   }
-  .portal .directory .scroll-table thead {
+  .portal .directory [data-slot="table-container"] thead {
     border-radius: 0;
     background: var(--table-heading);
   }

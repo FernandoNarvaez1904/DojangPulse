@@ -17,12 +17,14 @@ import { ConfirmButton } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Plus, Search, ChevronRight } from "lucide-react";
 import { rpc } from "../client/client";
 import { useView, titles } from "../lib/navigation";
 import { full } from "../lib/format";
 import {
   Row,
+  Avatar,
   Heading,
   State,
   Empty,
@@ -274,9 +276,18 @@ export default function Academy() {
     [selected, select] = useState({ id: "", name: "" });
   const close = () => set("");
   const action = useAction();
+  const [lookup, setLookup] = useState({ page, text: "" });
+  const [debounced, commitLookup] = useState(lookup);
+  useEffect(() => {
+    const timer = setTimeout(() => commitLookup(lookup), 220);
+    return () => clearTimeout(timer);
+  }, [lookup]);
+  const term = debounced.page === page ? debounced.text.trim() : "";
+  const groupTerm = page === "grupos" ? term : "";
   const groups = usePages(
-    ["groups"],
-    (cursor) => rpc.groups.list({ cursor, limit: 100 }),
+    groupTerm ? ["groups", groupTerm] : ["groups"],
+    (cursor) =>
+      rpc.groups.list({ cursor, limit: 100, search: groupTerm || undefined }),
     page === "grupos" || modal === "turnos",
   );
   const ranks = usePages(
@@ -285,13 +296,14 @@ export default function Academy() {
     page === "grados",
   );
   const contacts = usePages(
-    ["contacts"],
-    (cursor) => rpc.contacts.list({ cursor, sortBy: "name" }),
+    term ? ["contacts", term] : ["contacts"],
+    (cursor) =>
+      rpc.contacts.list({ cursor, sortBy: "name", search: term || undefined }),
     page === "familia",
   );
   const schedules = usePages(
-    ["schedules"],
-    (cursor) => rpc.schedules.list({ cursor }),
+    term ? ["schedules", term] : ["schedules"],
+    (cursor) => rpc.schedules.list({ cursor, search: term || undefined }),
     page === "turnos",
   );
   const badges = usePages(
@@ -332,8 +344,8 @@ export default function Academy() {
   return (
     <div
       className={
-        page === "grupos" || page === "familia"
-          ? "academy-directory"
+        page === "grupos" || page === "familia" || page === "turnos"
+          ? "directory"
           : "reading"
       }
     >
@@ -345,6 +357,35 @@ export default function Academy() {
           </Button>
         )}
       </Heading>
+      {(page === "grupos" || page === "familia" || page === "turnos") && (
+        <div className="index-panel">
+          <div className="index-controls">
+            <div className="toolbar">
+              <Label className="search">
+                <Search size={20} />
+                <Input
+                  type="search"
+                  maxLength={200}
+                  aria-label={
+                    page === "turnos"
+                      ? "Buscar horario"
+                      : page === "grupos"
+                        ? "Buscar grupo"
+                        : "Buscar responsable"
+                  }
+                  placeholder={
+                    page !== "familia"
+                      ? "Nombre del grupo"
+                      : "Nombre, teléfono o correo"
+                  }
+                  value={lookup.page === page ? lookup.text : ""}
+                  onChange={(e) => setLookup({ page, text: e.target.value })}
+                />
+              </Label>
+            </div>
+          </div>
+        </div>
+      )}
       {query && (
         <State
           query={query}
@@ -357,9 +398,13 @@ export default function Academy() {
         <Table aria-label="Grupos" className="group-list">
           <TableHeader>
             <TableRow>
-              <TableHead>Grupo</TableHead>
-              {can("groups.getRoster") && <TableHead>Alumnos</TableHead>}
-              {can("schedules.list") && <TableHead>Horarios</TableHead>}
+              <TableHead scope="col">Grupo</TableHead>
+              {can("groups.getRoster") && (
+                <TableHead scope="col">Alumnos</TableHead>
+              )}
+              {can("schedules.list") && (
+                <TableHead scope="col">Horarios</TableHead>
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -381,31 +426,43 @@ export default function Academy() {
                       <Button
                         variant="plain"
                         type="button"
-                        className="text-left font-semibold cursor-pointer"
+                        className="student-link"
                       >
-                        {g.name}
+                        <Avatar name={g.name} />
+                        <span>{g.name}</span>
                       </Button>
                     ) : (
                       g.name
                     )}
                   </TableCell>
                   {can("groups.getRoster") && (
-                    <TableCell>{g.studentCount}</TableCell>
+                    <TableCell className="row-summary">
+                      {g.studentCount}{" "}
+                      <span className="md:hidden">
+                        {g.studentCount === 1 ? "alumno" : "alumnos"}
+                      </span>
+                    </TableCell>
                   )}
                   {can("schedules.list") && (
                     <TableCell>
-                      {g.slots?.length
-                        ? g.slots.map((s, index) => (
-                            <div key={index}>
-                              {s.days
-                                .map((d) => weekdays[d - 1]!.slice(0, 3))
-                                .join(", ")}{" "}
-                              <span className="whitespace-nowrap tabular-nums">
-                                {clock(s.minute)}–{clock(s.minute + s.duration)}
-                              </span>
-                            </div>
-                          ))
-                        : "Sin horario"}
+                      <div className="group-cell">
+                        <div>
+                          {g.slots?.length
+                            ? g.slots.map((s, index) => (
+                                <div key={index}>
+                                  {s.days
+                                    .map((d) => weekdays[d - 1]!.slice(0, 3))
+                                    .join(", ")}{" "}
+                                  <span className="whitespace-nowrap tabular-nums">
+                                    {clock(s.minute)}–
+                                    {clock(s.minute + s.duration)}
+                                  </span>
+                                </div>
+                              ))
+                            : "Sin horario"}
+                        </div>
+                        {open && <ChevronRight size={16} aria-hidden />}
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>
@@ -427,7 +484,10 @@ export default function Academy() {
             {contacts.items.map((c) => (
               <TableRow key={c.id}>
                 <TableCell>
-                  <strong>{c.name}</strong>
+                  <div className="table-person">
+                    <Avatar name={c.name} />
+                    <span>{c.name}</span>
+                  </div>
                 </TableCell>
                 <TableCell>
                   {c.phone ? (
@@ -484,50 +544,75 @@ export default function Academy() {
             }
           />
         ))}
-      {page === "turnos" &&
-        schedules.items.map((r) => (
-          <Row
-            key={r.id}
-            title={[
-              r.groupName,
-              r.weekdays
-                .map((day) => weekdays[day - 1]!.slice(0, 3))
-                .join(", "),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-            detail={
-              String(Math.floor(r.startMinute / 60)).padStart(2, "0") +
-              ":" +
-              String(r.startMinute % 60).padStart(2, "0") +
-              " · " +
-              r.durationMinutes +
-              " min · " +
-              fmt.date(r.startsOn) +
-              (r.endsOn ? " – " + fmt.date(r.endsOn) : "")
-            }
-            end={
-              can("schedules.generate") && (
-                <Button
-                  variant="outline"
-                  busy={action.busy}
-                  onClick={() =>
-                    void action.run(async () => {
-                      await rpc.schedules.generate({ id: r.id });
-                    }, "Clases generadas")
-                  }
-                >
-                  Generar clases
-                </Button>
-              )
-            }
-          />
-        ))}
+      {page === "turnos" && schedules.items.length > 0 && (
+        <Table className="schedule-list" aria-label="Horarios">
+          <TableHeader>
+            <TableRow>
+              {["Grupo", "Días", "Hora", "Duración", "Vigencia"].map((h) => (
+                <TableHead key={h} scope="col">
+                  {h}
+                </TableHead>
+              ))}
+              {can("schedules.generate") && (
+                <TableHead scope="col" className="text-right">
+                  Acciones
+                </TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {schedules.items.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell>
+                  <div className="table-person">
+                    <Avatar name={r.groupName || "Grupo"} />
+                    <span>{r.groupName || "Grupo"}</span>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {r.weekdays
+                    .map((d) => weekdays[d - 1]!.slice(0, 3))
+                    .join(", ")}
+                </TableCell>
+                <TableCell>
+                  {clock(r.startMinute)}–
+                  {clock(r.startMinute + r.durationMinutes)}
+                </TableCell>
+                <TableCell>{r.durationMinutes} min</TableCell>
+                <TableCell>
+                  {r.endsOn
+                    ? fmt.date(r.startsOn) + " – " + fmt.date(r.endsOn)
+                    : "Desde " + fmt.date(r.startsOn)}
+                </TableCell>
+                {can("schedules.generate") && (
+                  <TableCell className="text-right">
+                    <Button
+                      variant="link"
+                      busy={action.busy}
+                      onClick={() =>
+                        void action.run(async () => {
+                          await rpc.schedules.generate({ id: r.id });
+                        }, "Clases generadas")
+                      }
+                    >
+                      Generar clases
+                    </Button>
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
       {query && (
         <>
-          {query.data && !query.items.length && (
-            <Empty hint={emptyText[page]}>Aún no hay registros.</Empty>
-          )}
+          {query.data &&
+            !query.items.length &&
+            (term ? (
+              <Empty>No se encontraron resultados.</Empty>
+            ) : (
+              <Empty hint={emptyText[page]}>Aún no hay registros.</Empty>
+            ))}
           <More {...query.more} />
         </>
       )}

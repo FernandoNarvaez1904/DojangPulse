@@ -165,11 +165,7 @@ function Accounts() {
                 </Empty>
               )}
               {users.items.length > 0 && (
-                <Table
-                  aria-label="Cuentas"
-                  className="account-table"
-                  containerClassName="scroll-table"
-                >
+                <Table aria-label="Cuentas" className="account-table">
                   <TableHeader>
                     <TableRow>
                       {["Nombre", "Correo", "Roles", "Estado"].map((h) => (
@@ -200,7 +196,7 @@ function Accounts() {
                             .join(", ") || "—"}
                         </TableCell>
                         <TableCell>
-                          <div className="flex items-center justify-between gap-2">
+                          <div className="group-cell">
                             <span
                               className={
                                 u.banned
@@ -234,7 +230,6 @@ function Accounts() {
                 <Table
                   aria-label="Invitaciones"
                   className="account-table invitation-list"
-                  containerClassName="scroll-table"
                 >
                   <TableHeader>
                     <TableRow>
@@ -340,7 +335,7 @@ function Reports() {
     !!from && !!to && from <= to,
   );
   return (
-    <div className="reading">
+    <div className="directory">
       <h2>Asistencia por alumno</h2>
       <div className="tools">
         <Label>
@@ -408,7 +403,10 @@ function Reports() {
             {q.items.map((r) => (
               <TableRow key={r.studentId}>
                 <TableCell>
-                  <strong>{full(r)}</strong>
+                  <div className="table-person">
+                    <Avatar name={full(r)} />
+                    <span>{full(r)}</span>
+                  </div>
                 </TableCell>
                 <TableCell>
                   {r.present}
