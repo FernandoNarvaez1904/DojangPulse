@@ -6,7 +6,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ChartNoAxesColumn, Mail } from "lucide-react";
+import {
+  ChartNoAxesColumn,
+  Mail,
+  Search,
+  UsersRound,
+  Plus,
+  ChevronRight,
+} from "lucide-react";
 import { Loading } from "../components/ui/loading";
 import { ConfirmButton } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
@@ -14,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Alert } from "@/components/ui/alert";
-import { useState, lazy, Suspense } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, rpc, type Item } from "../client/client";
 import { usePages } from "../client/pages";
@@ -22,6 +29,7 @@ import { useView, roles, isRole, titles } from "../lib/navigation";
 import { full, label } from "../lib/format";
 import {
   Row,
+  Avatar,
   Heading,
   State,
   Empty,
@@ -71,89 +79,229 @@ function AccountOptions({ user, close }: { user: Account; close: () => void }) {
   );
 }
 function Accounts() {
-  const users = usePages(["users"], (cursor) => rpc.accounts.list({ cursor }));
-  const invites = usePages(["invites"], (cursor) =>
-    rpc.accounts.listInvitations({ cursor }),
+  const { can } = useView();
+  const [history, select] = useState(false);
+  const [text, search] = useState("");
+  const [term, filter] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => filter(text.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [text]);
+  const users = usePages(
+    term ? ["users", term] : ["users"],
+    (cursor) => rpc.accounts.list({ cursor, search: term || undefined }),
+    !history,
+  );
+  const invites = usePages(
+    term ? ["invites", term] : ["invites"],
+    (cursor) =>
+      rpc.accounts.listInvitations({ cursor, search: term || undefined }),
+    history,
   );
   const [user, set] = useState<Account>(),
     [invite, show] = useState(false);
   const act = useAction();
   return (
-    <div className="split">
-      <div>
-        <h2>Personal y familias</h2>
-        <State query={users} shape="people" />
-        {users.data && !users.items.length && (
-          <Empty>No hay cuentas registradas.</Empty>
-        )}
-        {users.items.map((u) => (
-          <Row
-            key={u.id}
-            title={u.name}
-            detail={u.email}
-            end={
-              u.banned
-                ? "Suspendida"
-                : u.role
-                    ?.split(",")
-                    .map((r) => (isRole(r) ? roles[r] : r))
-                    .join(", ")
-            }
-            onClick={() => set(u)}
-          />
-        ))}
-        <More {...users.more} />
-      </div>
-      <div>
-        <div className="spread">
-          <h2>Invitaciones</h2>
+    <>
+      <Heading title={titles.cuentas}>
+        {can("accounts.invite") && (
           <Button variant="action" onClick={() => show(true)}>
+            <Plus />
             Invitar
           </Button>
-        </div>
-        <State query={invites} shape="rows" count={2} />
-        {invites.data && !invites.items.length && (
-          <Empty icon={Mail}>No hay invitaciones.</Empty>
         )}
-        {invites.items.map((i) => (
-          <div key={i.id}>
-            <Row
-              title={i.email}
-              detail={isRole(i.role) ? roles[i.role] : i.role}
-              end={label(i.state)}
-            />
-            {i.state === "pending" && (
-              <div className="tools">
-                {(["resendInvitation", "revokeInvitation"] as const).map(
-                  (key) => {
-                    const title =
-                      key === "resendInvitation" ? "Reenviar" : "Revocar";
-                    return (
-                      <ConfirmButton
-                        title={
-                          "¿" + title + " la invitación de " + i.email + "?"
-                        }
-                        action={title}
-                        destructive={key === "revokeInvitation"}
-                        variant="outline"
-                        key={key}
-                        disabled={act.busy}
-                        onConfirm={() => {
-                          void act.run(async () => {
-                            await rpc.accounts[key]({ id: i.id });
-                          });
-                        }}
-                      >
-                        {title}
-                      </ConfirmButton>
-                    );
-                  },
-                )}
+      </Heading>
+      <div className="directory">
+        <div className="index-panel">
+          <div className="index-controls">
+            <div className="toolbar">
+              <Label className="search">
+                <Search size={20} />
+                <Input
+                  type="search"
+                  aria-label={history ? "Buscar invitación" : "Buscar cuenta"}
+                  placeholder={history ? "Correo" : "Nombre o correo"}
+                  maxLength={200}
+                  value={text}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </Label>
+            </div>
+            {can("accounts.listInvitations") && (
+              <div
+                className="scope"
+                role="group"
+                aria-label="Accesos"
+                data-archived={history}
+              >
+                {[false, true].map((value) => (
+                  <Button
+                    key={String(value)}
+                    variant="plain"
+                    aria-pressed={history === value}
+                    onClick={() => {
+                      if (history !== value) {
+                        select(value);
+                        search("");
+                        filter("");
+                      }
+                    }}
+                  >
+                    {value ? <Mail size={16} /> : <UsersRound size={16} />}
+                    {value ? "Invitaciones" : "Cuentas"}
+                  </Button>
+                ))}
               </div>
             )}
           </div>
-        ))}
-        <More {...invites.more} />
+          {!history ? (
+            <>
+              <State query={users} shape="people" />
+              {users.data && !users.items.length && (
+                <Empty>
+                  {term
+                    ? "No se encontraron cuentas."
+                    : "No hay cuentas registradas."}
+                </Empty>
+              )}
+              {users.items.length > 0 && (
+                <Table
+                  aria-label="Cuentas"
+                  className="account-table"
+                  containerClassName="scroll-table"
+                >
+                  <TableHeader>
+                    <TableRow>
+                      {["Nombre", "Correo", "Roles", "Estado"].map((h) => (
+                        <TableHead scope="col" key={h}>
+                          {h}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {users.items.map((u) => (
+                      <TableRow
+                        key={u.id}
+                        className="cursor-pointer"
+                        onClick={() => set(u)}
+                      >
+                        <TableCell>
+                          <Button variant="plain" className="student-link">
+                            <Avatar name={u.name} />
+                            <span>{u.name}</span>
+                          </Button>
+                        </TableCell>
+                        <TableCell>{u.email}</TableCell>
+                        <TableCell>
+                          {u.role
+                            ?.split(",")
+                            .map((r) => (isRole(r) ? roles[r] : r))
+                            .join(", ") || "—"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={
+                                u.banned
+                                  ? "text-destructive"
+                                  : "text-emerald-800"
+                              }
+                            >
+                              {u.banned ? "Suspendida" : "Activa"}
+                            </span>
+                            <ChevronRight size={16} aria-hidden />
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              <More {...users.more} />
+            </>
+          ) : (
+            <>
+              <State query={invites} shape="rows" count={2} />
+              {invites.data && !invites.items.length && (
+                <Empty icon={Mail}>
+                  {term
+                    ? "No se encontraron invitaciones."
+                    : "No hay invitaciones."}
+                </Empty>
+              )}
+              {invites.items.length > 0 && (
+                <Table
+                  aria-label="Invitaciones"
+                  className="account-table invitation-list"
+                  containerClassName="scroll-table"
+                >
+                  <TableHeader>
+                    <TableRow>
+                      {["Correo", "Rol", "Estado", "Acciones"].map((h) => (
+                        <TableHead key={h} scope="col">
+                          {h}
+                        </TableHead>
+                      ))}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {invites.items.map((i) => (
+                      <TableRow key={i.id}>
+                        <TableCell>{i.email}</TableCell>
+                        <TableCell>
+                          {isRole(i.role) ? roles[i.role] : i.role}
+                        </TableCell>
+                        <TableCell>{label(i.state)}</TableCell>
+                        <TableCell>
+                          {i.state === "pending" && (
+                            <div className="tools">
+                              {(
+                                [
+                                  "resendInvitation",
+                                  "revokeInvitation",
+                                ] as const
+                              ).map((key) => {
+                                const title =
+                                  key === "resendInvitation"
+                                    ? "Reenviar"
+                                    : "Revocar";
+                                return (
+                                  <ConfirmButton
+                                    title={
+                                      "¿" +
+                                      title +
+                                      " la invitación de " +
+                                      i.email +
+                                      "?"
+                                    }
+                                    action={title}
+                                    destructive={key === "revokeInvitation"}
+                                    variant="outline"
+                                    key={key}
+                                    disabled={act.busy}
+                                    onConfirm={() => {
+                                      void act.run(async () => {
+                                        await rpc.accounts[key]({ id: i.id });
+                                      });
+                                    }}
+                                  >
+                                    {title}
+                                  </ConfirmButton>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+              <More {...invites.more} />
+            </>
+          )}
+        </div>
       </div>
       {user && <AccountOptions user={user} close={() => set(undefined)} />}
       {invite && (
@@ -176,7 +324,7 @@ function Accounts() {
           </p>
         </EditForm>
       )}
-    </div>
+    </>
   );
 }
 const AttendanceChart = lazy(() => import("./attendance-chart"));
@@ -388,7 +536,7 @@ export default function Management() {
   const { page } = useView();
   return (
     <>
-      <Heading title={titles[page]} />
+      {page !== "cuentas" && <Heading title={titles[page]} />}
       {page === "cuentas" ? (
         <Accounts />
       ) : page === "informes" ? (

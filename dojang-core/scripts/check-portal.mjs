@@ -722,6 +722,16 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   );
   assert.equal(await page.getByText("QR de clase").count(), 0);
   if (phone) await click("Más");
+  await click("Cuentas y permisos");
+  const accounts = page.getByRole("table", { name: "Cuentas", exact: true });
+  await page.getByLabel("Buscar cuenta").fill("operator@example.test");
+  await accounts.getByText("operator@example.test", { exact: true }).waitFor();
+  await accounts.getByText("operator@example.test", { exact: true }).click();
+  await page.getByRole("dialog").waitFor();
+  await click("Cerrar");
+  await click("Invitaciones");
+  await page.getByLabel("Buscar invitación").waitFor();
+  if (phone) await click("Más");
   await click("Responsables");
   const contactsTable = page.getByRole("table", { name: "Responsables" });
   await contactsTable.getByText("Ana García", { exact: true }).waitFor();

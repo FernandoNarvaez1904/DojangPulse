@@ -630,3 +630,79 @@
     width: 35%;
   }
 }
+.portal .directory .scroll-table:has(.account-table) {
+  max-height: none;
+  min-height: 0;
+}
+.workspace .account-table {
+  table-layout: fixed;
+}
+.workspace table.account-table :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.workspace table.account-table .student-link {
+  white-space: normal;
+  text-align: left;
+  height: auto;
+}
+.workspace
+  .account-table:not(.invitation-list)
+  tbody
+  tr:is(:hover, :focus-within) {
+  background: #eff5ff;
+}
+.workspace .account-table:not(.invitation-list) th:last-child {
+  width: 18%;
+}
+.workspace .account-table th:nth-child(2) {
+  width: 29%;
+}
+@media (max-width: 767px) {
+  .workspace .account-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .workspace .account-table,
+  .workspace .account-table tbody {
+    display: block;
+  }
+  .workspace .account-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    align-items: center;
+    padding: 14px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+  .workspace table.account-table tbody tr td {
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+    color: var(--muted-foreground);
+    grid-column: 1/-1;
+  }
+  .workspace table.account-table tbody tr td:first-child {
+    font-weight: 600;
+    color: var(--foreground);
+    font-size: 14px;
+    grid-column: 1;
+  }
+  .workspace table.account-table:not(.invitation-list) tbody tr td:last-child,
+  .workspace table.invitation-list tbody tr td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .workspace table.account-table .student-link {
+    padding: 0;
+    justify-content: start;
+  }
+  .workspace .account-table td:empty {
+    display: none;
+  }
+}
