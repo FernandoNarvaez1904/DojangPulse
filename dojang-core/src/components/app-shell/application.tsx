@@ -417,7 +417,7 @@ function Account(props: AuthProps) {
           photos={can("students.get")}
           select={(studentId) => {
             selectStudent(studentId);
-            go(home);
+            if (page !== "poomsae") go(home);
             canvas.current?.scrollTo(0, 0);
             window.scrollTo(0, 0);
           }}
