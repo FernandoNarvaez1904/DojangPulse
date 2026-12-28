@@ -1,11 +1,11 @@
 import { type Context, z, student, one } from "../../../core";
-import { ownMedical } from "../../own-medical";
+import { familyMedical } from "../../family-medical";
 export const meGetMedicalInput = z.strictObject({ studentId: student });
 export async function meGetMedical(
   c: Context,
   i: z.output<typeof meGetMedicalInput>,
 ) {
-  const scope = await ownMedical(c, i.studentId);
+  const scope = await familyMedical(c, i.studentId);
   console.info({
     action: "medical.read",
     actor: c.userId,

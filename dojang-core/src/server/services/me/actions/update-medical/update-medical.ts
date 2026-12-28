@@ -8,7 +8,7 @@ import {
   stmt,
   guard,
 } from "../../../core";
-import { ownMedical } from "../../own-medical";
+import { familyMedical } from "../../family-medical";
 const fields = z.strictObject({
   bloodType: bloodType.nullable(),
   allergies: name.nullable(),
@@ -37,7 +37,7 @@ export async function meUpdateMedical(
   c: Context,
   i: z.output<typeof meUpdateMedicalInput>,
 ) {
-  const scope = await ownMedical(c, i.studentId);
+  const scope = await familyMedical(c, i.studentId);
   return write(c, "me.updateMedical", i.studentId, [
     stmt(
       c,

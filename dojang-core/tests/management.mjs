@@ -110,15 +110,6 @@ export async function management({
       .guardian,
     true,
   );
-  await admin.guardians.update({
-    studentId,
-    contactId: contact.id,
-    guardian: false,
-    emergency: true,
-    relationship: "Emergency",
-  });
-  assert.equal((await first("SELECT count(*) n FROM @guardian_access")).n, 0);
-  assert.equal((await parentApi.me.getStudents({})).items.length, 0);
   const blank = await admin.medical.get({ studentId });
   assert.equal(blank.bloodType, null);
   const own = {
@@ -133,6 +124,21 @@ export async function management({
     code: "FORBIDDEN",
   });
   await assert.rejects(student.me.updateMedical(own), { code: "FORBIDDEN" });
+  assert.deepEqual(await parentApi.me.getMedical({ studentId }), blank);
+  await parentApi.me.updateMedical(own);
+  const edited = await parentApi.me.getMedical({ studentId });
+  assert.equal(edited.bloodType, "B-");
+  assert.equal(edited.emergencyPhone, "12345678");
+  assert.equal(
+    (
+      await first(
+        "SELECT allergies FROM @medical JOIN @registration USING(person_id) WHERE student_id=?",
+        studentId,
+      )
+    ).allergies,
+    "Test",
+  );
+  await parentApi.me.updateMedical({ studentId, ...blank, previous: edited });
   const changeBirth =
     "UPDATE @persons SET birthDate=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?)";
   const before = await first(
@@ -140,6 +146,9 @@ export async function management({
     studentId,
   );
   await sql(changeBirth, "1990-01-01", studentId);
+  await assert.rejects(parentApi.me.getMedical({ studentId }), {
+    code: "FORBIDDEN",
+  });
   await assert.rejects(parentApi.me.updateMedical(own), { code: "FORBIDDEN" });
   const otherStudent = await first(
     "SELECT student_id FROM @registration WHERE student_id<>?",
@@ -165,6 +174,19 @@ export async function management({
   await student.me.updateMedical({ studentId, ...blank, previous: saved });
   assert.deepEqual(await student.me.getMedical({ studentId }), blank);
   await sql(changeBirth, before.birthDate, studentId);
+  await admin.guardians.update({
+    studentId,
+    contactId: contact.id,
+    guardian: false,
+    emergency: true,
+    relationship: "Emergency",
+  });
+  assert.equal((await first("SELECT count(*) n FROM @guardian_access")).n, 0);
+  assert.equal((await parentApi.me.getStudents({})).items.length, 0);
+  await assert.rejects(parentApi.me.getMedical({ studentId }), {
+    code: "FORBIDDEN",
+  });
+  await assert.rejects(parentApi.me.updateMedical(own), { code: "FORBIDDEN" });
   const info = {
     studentId,
     allergies: null,

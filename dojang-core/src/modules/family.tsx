@@ -127,7 +127,7 @@ function FamilyRecords(props: { studentId: string }) {
     </>
   );
 }
-function OwnMedical({
+function FamilyMedical({
   studentId,
   close,
 }: {
@@ -135,7 +135,7 @@ function OwnMedical({
   close: () => void;
 }) {
   const q = useQuery({
-    queryKey: ["own-medical", studentId],
+    queryKey: ["family-medical", studentId],
     queryFn: () => rpc.me.getMedical({ studentId }),
     retry: false,
     gcTime: 0,
@@ -191,8 +191,8 @@ function OwnMedical({
       }
     >
       <p>
-        Cualquier persona con el enlace o el QR de tu carné público puede ver
-        estos datos, excepto tu tipo de sangre.
+        Cualquier persona con el enlace o el QR del carné público puede ver
+        estos datos, excepto el tipo de sangre.
       </p>
     </EditForm>
   );
@@ -214,10 +214,9 @@ function Linked(props: { student: FamilyStudent }) {
   if (page === "carne")
     return (
       <div className="stack">
-        <StudentCard studentId={studentId} />{" "}
-        {role === "student" &&
-          student.self &&
-          student.adult &&
+        <StudentCard studentId={studentId} />
+        {((role === "student" && student.self && student.adult) ||
+          (role === "guardian" && student.dependent && !student.adult)) &&
           can("me.getMedical") &&
           can("me.updateMedical") && (
             <>
@@ -225,7 +224,7 @@ function Linked(props: { student: FamilyStudent }) {
                 Ficha médica y emergencias
               </Button>
               {editing && (
-                <OwnMedical
+                <FamilyMedical
                   studentId={studentId}
                   close={() => setEditing(false)}
                 />

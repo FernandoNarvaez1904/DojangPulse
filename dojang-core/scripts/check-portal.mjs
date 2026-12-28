@@ -673,6 +673,18 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     403,
   );
   await shot(phone ? "digital-mobile" : "digital-desktop");
+  await click("Ficha médica y emergencias");
+  const guardianForm = page.getByRole("dialog");
+  await guardianForm.getByLabel("Teléfono").fill("55551234");
+  await guardianForm.getByLabel("Tipo de sangre").selectOption("AB-");
+  await click("Guardar");
+  await guardianForm.waitFor({ state: "hidden" });
+  assert.deepEqual(
+    await sql(
+      "SELECT emergency_phone,blood_type FROM @medical WHERE person_id=1",
+    ).first(),
+    { emergency_phone: "55551234", blood_type: "AB-" },
+  );
   await click("Mi cuenta");
   await click("Estudiante");
   await checkHome("Carné");
