@@ -49,7 +49,7 @@ import {
 import { formats } from "../../lib/format";
 import { Avatar, Modal, Row, Heading, State, Empty } from "../ui/common";
 import Classes, { AbsenceRequests } from "../../modules/classes";
-import Family from "../../modules/family";
+import Family, { StudentChooser } from "../../modules/family";
 import Students from "../../modules/students";
 import Academy from "../../modules/academy";
 import Exams from "../../modules/exams";
@@ -366,6 +366,12 @@ function Account(props: AuthProps) {
       (p === "alumnos" && page === "expediente") ||
       (p === "mas" && more.includes(page)),
   );
+  const dependents =
+    role === "guardian" && can("me.getStudents")
+      ? (linked.data?.items.filter((s) => s.dependent) ?? [])
+      : [];
+  const picking =
+    dependents.length > 1 && !dependents.some((s) => s.studentId === familyId);
   const prepare = (destination: Destination) => {
     if (!online || !role || !destination.page) return;
 
@@ -373,7 +379,8 @@ function Account(props: AuthProps) {
       role === "student" ? s.self : s.dependent,
     );
     const student =
-      students?.find((s) => s.studentId === familyId) ?? students?.[0];
+      students?.find((s) => s.studentId === familyId) ??
+      (students?.length === 1 ? students[0] : undefined);
     void preparePage({
       cache: client,
       rpc,
@@ -401,6 +408,18 @@ function Account(props: AuthProps) {
     window.scrollTo(0, 0);
   };
   function screen() {
+    if (picking)
+      return (
+        <StudentChooser
+          students={dependents}
+          photos={can("students.get")}
+          select={(studentId) => {
+            selectStudent(studentId);
+            canvas.current?.scrollTo(0, 0);
+            window.scrollTo(0, 0);
+          }}
+        />
+      );
     if (
       page === "expediente" &&
       role === "admin" &&
@@ -435,7 +454,7 @@ function Account(props: AuthProps) {
           {exit}
         </>
       );
-    if (family) return <Family id={familyId} select={selectStudent} />;
+    if (family) return <Family id={familyId} />;
     if (page === "ausencias") return <AbsenceRequests />;
     if (page === "alumnos") return <Students />;
     if (page === "exam") return <Exams />;
@@ -445,6 +464,33 @@ function Account(props: AuthProps) {
       return <Management />;
     return <Academy key={page} />;
   }
+  const accountMenu = menu && (
+    <Modal title={user.name} close={() => setMenu(false)}>
+      <p>
+        {roles[role]} · {school.name}
+      </p>
+      {dependents.length > 1 && !picking && (
+        <Row
+          title="Cambiar estudiante"
+          onClick={() => {
+            setMenu(false);
+            selectStudent("");
+            go(home);
+          }}
+        />
+      )}
+      {allowed.length > 1 && (
+        <>
+          <h3 className="flex items-center gap-2">
+            <ArrowRightLeft size={18} />
+            Cambiar vista
+          </h3>
+          {choices}
+        </>
+      )}
+      {exit}
+    </Modal>
+  );
   return (
     <ViewContext.Provider
       value={{
@@ -493,6 +539,7 @@ function Account(props: AuthProps) {
               aria-label="Principal"
               style={
                 {
+                  visibility: picking ? "hidden" : undefined,
                   "--tabs": nav.length,
                   "--current": activeTab,
                 } as React.CSSProperties
@@ -590,23 +637,7 @@ function Account(props: AuthProps) {
           )}
           <PageBody page={page}>{screen()}</PageBody>
         </div>
-        {menu && (
-          <Modal title={user.name} close={() => setMenu(false)}>
-            <p>
-              {roles[role]} · {school.name}
-            </p>
-            {allowed.length > 1 && (
-              <>
-                <h3 className="flex items-center gap-2">
-                  <ArrowRightLeft size={18} />
-                  Cambiar vista
-                </h3>
-                {choices}
-              </>
-            )}
-            {exit}
-          </Modal>
-        )}
+        {accountMenu}
       </main>
     </ViewContext.Provider>
   );

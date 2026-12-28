@@ -1723,3 +1723,53 @@ button.family-lesson:focus-visible {
     font-size: 13px;
   }
 }
+
+.student-chooser {
+  width: min(100%, 540px);
+  margin-inline: auto;
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+}
+.student-chooser h1 {
+  font-size: clamp(24px, 4vw, 30px);
+  margin-bottom: 10px;
+  letter-spacing: -0.035em;
+}
+.workspace .student-chooser button {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 20px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: clamp(12px, 3vw, 20px);
+  height: auto;
+  white-space: normal;
+  text-align: left;
+}
+.workspace .student-chooser button:is(:hover, :focus-visible) {
+  border-color: var(--primary);
+  background: var(--accent);
+}
+.student-chooser strong {
+  display: block;
+  font-size: clamp(16px, 2vw, 19px);
+  line-height: 1.25;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.student-chooser [data-slot="avatar"] {
+  width: clamp(56px, 14vw, 80px);
+  height: clamp(56px, 14vw, 80px);
+}
+.student-chooser [data-slot="avatar-fallback"] {
+  font-size: 20px;
+}
+.student-chooser .belt-label {
+  font-size: 14px;
+  color: var(--muted-foreground);
+  white-space: normal;
+}
+.student-chooser svg {
+  color: var(--primary);
+}

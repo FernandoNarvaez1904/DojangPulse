@@ -598,7 +598,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await sql("INSERT INTO @guardian_access VALUES(?,1,1)", id).run();
   for (const [view, label] of [
     ["admin", "Alumnos"],
-    ["guardian", "Ver carné"],
+    ["guardian", "Horario"],
   ]) {
     await sql("UPDATE @user SET role=? WHERE id=?", view, id).run();
     const response = await page.request.get(origin + "/portal");
@@ -626,6 +626,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .waitFor();
   assert.equal(await page.getByText("Oficina", { exact: true }).count(), 0);
   await click("Responsable");
+  await checkHome("Horario");
   await page.getByText("Lucía López", { exact: true }).first().waitFor();
   await click("Carné");
   await page
@@ -696,6 +697,44 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     ).first(),
     { emergency_phone: "55551234", blood_type: "AB-" },
   );
+  await sql(
+    "INSERT INTO @personContact(person_id,contact_id,relationship,guardian,emergency) VALUES(3,1,'Madre',1,0)",
+  ).run();
+  await sql("INSERT INTO @guardian_access VALUES(?,3,1)", id).run();
+  await page.goto(origin + "/portal");
+  const picker = page.locator(".student-chooser");
+  await picker.getByRole("heading", { name: "Elige un estudiante" }).waitFor();
+  assert.equal(await picker.getByRole("button").count(), 2);
+  assert.equal(await picker.locator(".belt").count(), 2);
+  assert.equal(await page.getByText("Ver carné").count(), 0);
+  if (!phone)
+    await picker
+      .locator("img")
+      .first()
+      .evaluate((img) => img.decode());
+  await page.locator("header.shell .profile").waitFor();
+  await shot(phone ? "choose-mobile" : "choose-wide");
+  await picker.getByRole("button", { name: /Mateo Díaz/ }).click();
+  await checkHome("Horario");
+  await page
+    .locator(".heading")
+    .getByText("Mateo Díaz", { exact: true })
+    .waitFor();
+  await click("Mi cuenta");
+  await click("Cambiar estudiante");
+  await picker.getByRole("button", { name: /Lucía López/ }).click();
+  await checkHome("Horario");
+  await page
+    .locator(".heading")
+    .getByText("Lucía López", { exact: true })
+    .waitFor();
+  await sql(
+    "DELETE FROM @guardian_access WHERE person_id=3 AND user_id=?",
+    id,
+  ).run();
+  await sql(
+    "DELETE FROM @personContact WHERE person_id=3 AND contact_id=1",
+  ).run();
   await click("Mi cuenta");
   await click("Estudiante");
   await checkHome("Carné");

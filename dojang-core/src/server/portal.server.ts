@@ -50,11 +50,14 @@ export async function loadPortal() {
     const destination = searchSchema.parse(
       Object.fromEntries(new URL(request.url).searchParams),
     );
-    if (destination.page === "hoy" && role !== "guardian") {
+    if (destination.page === "hoy") {
       destination.page = undefined;
       destination.id = undefined;
       destination.day = undefined;
     }
+    const students = linked?.items.filter((s) =>
+      role === "student" ? s.self : s.dependent,
+    );
     await preparePage({
       cache,
       rpc: client,
@@ -62,9 +65,7 @@ export async function loadPortal() {
       can,
       destination,
       today: localDate(school.timezone, now),
-      student: linked?.items.find((s) =>
-        role === "student" ? s.self : s.dependent,
-      ),
+      student: students?.length === 1 ? students[0] : undefined,
     });
   }
   return {

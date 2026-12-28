@@ -7,11 +7,6 @@ import { StudentName } from "./student-name";
 import { Delayed, PageLoading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
 import { Button, ButtonLink } from "@/components/ui/button";
-import {
-  NativeSelect,
-  NativeSelectOption,
-} from "@/components/ui/native-select";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "../components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -24,7 +19,14 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { api, rpc, type FamilyStudent } from "../client/client";
-import { State, Empty, Row, Heading, More } from "../components/ui/common";
+import {
+  Avatar,
+  State,
+  Empty,
+  Row,
+  Heading,
+  More,
+} from "../components/ui/common";
 import { useView, type Page, titles } from "../lib/navigation";
 import { full, label, localDate, scheduleMonth } from "../lib/format";
 import { usePages } from "../client/pages";
@@ -306,13 +308,39 @@ function Linked(props: { student: FamilyStudent }) {
     </div>
   );
 }
-export default function Family({
-  id,
+export function StudentChooser({
+  students,
   select,
+  photos,
 }: {
-  id: string;
+  students: FamilyStudent[];
   select: (id: string) => void;
+  photos: boolean;
 }) {
+  return (
+    <section className="student-chooser">
+      <h1>Elige un estudiante</h1>
+      {students.map((student) => (
+        <Button
+          key={student.studentId}
+          variant="plain"
+          onClick={() => select(student.studentId)}
+        >
+          <Avatar
+            name={full(student)}
+            image={photos ? "/files/photo/" + student.studentId : null}
+          />
+          <span className="min-w-0 flex-1">
+            <strong>{full(student)}</strong>
+            <Belt name={student.rankName} />
+          </span>
+          <ChevronRight size={20} aria-hidden />
+        </Button>
+      ))}
+    </section>
+  );
+}
+export default function Family({ id }: { id: string }) {
   const { role, page, can } = useView();
 
   const q = useQuery({
@@ -323,7 +351,9 @@ export default function Family({
   const students =
     q.data?.items.filter((r) => (role === "student" ? r.self : r.dependent)) ??
     [];
-  const student = students.find((s) => s.studentId === id) ?? students[0];
+  const student =
+    students.find((s) => s.studentId === id) ??
+    (students.length === 1 ? students[0] : undefined);
   if (q.isPending && can("me.getStudents"))
     return (
       <div
@@ -367,21 +397,6 @@ export default function Family({
             page === "carne" ? undefined : <StudentName student={student} />
           }
         />
-      )}
-      {students.length > 1 && (
-        <Label className="mb-5">
-          Estudiante
-          <NativeSelect
-            value={student.studentId}
-            onChange={(e) => select(e.target.value)}
-          >
-            {students.map((s) => (
-              <NativeSelectOption key={s.studentId} value={s.studentId}>
-                {full(s)}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </Label>
       )}
       <Linked key={student.studentId} student={student} />
     </div>

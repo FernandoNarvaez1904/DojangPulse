@@ -58,7 +58,7 @@ export const tabs: Record<Role, Page[]> = {
   admin: ["alumnos", "clases", "escanear", "mas"],
 
   student: ["carne", "horario", "progreso", "mas"],
-  guardian: ["hoy", "horario", "carne", "mas"],
+  guardian: ["horario", "carne", "mas"],
 };
 const management: Page[] = [
   "ausencias",
