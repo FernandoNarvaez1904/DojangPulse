@@ -533,7 +533,6 @@ export default function Academy() {
                         type="button"
                         className="student-link"
                       >
-                        <Avatar name={g.name} />
                         <span>{g.name}</span>
                       </Button>
                     ) : (
@@ -665,7 +664,6 @@ export default function Academy() {
               <TableRow key={r.id}>
                 <TableCell>
                   <div className="table-person">
-                    <Avatar name={r.groupName || "Grupo"} />
                     <span>{r.groupName || "Grupo"}</span>
                   </div>
                 </TableCell>

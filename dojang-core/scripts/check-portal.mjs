@@ -803,6 +803,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await weekForm.getByRole("button", { name: "Guardar" }).click();
   const scheduleTable = page.getByRole("table", { name: "Horarios" });
   await scheduleTable.getByText("17:00–18:00").first().waitFor();
+  assert.equal(await scheduleTable.locator("[data-slot=avatar]").count(), 0);
   assert.equal(await scheduleTable.locator("thead th").count(), 5);
   assert.equal(await scheduleTable.getByText("Generar clases").count(), 0);
   await page.getByLabel("Buscar horario").fill("no-such-group");
@@ -819,6 +820,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .getByText(/Lun, Mié/)
     .first()
     .waitFor();
+  assert.equal(await tableGroups.locator("[data-slot=avatar]").count(), 0);
   await tableGroups.getByRole("button", { name: "Juvenil avanzado" }).click();
   await page.getByRole("dialog").waitFor();
   await click("Inscribir alumno");
