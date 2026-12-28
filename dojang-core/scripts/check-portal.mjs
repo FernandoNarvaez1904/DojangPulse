@@ -150,10 +150,15 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     );
     return release;
   }
-  // Direct entry on Más starts with a cold directory cache.
-  await page.goto(origin + "/portal?page=mas");
-  await page.getByRole("heading", { name: "Más", exact: true }).waitFor();
-  await shot(phone ? "more-phone" : "more-wide");
+  const start = phone ? "Más" : "Configuración";
+  await page.goto(origin + "/portal?page=" + (phone ? "mas" : "ajustes"));
+  if (!phone)
+    assert.equal(
+      await page.getByRole("button", { name: "Más", exact: true }).count(),
+      0,
+    );
+  await page.getByRole("heading", { name: start, exact: true }).waitFor();
+  await shot(phone ? "more-phone" : "settings-wide");
   // Sample the moving indicator in both directions, including resuming navigation.
   await page.evaluate(() => {
     const marker = document.querySelector(".tab-marker");
@@ -186,8 +191,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
         window.tabTravel.length === 1 &&
         !document.querySelector(".tab-marker").getAnimations().length,
     );
-    await click("Más");
-    await checkHome("Más");
+    await click(start);
+    await checkHome(start);
   } finally {
     releaseClasses();
   }
@@ -249,8 +254,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .getByRole("button", { name: /Camila Castillo/ })
     .first()
     .waitFor();
-  await click("Más");
-  await page.getByRole("heading", { name: "Más", exact: true }).waitFor();
+  await click(start);
+  await page.getByRole("heading", { name: start, exact: true }).waitFor();
   await click("Alumnos");
   await checkHome("Alumnos");
   assert.equal(await page.locator('[data-slot="skeleton"]').count(), 0);
@@ -289,7 +294,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await shot(phone ? "enroll-phone" : "enroll-wide");
   await dialog.getByRole("button", { name: "Cerrar", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  await click("Más");
+  if (phone) await click("Más");
   await page.getByRole("button", { name: "Exámenes", exact: true }).waitFor();
   assert.equal(
     await page.getByRole("button", { name: /^(Auditoría|Torneos)$/ }).count(),
@@ -306,7 +311,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
       .count(),
     0,
   );
-  await click("Más");
+  if (phone) await click("Más");
   await click("Exámenes");
   await shot(phone ? "exams-phone" : "exams-wide");
   await click("Ciclos por grado");
@@ -445,7 +450,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .getByRole("img", { name: "Código de barras" })
     .evaluate((img) => img.decode());
   await click("Cerrar");
-  await click("Más");
+  if (phone) await click("Más");
   await click("Informes");
   const report = page.getByRole("table", { name: "Asistencia por alumno" });
   await report.waitFor();
@@ -458,7 +463,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await shot(phone ? "report-phone" : "report-wide");
   await click("Gráfico de asistencia");
   await page.locator(".recharts-surface").first().waitFor();
-  await click("Más");
+  if (phone) await click("Más");
   await click("Configuración");
   await page
     .locator(".reading .line")
@@ -545,6 +550,19 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     403,
   );
   await shot(phone ? "digital-mobile" : "digital-desktop");
+  await click("Mi cuenta");
+  await click("Estudiante");
+  await page.getByText("Ver carné", { exact: true }).waitFor();
+  if (phone) await click("Más");
+  await page
+    .locator(phone ? ".menu-list" : "nav")
+    .getByRole("button", { name: "Insignias", exact: true })
+    .click();
+  await page.getByRole("heading", { name: "Insignias", exact: true }).waitFor();
+  await page
+    .getByText("Aquí aparecerán las insignias que obtengas.", { exact: true })
+    .waitFor();
+  await shot(phone ? "badges-phone" : "badges-wide");
   await sql("UPDATE @user SET role='admin' WHERE id=?", id).run();
   await page.goto(origin + "/portal?page=clases");
   await checkHome("Clases");

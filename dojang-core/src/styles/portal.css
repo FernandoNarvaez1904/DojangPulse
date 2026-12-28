@@ -621,18 +621,18 @@ main.workspace {
 }
 @media (min-width: 1024px) {
   .portal {
-    --gutter: clamp(22px, 2.7vw, 54px);
-    --rail: clamp(198px, 17vw, 256px);
+    --gutter: clamp(22px, 2vw, 40px);
+    --rail: 232px;
     padding-left: var(--rail);
-    background: #f5f7fb;
+    background: white;
   }
   .portal .shell {
     position: fixed;
     inset: 0 auto 0 0;
     width: var(--rail);
-    background: #0b1b35;
-    color: white;
-    border: 0;
+    background: #fafbfc;
+    color: var(--foreground);
+    border-right: 1px solid var(--border);
     overflow-y: auto;
   }
   .shell-in {
@@ -646,8 +646,8 @@ main.workspace {
   }
   .shell-in .brand,
   .shell-in .phone-title {
-    height: 86px;
-    background: #fff;
+    height: 74px;
+    background: transparent;
     color: var(--foreground);
   }
   .shell-in .brand {
@@ -662,20 +662,20 @@ main.workspace {
   }
   .workspace .profile {
     grid-column: 1/-1;
-    background: #102443;
+    background: transparent;
     margin: 0;
-    padding: 20px 16px;
-    gap: 12px;
-    border-top: 1px solid #ffffff16;
-    color: #fff;
+    padding: 14px 16px;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+    color: var(--foreground);
   }
   .workspace .profile:hover {
-    background: #18305a;
+    background: #eff2f6;
   }
   .profile > span:not([data-slot="avatar"]) {
     display: block;
     flex: 1;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -684,34 +684,34 @@ main.workspace {
   .workspace nav {
     grid-column: 1/-1;
     position: relative;
-    margin: 22px 12px;
+    margin: 10px 10px 24px;
     display: flex;
     flex-direction: column;
     align-items: stretch;
     justify-content: start;
     background: none;
     border: 0;
-    gap: 6px;
+    gap: 2px;
   }
   .workspace nav button {
     flex: none;
     flex-direction: row;
     justify-content: start;
     text-align: left;
-    padding-inline: 14px;
-    gap: 12px;
-    color: #bfcee5;
-    min-height: 46px;
-    font-size: 14px;
+    padding-inline: 10px;
+    gap: 10px;
+    color: #354257;
+    min-height: 36px;
+    font-size: 13px;
     font-weight: 520;
-    border-radius: 9px;
+    border-radius: 6px;
   }
   .workspace nav button:hover {
-    background: #ffffff0b;
-    color: white;
+    background: #eff2f6;
+    color: var(--primary);
   }
   .workspace nav button[aria-current] {
-    color: white;
+    color: var(--primary);
     font-weight: 650;
   }
   .workspace nav button[aria-current] svg {
@@ -719,10 +719,10 @@ main.workspace {
   }
   .tab-marker {
     inset: 0 0 auto;
-    height: 46px;
-    border-radius: 9px;
-    background: #204888;
-    transform: translateY(calc(52px * var(--current)));
+    height: 36px;
+    border-radius: 6px;
+    background: #e8effe;
+    transform: translateY(calc(38px * var(--current)));
   }
   .canvas {
     padding-block: 32px 65px;
@@ -731,57 +731,11 @@ main.workspace {
   .reading > .heading {
     margin-bottom: 22px;
   }
-  .directory > .index-panel,
   .directory .detail,
   .menu-list,
-  .page-body > .reading,
+  .page-body > .reading:not(:has(.digital-pass)),
   .page-body > .split:not(.family, .directory) {
     border-radius: 18px;
-    border: 1px solid var(--border);
-    background: white;
-    padding: 22px;
-    box-shadow: 0 4px 16px #102c5904;
-  }
-  .directory .toolbar {
-    margin: 0 0 20px;
-  }
-  .directory .scroll-table {
-    max-height: calc(100dvh - 270px);
-  }
-  .directory .scroll-table thead {
-    background: var(--muted);
-  }
-  .directory [data-state="selected"] {
-    background: var(--secondary);
-  }
-  .directory td code {
-    font-size: 12px;
-  }
-  .workspace .directory .student-link {
-    font-weight: 700;
-    gap: 12px;
-  }
-  .workspace .line {
-    padding-inline: 10px;
-  }
-  .canvas[data-page="clases"] .page-body > .line {
-    background: white;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    margin-bottom: 8px;
-    padding: 16px;
-  }
-  .desk-title {
-    display: flex;
-    gap: 18px;
-    align-items: baseline;
-    margin-bottom: 26px;
-  }
-  .desk-title p {
-    font-size: 17px;
-  }
-  .split {
-    display: grid;
     grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
     gap: 0 clamp(38px, 4.6vw, 80px);
     align-items: start;
@@ -967,14 +921,11 @@ main.workspace {
 }
 .file-summary,
 .file-grid > section {
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 18px;
-  background: var(--background);
   min-width: 0;
 }
-.file-summary {
-  border-top: 4px solid var(--primary);
+.file-grid > section {
+  border-top: 1px solid var(--border);
+  padding-block: 20px 4px;
 }
 .file-summary .record-name {
   margin-top: 0;
@@ -1005,9 +956,6 @@ main.workspace {
 }
 .file-grid h2:not(:first-child) {
   margin-top: 24px;
-}
-.file-grid .file-emergency h2:first-child {
-  color: var(--destructive);
 }
 .file-grid p {
   font-size: 0.88rem;
@@ -1042,9 +990,8 @@ main.workspace {
   .file-summary > .line:last-of-type {
     border-bottom: 0;
   }
-  .file-summary,
-  .file-grid > section {
-    padding: 22px 26px;
+  .file-grid {
+    column-gap: 40px;
   }
 }
 
@@ -1229,26 +1176,6 @@ main.workspace {
   .directory .scroll-table thead {
     border-radius: 8px;
   }
-  .portal .shell::before {
-    content: "";
-    pointer-events: none;
-    position: absolute;
-    bottom: 106px;
-    right: 0;
-    width: 100%;
-    height: 112px;
-    opacity: 0.14;
-    background: linear-gradient(
-      -39deg,
-      transparent 20%,
-      #72a0ea 20% 24%,
-      transparent 24% 28%,
-      #72a0ea 28% 37%,
-      transparent 37% 41%,
-      #72a0ea 41% 62%,
-      transparent 62%
-    );
-  }
 }
 @media (max-width: 1023px) {
   .portal .heading {
@@ -1296,54 +1223,50 @@ main.workspace {
   display: none;
 }
 @media (min-width: 1024px) {
+  .workspace nav button[data-mobile] {
+    display: none;
+  }
   .shortcuts {
     display: grid;
     gap: 2px;
-    margin-top: 14px;
-    border-top: 1px solid #ffffff20;
-    padding-top: 18px;
+    margin-top: 16px;
   }
   .shortcuts > span {
-    font-size: 11px;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
-    font-weight: 650;
-    color: #9eafc8;
-    padding: 0 14px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #616d80;
+    padding: 0 10px 5px;
   }
-  .shortcuts a {
-    border-radius: 8px;
-    padding: 8px 14px;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font-size: 14px;
-    line-height: 1.3;
-    min-height: 40px;
-    color: #bfcee5;
-    text-decoration: none;
-    transition:
-      color 150ms,
-      background-color 150ms;
-  }
-  .shortcuts a:hover {
-    color: white;
-    background: #ffffff0b;
-  }
-  .shortcuts a[aria-current] {
-    color: white;
-    background: #204888;
+  .workspace nav .shortcuts button[aria-current] {
+    background: #e8effe;
   }
   .tab-marker[data-shortcut="true"] {
     visibility: hidden;
   }
-  .portal .shell::before {
-    display: none;
+  .workspace nav button svg {
+    width: 18px;
+    height: 18px;
   }
-}
-@media (min-width: 1024px) and (min-height: 1020px) {
-  .portal .shell::before {
-    display: block;
-    bottom: 116px;
+  .portal .canvas {
+    max-width: none;
+    padding: 24px var(--gutter) 48px;
+  }
+  .portal .directory .scroll-table {
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .portal .directory .scroll-table thead {
+    border-radius: 0;
+    background: #f7f8fa;
+  }
+  .portal .directory .index-panel {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .portal .directory .scroll-table code {
+    background: none;
+    padding: 0;
   }
 }

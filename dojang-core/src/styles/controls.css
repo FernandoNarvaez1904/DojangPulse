@@ -448,27 +448,13 @@
   font-weight: 590;
   font-size: 14px;
 }
-.portal .file-grid > section {
-  border-radius: 14px;
-}
 .workspace .digital-pass .pass {
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  overflow: hidden;
-  padding: 0 16px 20px;
+  padding: 0 0 16px;
   gap: 14px;
 }
 .pass .pass-title {
-  background: linear-gradient(
-    115deg,
-    #f2f6fc 80%,
-    #e0eafb 80% 83%,
-    #f2f6fc 83% 85%,
-    #e0eafb 85% 87%,
-    #f2f6fc 87%
-  );
-  width: calc(100% + 32px);
-  padding: 20px 18px;
+  width: 100%;
+  padding: 12px 0 18px;
   border-bottom: 1px solid var(--border);
 }
 .pass .pass-title h2 {

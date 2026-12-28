@@ -338,19 +338,22 @@ function Account(props: AuthProps) {
     more = extra[role].filter(available);
   const home = nav[0] ?? "mas";
   const legacyHome = props.search.page === "hoy" && !nav.includes("hoy");
-  const page = legacyHome ? home : (props.search.page ?? home);
-  const shortcuts = more.filter((p) =>
-    [
-      "grupos",
-      "turnos",
-      "exam",
-      "grados",
-      "insignias",
-      "informes",
-      "progreso",
-      "asistencia",
-    ].includes(p),
-  );
+  const page =
+    legacyHome || (wide && props.search.page === "mas")
+      ? home
+      : (props.search.page ?? home);
+  const sections = [
+    {
+      title: family ? "Mi entrenamiento" : "Academia",
+      pages: more.filter(
+        (p) => !["cuentas", "ajustes", "informes"].includes(p),
+      ),
+    },
+    {
+      title: "Administración",
+      pages: more.filter((p) => ["cuentas", "ajustes", "informes"].includes(p)),
+    },
+  ];
   const activeTab = nav.findIndex(
     (p) =>
       p === page ||
@@ -491,7 +494,7 @@ function Account(props: AuthProps) {
               {activeTab >= 0 && (
                 <span
                   className="tab-marker"
-                  data-shortcut={shortcuts.includes(page)}
+                  data-shortcut={more.includes(page)}
                   aria-hidden
                 />
               )}
@@ -501,9 +504,9 @@ function Account(props: AuthProps) {
                   <Button
                     variant="plain"
                     key={p}
+                    data-mobile={p === "mas" || undefined}
                     aria-current={
-                      p === nav[activeTab] &&
-                      !(wide && shortcuts.includes(page))
+                      p === nav[activeTab] && !(wide && more.includes(page))
                         ? "page"
                         : undefined
                     }
@@ -517,37 +520,29 @@ function Account(props: AuthProps) {
                   </Button>
                 );
               })}
-              {shortcuts.length > 0 && (
-                <div className="shortcuts">
-                  <span>Academia</span>
-                  {shortcuts.map((p) => {
-                    const Icon = icons[p];
-                    return (
-                      <a
-                        href={"/portal?page=" + p}
-                        key={p}
-                        aria-current={page === p ? "page" : undefined}
-                        onPointerEnter={intent(p)}
-                        onFocus={intent(p)}
-                        onClick={(event) => {
-                          if (
-                            event.ctrlKey ||
-                            event.metaKey ||
-                            event.altKey ||
-                            event.shiftKey ||
-                            event.button !== 0
-                          )
-                            return;
-                          event.preventDefault();
-                          go(p);
-                        }}
-                      >
-                        <Icon size={18} aria-hidden />
-                        {titles[p]}
-                      </a>
-                    );
-                  })}
-                </div>
+              {sections.map(
+                ({ title, pages }) =>
+                  pages.length > 0 && (
+                    <div className="shortcuts" key={title}>
+                      <span>{title}</span>
+                      {pages.map((p) => {
+                        const Icon = icons[p];
+                        return (
+                          <Button
+                            key={p}
+                            variant="plain"
+                            aria-current={page === p ? "page" : undefined}
+                            onPointerEnter={intent(p)}
+                            onFocus={intent(p)}
+                            onClick={() => go(p)}
+                          >
+                            <Icon size={18} aria-hidden />
+                            {titles[p]}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  ),
               )}
             </nav>
             <Button
