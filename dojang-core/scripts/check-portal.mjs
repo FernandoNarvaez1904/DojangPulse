@@ -382,8 +382,25 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     await click("Clases");
     await page.getByLabel("Período").selectOption("week");
     await page.locator(".calendar").getByText("Juvenil avanzado").waitFor();
+    await page.getByRole("table", { name: "Horario semanal" }).waitFor();
     await page.getByLabel("Período").selectOption("month");
     await page.locator(".calendar").getByText("Juvenil avanzado").waitFor();
+    await page
+      .locator(".calendar")
+      .getByText("Adultos", { exact: true })
+      .first()
+      .click();
+    const daily = page.getByRole("table", { name: "Clases del día" });
+    await daily
+      .locator('tr[aria-current="true"]')
+      .getByText("Adultos")
+      .waitFor();
+    await page.getByRole("button", { name: "Iniciar clase" }).waitFor();
+    await daily.getByRole("button", { name: "Cintas negras" }).click();
+    await daily
+      .locator('tr[aria-current="true"]')
+      .getByText("Cintas negras")
+      .waitFor();
   }
   await click("Alumnos");
   const archived = page.getByRole("button", {
@@ -784,17 +801,23 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .click();
   await click("Inscribir alumno");
   await finder.fill("lucia lopez");
-  await page.getByRole("dialog").getByText("Lucía López").waitFor();
-  await click("Inscribir");
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Inscribir", exact: true })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Retirar" })
-    .first()
+  const enrollment = page.getByRole("dialog");
+  await enrollment.getByRole("button", { name: /^Lucía López/ }).click();
+  await finder.fill("Camila");
+  await enrollment.getByRole("button", { name: /^Camila Castillo/ }).click();
+  await click("Revisar selección");
+  await enrollment.getByRole("button", { name: /Quitar Lucía/ }).click();
+  await enrollment
+    .getByRole("button", { name: "Inscribir 1 alumno" })
     .waitFor();
+  await click("Volver");
+  await finder.fill("lucia lopez");
+  await enrollment.getByRole("button", { name: /^Lucía López/ }).click();
+  await click("Revisar selección");
+  await click("Inscribir 2 alumnos");
+  await enrollment.getByRole("button", { name: "Retirar" }).nth(1).waitFor();
+  for (const name of ["Lucía López", "Camila Castillo"])
+    await enrollment.getByText(name, { exact: true }).waitFor();
   await sql("UPDATE @persons SET user_id=NULL WHERE user_id=?", id).run();
   await sql("UPDATE @user SET role='student' WHERE id=?", id).run();
   await sql("UPDATE @persons SET user_id=? WHERE id=1", id).run();

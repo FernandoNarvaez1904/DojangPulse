@@ -7,13 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Status } from "@/components/ui/common";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  CalendarDays,
-  UsersRound,
-  Ellipsis,
-  ScanLine,
-} from "lucide-react";
+import { Play, UsersRound, Ellipsis, ScanLine } from "lucide-react";
 import { z } from "zod";
 import { api, rpc, type Lesson, type Mark } from "../client/client";
 import { State, Empty, Modal, useAction } from "../components/ui/common";
@@ -161,38 +155,34 @@ export function Roster(props: RosterProps) {
   if (lesson.state === "scheduled")
     return (
       <>
-        <div className="planned">
-          <CalendarDays size={32} />
-          <h2>Clase programada</h2>
-          <p>Al iniciar la clase se crea la lista de asistencia.</p>
+        <div className="class-actions">
+          {can("classes.start") && (
+            <Button
+              variant="action"
+              busy={action.busy}
+              disabled={!online}
+              onClick={async () => {
+                if (
+                  await action.run(async () => {
+                    await rpc.classes.start({ classId });
+                  }, "Clase iniciada")
+                )
+                  go(
+                    "clases",
+                    classId,
+                    localDate(school.timezone, lesson.startTime),
+                  );
+              }}
+            >
+              <Play size={16} /> Iniciar clase
+            </Button>
+          )}
+          {cancel && (
+            <Button variant="link" onClick={() => show("cancel")}>
+              Cancelar clase
+            </Button>
+          )}
         </div>
-        {can("classes.start") && (
-          <Button
-            variant="action"
-            className="w-full"
-            busy={action.busy}
-            disabled={!online}
-            onClick={async () => {
-              if (
-                await action.run(async () => {
-                  await rpc.classes.start({ classId });
-                }, "Clase iniciada")
-              )
-                go(
-                  "clases",
-                  classId,
-                  localDate(school.timezone, lesson.startTime),
-                );
-            }}
-          >
-            Iniciar clase <ArrowRight size={20} />
-          </Button>
-        )}
-        {cancel && (
-          <Button variant="link" onClick={() => show("cancel")}>
-            Cancelar clase
-          </Button>
-        )}
         {cancelModal}
       </>
     );

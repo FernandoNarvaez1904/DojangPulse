@@ -381,15 +381,10 @@ main.workspace {
 .chooser > [data-slot="button"]:last-of-type {
   margin-top: 26px;
 }
-.workspace .empty,
-.planned {
+.workspace .empty {
   color: var(--muted-foreground);
   padding: 24px 0;
   line-height: 1.6;
-}
-.workspace .planned h2 {
-  color: var(--foreground);
-  margin: 8px 0;
 }
 .workspace [role="alert"] {
   color: var(--destructive);
@@ -807,7 +802,7 @@ main.workspace {
     transition: none !important;
   }
 }
-.calendar {
+.month-grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 1px;
@@ -821,40 +816,120 @@ main.workspace {
   min-height: 110px;
   padding: 10px;
 }
-.calendar section[data-today="true"] {
-  background: var(--muted);
-  box-shadow: inset 0 3px var(--primary);
+
+.calendar section[data-today="true"] h3,
+.week-grid th[aria-current="date"] {
+  color: var(--primary);
 }
 .calendar h3 {
   font-size: 14px;
   padding: 6px 0;
 }
 .workspace .calendar .lesson {
-  display: grid;
-  gap: 3px;
-  font-size: 12px;
-  background: var(--muted);
-  color: var(--foreground);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   width: 100%;
-  padding: 8px;
-  margin-top: 6px;
-  border-radius: 8px;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 14px;
+  line-height: 1.35;
+  padding: 12px;
+  color: var(--foreground);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border-radius: 0;
 }
-.workspace .calendar .lesson.active {
-  background: var(--success);
-  color: var(--success-foreground);
+.workspace .month-grid .lesson {
+  font-size: 13px;
+  padding: 6px 0;
 }
-.workspace .calendar .lesson.scheduled {
-  background: var(--secondary);
-  color: var(--primary);
+.calendar .lesson time,
+.calendar .lesson span,
+.workspace .class-note {
+  color: var(--muted-foreground);
 }
-.workspace .calendar .lesson.cancelled {
+.calendar .lesson.cancelled strong {
   text-decoration: line-through;
 }
-.calendar .lesson:hover {
-  outline: 1px solid currentColor;
+.calendar .lesson.active span {
+  color: var(--success-foreground);
 }
-
+.workspace .calendar .lesson:hover,
+.workspace .calendar .lesson:focus-visible {
+  background: var(--muted);
+  color: var(--primary);
+}
+.workspace :is(.week-grid, .day-sessions) :is(th, td) {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.workspace :is(.week-grid, .day-sessions) thead th {
+  background: var(--table-heading);
+  font-weight: 650;
+}
+.week-grid thead th::first-letter {
+  text-transform: uppercase;
+}
+.week-grid {
+  table-layout: fixed;
+  min-width: 860px;
+}
+.workspace .week-grid tr > :first-child {
+  width: 128px;
+  white-space: nowrap;
+}
+.workspace .week-grid td {
+  padding: 0;
+  height: 56px;
+  border-left: 1px solid var(--border);
+}
+.class-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.workspace .class-actions button {
+  width: auto;
+}
+.workspace .class-actions button:last-child:not(:only-child) {
+  color: var(--muted-foreground);
+}
+.workspace .class-note {
+  font-size: 14px;
+}
+.workspace .day-title {
+  font-size: 17px;
+  margin: 28px 0 12px;
+}
+.day-sessions tr[aria-current] {
+  background: var(--muted);
+}
+.day-sessions td:first-child {
+  width: 32%;
+}
+.day-sessions td:last-child {
+  width: 24%;
+}
+@media (max-width: 700px) {
+  .workspace .heading:has(.class-actions) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .workspace .day-sessions :is(td, th) {
+    white-space: normal;
+    font-size: 13px;
+    padding: 8px 4px;
+  }
+  .workspace .day-sessions button {
+    white-space: normal;
+    text-align: left;
+  }
+}
 .desk-title p::first-letter,
 .calendar h3::first-letter,
 .phone-title small::first-letter {

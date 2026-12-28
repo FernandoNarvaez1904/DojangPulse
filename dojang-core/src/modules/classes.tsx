@@ -1,3 +1,11 @@
+import {
+  Table,
+  TableHead,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import {
   NativeSelect,
@@ -161,6 +169,68 @@ export default function Classes() {
         <State query={list} shape="roster" />
       </>
     );
+  if (current?.state === "scheduled") {
+    const { slot } = lessonTimes(school);
+    return (
+      <>
+        <Heading
+          title={current.groupNames || "Clase"}
+          back={() => go("clases", undefined, date)}
+          subtitle={
+            fmt.date(date, {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            }) +
+            " · " +
+            slot(current) +
+            " · " +
+            label(current.state)
+          }
+        >
+          <Roster key={current.id} lesson={current} />
+        </Heading>
+        <p className="class-note">
+          La lista de asistencia se crea al iniciar la clase.
+        </p>
+        <h2 className="day-title">Clases del día</h2>
+        <Table className="day-sessions" aria-label="Clases del día">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Horario</TableHead>
+              <TableHead>Grupo</TableHead>
+              <TableHead>Estado</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {lessons.map((l) => (
+              <TableRow
+                key={l.id}
+                aria-current={current.id === l.id ? "true" : undefined}
+              >
+                <TableCell>{slot(l)}</TableCell>
+                <TableCell>
+                  {l.id === current.id ? (
+                    <strong>{l.groupNames || "Clase"}</strong>
+                  ) : (
+                    <Button
+                      variant="link"
+                      onClick={() => go("clases", l.id, date)}
+                    >
+                      {l.groupNames || "Clase"}
+                    </Button>
+                  )}
+                </TableCell>
+                <TableCell>{label(l.state)}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+        <More {...list.more} />
+      </>
+    );
+  }
   if (current)
     return (
       <>
@@ -278,6 +348,17 @@ export default function Classes() {
   );
 }
 
+function lessonTimes(school: { locale: string; timezone: string }) {
+  const clock = new Intl.DateTimeFormat(school.locale, {
+    timeZone: school.timezone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const slot = (l: Lesson) =>
+    clock.format(l.startTime) + " – " + clock.format(l.endTime);
+  return { clock, slot };
+}
 function Calendar({
   lessons,
   from,
@@ -299,38 +380,79 @@ function Calendar({
     items.push(l);
     byDay.set(day, items);
   }
+  const days = Array.from({ length: count }, (_, i) =>
+    new Date(start + i * 86400000).toISOString().slice(0, 10),
+  );
+  const { clock, slot } = lessonTimes(school);
+  const heading = (day: string) =>
+    fmt.date(day, { weekday: "short", day: "numeric", month: "short" });
+  const event = (l: Lesson, day: string) => (
+    <Button
+      variant="plain"
+      key={l.id}
+      className={"lesson " + l.state}
+      aria-label={[
+        l.groupNames || "Clase",
+        heading(day),
+        slot(l),
+        label(l.state),
+      ].join(", ")}
+      onClick={() => go("clases", l.id, day)}
+    >
+      {count !== 7 && <time>{clock.format(l.startTime)}</time>}
+      <strong>{l.groupNames || "Clase"}</strong>
+      {l.state !== "scheduled" && <span>{label(l.state)}</span>}
+    </Button>
+  );
+  if (count === 7)
+    return (
+      <div className="calendar">
+        <Table className="week-grid" aria-label="Horario semanal">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Hora</TableHead>
+              {days.map((day) => (
+                <TableHead
+                  key={day}
+                  aria-current={day === fmt.today ? "date" : undefined}
+                >
+                  {heading(day)}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {Array.from(new Set(lessons.map(slot)))
+              .sort()
+              .map((range) => (
+                <TableRow key={range}>
+                  <TableHead scope="row">{range}</TableHead>
+                  {days.map((day) => (
+                    <TableCell key={day}>
+                      {byDay
+                        .get(day)
+                        ?.filter((l) => slot(l) === range)
+                        .map((l) => event(l, day))}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
+      </div>
+    );
   return (
-    <div className="calendar">
-      {Array.from({ length: count }, (_, i) => {
-        const day = new Date(start + i * 86400000).toISOString().slice(0, 10);
-        return (
-          <section
-            key={day}
-            style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
-            data-today={day === fmt.today}
-          >
-            <h3>
-              {fmt.date(day, {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-              })}
-            </h3>
-            {byDay.get(day)?.map((l) => (
-              <Button
-                variant="plain"
-                key={l.id}
-                className={"lesson " + l.state}
-                onClick={() => go("clases", l.id, day)}
-              >
-                <time>{fmt.time(l.startTime)}</time>
-                <strong>{l.groupNames || "Clase"}</strong>
-                <span>{label(l.state)}</span>
-              </Button>
-            ))}
-          </section>
-        );
-      })}
+    <div className="calendar month-grid">
+      {days.map((day, i) => (
+        <section
+          key={day}
+          style={i === 0 ? { gridColumnStart: offset + 1 } : undefined}
+          data-today={day === fmt.today}
+        >
+          <h3>{heading(day)}</h3>
+          {byDay.get(day)?.map((l) => event(l, day))}
+        </section>
+      ))}
     </div>
   );
 }

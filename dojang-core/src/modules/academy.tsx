@@ -12,14 +12,18 @@ function clock(minute: number) {
     .join(":");
 }
 import { Belt } from "../components/ui/belt";
-import { rankCode } from "../ranks";
+import {
+  NativeSelect,
+  NativeSelectOption,
+} from "@/components/ui/native-select";
+import { belts, rankCode, type RankCode } from "../ranks";
 import { ConfirmButton } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
-import { Plus, Search, ChevronRight } from "lucide-react";
-import { rpc } from "../client/client";
+import { Check, X, Plus, Search, ChevronRight } from "lucide-react";
+import { rpc, type Student } from "../client/client";
 import { useView, titles } from "../lib/navigation";
 import { full } from "../lib/format";
 import {
@@ -62,71 +66,173 @@ function GroupEnrollment({
 }) {
   const [text, setText] = useState("");
   const [term, setTerm] = useState("");
+  const { can } = useView();
+  const bulk = can("enrollment.createBulk");
+  const [rank, setRank] = useState<RankCode | "">("");
+  const [chosen, choose] = useState<Student[]>([]);
+  const [review, setReview] = useState(false);
   const action = useAction();
   useEffect(() => {
     const timer = setTimeout(() => setTerm(text.trim()), 200);
     return () => clearTimeout(timer);
   }, [text]);
-  const matches = usePages(["enroll", id, term], (cursor) =>
-    rpc.students.list({
-      search: term || undefined,
-      sortBy: "name",
-      excludeGroupId: id,
-      cursor,
-    }),
+  const matches = usePages(
+    ["enroll", id, term, rank],
+    (cursor) =>
+      rpc.students.list({
+        search: term || undefined,
+        sortBy: "name",
+        excludeGroupId: id,
+        rankId: rank || undefined,
+        cursor,
+      }),
+    !review,
   );
+  const count = chosen.length;
+  const limit = bulk ? 50 : 1;
+  function toggle(student: Student, selected: boolean) {
+    if (selected) {
+      choose(chosen.filter((s) => s.studentId !== student.studentId));
+      if (count === 1) setReview(false);
+    } else if (count < limit) choose([...chosen, student]);
+  }
+  async function enroll() {
+    if (!count || action.busy) return;
+    const ok = await action.run(
+      async () => {
+        if (count === 1)
+          await rpc.enrollment.create({
+            studentId: chosen[0]!.studentId,
+            groupId: id,
+          });
+        else
+          await rpc.enrollment.createBulk({
+            groupId: id,
+            studentIds: chosen.map((s) => s.studentId),
+          });
+      },
+      count === 1
+        ? "Alumno inscrito en " + name
+        : count + " alumnos inscritos en " + name,
+    );
+    if (ok) close();
+  }
   return (
-    <Modal title={"Inscribir · " + name} close={close} busy={action.busy}>
-      <Input
-        type="search"
-        aria-label="Buscar alumno"
-        placeholder="Nombre, apellido o código JDK"
-        maxLength={200}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      {term === text.trim() && (
-        <>
-          <State query={matches} shape="people" />
-          {matches.items.map((student) => (
-            <Row
-              key={student.studentId}
-              title={full(student)}
-              detail={student.studentId}
-              end={
-                <ConfirmButton
-                  title={"¿Inscribir a " + full(student) + " en " + name + "?"}
-                  description={student.studentId}
-                  action="Inscribir"
-                  disabled={action.busy}
-                  onConfirm={() => {
-                    void action
-                      .run(async () => {
-                        await rpc.enrollment.create({
-                          groupId: id,
-                          studentId: student.studentId,
-                        });
-                      }, "Alumno inscrito")
-                      .then((ok) => {
-                        if (ok) close();
-                      });
-                  }}
-                >
-                  Inscribir
-                </ConfirmButton>
+    <Modal
+      title={(review ? "Confirmar · " : "Inscribir · ") + name}
+      close={close}
+      busy={action.busy}
+      dirty={count > 0}
+    >
+      {review ? (
+        <p>
+          La inscripción en <strong>{name}</strong> no cambia los demás grupos.
+        </p>
+      ) : (
+        <div className="grid gap-2">
+          <Input
+            type="search"
+            aria-label="Buscar alumno"
+            placeholder="Nombre, apellido o código JDK"
+            maxLength={200}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          {can("ranks.get") && (
+            <NativeSelect
+              aria-label="Filtrar por grado"
+              value={rank}
+              onChange={(e) =>
+                setRank(e.target.value ? rankCode.parse(e.target.value) : "")
               }
-            />
-          ))}
-          {matches.data && !matches.items.length && (
-            <Empty>
-              {term
-                ? "No hay coincidencias disponibles."
-                : "No hay alumnos pendientes de inscripción."}
-            </Empty>
+            >
+              <NativeSelectOption value="">Todos los grados</NativeSelectOption>
+              {belts.map((b) => (
+                <NativeSelectOption key={b.code} value={b.code}>
+                  {b.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
           )}
-          <More {...matches.more} />
-        </>
+        </div>
       )}
+      <div
+        className="enrollment-list"
+        key={review ? "review" : term + ":" + rank}
+      >
+        {!review && <State query={matches} shape="people" />}
+        {(review ? chosen : matches.items).map((student) => {
+          const selected = chosen.some(
+            (s) => s.studentId === student.studentId,
+          );
+          return (
+            <Button
+              key={student.studentId}
+              type="button"
+              variant="plain"
+              className="line enrollment-choice"
+              aria-label={
+                (review ? "Quitar " : "") +
+                full(student) +
+                " · " +
+                student.studentId
+              }
+              aria-pressed={review ? undefined : selected}
+              disabled={action.busy || (!selected && count >= limit)}
+              onClick={() => toggle(student, selected)}
+            >
+              <Avatar name={full(student)} image={student.photoUrl} />
+              <span className="min-w-0 flex-1">
+                <strong>{full(student)}</strong>
+                <small className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <span>{student.studentId}</span>
+                  {student.rankName && <Belt name={student.rankName} />}
+                </small>
+                {student.groupNames && <small>{student.groupNames}</small>}
+              </span>
+              {review ? (
+                <X size={18} aria-hidden />
+              ) : (
+                <span className="enrollment-mark" aria-hidden>
+                  {selected && <Check size={15} />}
+                </span>
+              )}
+            </Button>
+          );
+        })}
+        {!review && matches.data && !matches.items.length && (
+          <Empty>
+            {term || rank
+              ? "No hay coincidencias disponibles."
+              : "No hay alumnos pendientes de inscripción."}
+          </Empty>
+        )}
+        {!review && <More {...matches.more} />}
+      </div>
+      <div className="form-actions">
+        {review ? (
+          <Button
+            variant="ghost"
+            disabled={action.busy}
+            onClick={() => setReview(false)}
+          >
+            Volver
+          </Button>
+        ) : (
+          <span className="mr-auto text-sm text-muted-foreground" role="status">
+            {count} de {limit}
+          </span>
+        )}
+        {review ? (
+          <Button busy={action.busy} onClick={() => void enroll()}>
+            Inscribir {count === 1 ? "1 alumno" : count + " alumnos"}
+          </Button>
+        ) : (
+          <Button disabled={!count} onClick={() => setReview(true)}>
+            Revisar selección
+          </Button>
+        )}
+      </div>
     </Modal>
   );
 }
