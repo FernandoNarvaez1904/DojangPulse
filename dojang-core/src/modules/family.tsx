@@ -1,3 +1,4 @@
+import StudentHistory from "./student-history";
 import { bloodType } from "../lib/blood-type";
 import { EditForm } from "../components/ui/form";
 import { Modal } from "../components/ui/common";
@@ -14,11 +15,6 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "../components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Award,
-  CalendarDays,
-  GraduationCap,
-  TrendingUp,
-  CalendarMinus,
   Clock,
   CircleCheck,
   CircleX,
@@ -41,93 +37,6 @@ const familyEmpty: Record<string, string> = {
   exam: "Aquí aparecerán tus evaluaciones.",
   insignias: "Aquí aparecerán las insignias que obtengas.",
 };
-const historyFilters = {
-  all: "Todo",
-  classes: "Clases",
-  absences: "Ausencias",
-  achievements: "Logros",
-};
-type HistoryFilter = keyof typeof historyFilters;
-const historyNames: Record<string, string> = {
-  earned: "Insignia obtenida",
-  promoted: "Ascenso",
-  passed: "Examen aprobado",
-  failed: "No aprobado",
-};
-function StudentHistory({ studentId }: { studentId: string }) {
-  const { fmt, school } = useView();
-  const [filter, setFilter] = useState<HistoryFilter>("all");
-  const events = usePages(
-    ["history", studentId, filter],
-    (cursor) => rpc.me.getHistory({ studentId, filter, sort: "desc", cursor }),
-    true,
-    30000,
-  );
-  const day = (at: number) => localDate(school.timezone, at);
-  return (
-    <>
-      <div className="activity-tabs">
-        {(Object.keys(historyFilters) as HistoryFilter[]).map((key) => (
-          <Button
-            key={key}
-            variant="ghost"
-            aria-pressed={filter === key}
-            onClick={() => setFilter(key)}
-          >
-            {historyFilters[key]}
-          </Button>
-        ))}
-      </div>
-      <State query={events} />
-      {events.isSuccess && !events.items.length && (
-        <Empty>No hay actividad en esta categoría.</Empty>
-      )}
-      {events.items.map((event, index) => {
-        const date = day(event.occurredAt);
-        const prev = events.items[index - 1];
-        const Icon = {
-          badge: Award,
-          class: CalendarDays,
-          promotion: TrendingUp,
-          exam: GraduationCap,
-          request: CalendarMinus,
-        }[event.kind];
-        return (
-          <div key={event.kind + event.eventKey}>
-            {(!prev ||
-              day(prev.occurredAt).slice(0, 7) !== date.slice(0, 7)) && (
-              <h2 className="activity-month">
-                {fmt.date(date, { month: "long", year: "numeric" })}
-              </h2>
-            )}
-            <div className="activity-entry" data-status={event.status}>
-              <div className="activity-icon">
-                <Icon size={19} />
-              </div>
-              <div className="min-w-0 flex-1 wrap-anywhere">
-                <strong>{event.title}</strong>
-                <p>
-                  {fmt.date(date)} · {fmt.time(event.occurredAt)}
-                </p>
-                {event.classTime !== null && (
-                  <p>
-                    Clase del {fmt.date(day(event.classTime))} ·{" "}
-                    {fmt.time(event.classTime)}
-                  </p>
-                )}
-                {event.reason && <p>{event.reason}</p>}
-              </div>
-              <strong className="activity-state">
-                {historyNames[event.status] ?? label(event.status)}
-              </strong>
-            </div>
-          </div>
-        );
-      })}
-      <More {...events.more} />
-    </>
-  );
-}
 function FamilyRecords(props: { studentId: string }) {
   const { page, fmt, school } = useView(),
     { studentId } = props;

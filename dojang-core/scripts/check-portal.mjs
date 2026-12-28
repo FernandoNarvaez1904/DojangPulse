@@ -1099,6 +1099,24 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .first()
     .waitFor();
   await shot(phone ? "history-absence-mobile" : "history-absence-wide");
+  await sql("UPDATE @user SET role='admin' WHERE id=?", id).run();
+  const record = await sql(
+    "SELECT student_id FROM @registration WHERE person_id=1",
+  ).first();
+  await page.goto(origin + "/portal?page=expediente&id=" + record.student_id);
+  await page.getByRole("tab", { name: "Historial" }).click();
+  await page.getByText("10 clases completadas").waitFor();
+  await page.locator(".activity-entry").getByText("Presente").first().waitFor();
+  await shot(phone ? "admin-history-mobile" : "admin-history-wide");
+  await click("Ausencias");
+  await page
+    .locator(".activity-entry")
+    .getByText("Ausente", { exact: true })
+    .first()
+    .waitFor();
+  await page.getByRole("tab", { name: "Perfil" }).click();
+  await page.getByRole("heading", { name: "Datos personales" }).waitFor();
+  await sql("UPDATE @user SET role='student' WHERE id=?", id).run();
   await sql("UPDATE @persons SET user_id=NULL WHERE user_id=?", id).run();
   await db
     .prepare(

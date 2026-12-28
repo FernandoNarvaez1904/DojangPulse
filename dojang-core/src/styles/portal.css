@@ -1599,6 +1599,27 @@ button.family-lesson:focus-visible {
   color: var(--muted-foreground);
   padding-inline: clamp(5px, 2vw, 16px);
 }
+.activity-tabs [role="tab"] {
+  min-height: 44px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.profile-history {
+  max-width: 900px;
+}
+.profile-history .activity-tabs {
+  margin-top: 16px;
+  border: 0;
+  flex-wrap: wrap;
+}
+.profile-history .activity-tabs button {
+  border: 0;
+  border-radius: 8px;
+}
+.profile-history .activity-tabs button[aria-pressed="true"] {
+  background: var(--accent);
+}
+.activity-tabs button[aria-selected="true"],
 .activity-tabs button[aria-pressed="true"] {
   color: var(--primary);
   border-bottom-color: currentColor;

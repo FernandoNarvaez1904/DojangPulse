@@ -1,3 +1,5 @@
+import StudentHistory from "./student-history";
+import { Tabs } from "../components/ui/tabs";
 import { bloodType } from "../lib/blood-type";
 import { StudentName } from "./student-name";
 
@@ -321,209 +323,230 @@ function Details(props: { studentId: string; close: () => void }) {
           )}
         </div>
       </header>
-      <div className="file-grid">
-        <div className="record-safety">
-          <section>
-            <h2>Emergencias</h2>
-            {medical.data && (
-              <>
-                <Row
-                  title="Nombre"
-                  detail={medical.data.emergencyName || "Sin datos"}
-                />
-                <Row
-                  title="Parentesco"
-                  detail={medical.data.emergencyRelationship || "Sin datos"}
-                />
-                <Row
-                  title="Teléfono"
-                  detail={
-                    medical.data.emergencyPhone ? (
-                      <a
-                        className="text-primary font-semibold"
-                        href={
-                          "tel:" +
-                          medical.data.emergencyPhone.replace(/[^+0-9]/g, "")
-                        }
-                      >
-                        {medical.data.emergencyPhone}
-                      </a>
-                    ) : (
-                      "Sin datos"
-                    )
-                  }
-                />
-                {can("medical.update") && (
-                  <Button variant="link" onClick={() => set("emergency")}>
-                    Editar contacto de emergencia
-                  </Button>
+      <Tabs.Root defaultValue="profile">
+        <Tabs.List aria-label="Expediente del alumno" className="activity-tabs">
+          <Tabs.Tab value="profile">Perfil</Tabs.Tab>
+          <Tabs.Tab value="history">Historial</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="profile">
+          <div className="file-grid">
+            <div className="record-safety">
+              <section>
+                <h2>Emergencias</h2>
+                {medical.data && (
+                  <>
+                    <Row
+                      title="Nombre"
+                      detail={medical.data.emergencyName || "Sin datos"}
+                    />
+                    <Row
+                      title="Parentesco"
+                      detail={medical.data.emergencyRelationship || "Sin datos"}
+                    />
+                    <Row
+                      title="Teléfono"
+                      detail={
+                        medical.data.emergencyPhone ? (
+                          <a
+                            className="text-primary font-semibold"
+                            href={
+                              "tel:" +
+                              medical.data.emergencyPhone.replace(
+                                /[^+0-9]/g,
+                                "",
+                              )
+                            }
+                          >
+                            {medical.data.emergencyPhone}
+                          </a>
+                        ) : (
+                          "Sin datos"
+                        )
+                      }
+                    />
+                    {can("medical.update") && (
+                      <Button variant="link" onClick={() => set("emergency")}>
+                        Editar contacto de emergencia
+                      </Button>
+                    )}
+                  </>
                 )}
-              </>
-            )}
-            {linkedContacts.some((g) => g.emergency) && (
-              <h3>Contactos vinculados</h3>
-            )}
-            {linkedContacts
-              .filter((g) => g.emergency)
-              .map((g) => (
-                <Row
-                  key={g.id}
-                  title={g.name}
-                  detail={g.relationship}
-                  end={
-                    g.phone ? (
-                      <a
-                        className="text-primary font-semibold"
-                        href={"tel:" + g.phone.replace(/[^+0-9]/g, "")}
-                      >
-                        {g.phone}
-                      </a>
-                    ) : (
-                      "Sin teléfono"
-                    )
-                  }
-                />
-              ))}
-          </section>
-          {can("medical.get") && (
-            <section>
-              <h2>Ficha médica</h2>
-              <State query={medical} shape="rows" count={4} />
-              {medical.data && (
-                <>
-                  <Row
-                    title="Tipo de sangre"
-                    detail={medical.data.bloodType ?? "Sin datos"}
-                  />
-                  <Row
-                    title="Alergias"
-                    detail={medical.data.allergies || "Sin datos"}
-                  />
-                  <Row
-                    title="Condiciones"
-                    detail={medical.data.conditions || "Sin datos"}
-                  />
-                  <Row
-                    title="Indicaciones"
-                    detail={medical.data.instructions || "Sin datos"}
-                  />
-                </>
-              )}
-              {can("medical.update") &&
-                !medical.error &&
-                !medical.isPending && (
-                  <Button variant="link" onClick={() => set("medical")}>
-                    Editar ficha médica
-                  </Button>
+                {linkedContacts.some((g) => g.emergency) && (
+                  <h3>Contactos vinculados</h3>
                 )}
-            </section>
-          )}
-        </div>
-        <div className="record-info">
-          <section>
-            <h2>Datos personales</h2>
-            <dl>
-              <div>
-                <dt>Nacimiento</dt>
-                <dd>{fmt.date(p.birthDate)}</dd>
-              </div>
-              <div>
-                <dt>Peso</dt>
-                <dd>{p.weight == null ? "—" : p.weight + " kg"}</dd>
-              </div>
-              <div>
-                <dt>Altura</dt>
-                <dd>{p.height == null ? "—" : p.height + " cm"}</dd>
-              </div>
-              {p.email && (
-                <div>
-                  <dt>Correo</dt>
-                  <dd>{p.email}</dd>
-                </div>
+                {linkedContacts
+                  .filter((g) => g.emergency)
+                  .map((g) => (
+                    <Row
+                      key={g.id}
+                      title={g.name}
+                      detail={g.relationship}
+                      end={
+                        g.phone ? (
+                          <a
+                            className="text-primary font-semibold"
+                            href={"tel:" + g.phone.replace(/[^+0-9]/g, "")}
+                          >
+                            {g.phone}
+                          </a>
+                        ) : (
+                          "Sin teléfono"
+                        )
+                      }
+                    />
+                  ))}
+              </section>
+              {can("medical.get") && (
+                <section>
+                  <h2>Ficha médica</h2>
+                  <State query={medical} shape="rows" count={4} />
+                  {medical.data && (
+                    <>
+                      <Row
+                        title="Tipo de sangre"
+                        detail={medical.data.bloodType ?? "Sin datos"}
+                      />
+                      <Row
+                        title="Alergias"
+                        detail={medical.data.allergies || "Sin datos"}
+                      />
+                      <Row
+                        title="Condiciones"
+                        detail={medical.data.conditions || "Sin datos"}
+                      />
+                      <Row
+                        title="Indicaciones"
+                        detail={medical.data.instructions || "Sin datos"}
+                      />
+                    </>
+                  )}
+                  {can("medical.update") &&
+                    !medical.error &&
+                    !medical.isPending && (
+                      <Button variant="link" onClick={() => set("medical")}>
+                        Editar ficha médica
+                      </Button>
+                    )}
+                </section>
               )}
-              {p.phone && (
-                <div>
-                  <dt>Teléfono</dt>
-                  <dd>{p.phone}</dd>
-                </div>
-              )}
-              {p.address && (
-                <div>
-                  <dt>Dirección</dt>
-                  <dd>{p.address}</dd>
-                </div>
-              )}
-            </dl>
-            {can("students.update") && (
-              <div className="record-edit">
-                <Button variant="link" onClick={() => set("edit")}>
-                  Editar datos
-                </Button>
-                <Button variant="link" onClick={() => set("photo")}>
-                  <Camera />
-                  Foto
-                </Button>
-              </div>
-            )}
-          </section>
-          <section>
-            <h2>Grupos y responsables</h2>
-            {can("enrollment.create") && can("groups.list") && (
-              <Row title="Inscribir en un grupo" onClick={() => set("group")} />
-            )}
-            {can("guardians.link") && can("contacts.list") && (
-              <Row
-                title="Vincular responsable"
-                onClick={() => set("guardian")}
-              />
-            )}
-            {linkedContacts.map((g) => (
-              <Row
-                key={g.id}
-                title={g.name}
-                detail={[g.relationship, g.phone].filter(Boolean).join(" · ")}
-                end={
-                  g.guardian &&
-                  can("accounts.invite") && (
-                    <Button
-                      variant="outline"
-                      onClick={() => set("invite:" + g.id)}
-                    >
-                      Invitar
+            </div>
+            <div className="record-info">
+              <section>
+                <h2>Datos personales</h2>
+                <dl>
+                  <div>
+                    <dt>Nacimiento</dt>
+                    <dd>{fmt.date(p.birthDate)}</dd>
+                  </div>
+                  <div>
+                    <dt>Peso</dt>
+                    <dd>{p.weight == null ? "—" : p.weight + " kg"}</dd>
+                  </div>
+                  <div>
+                    <dt>Altura</dt>
+                    <dd>{p.height == null ? "—" : p.height + " cm"}</dd>
+                  </div>
+                  {p.email && (
+                    <div>
+                      <dt>Correo</dt>
+                      <dd>{p.email}</dd>
+                    </div>
+                  )}
+                  {p.phone && (
+                    <div>
+                      <dt>Teléfono</dt>
+                      <dd>{p.phone}</dd>
+                    </div>
+                  )}
+                  {p.address && (
+                    <div>
+                      <dt>Dirección</dt>
+                      <dd>{p.address}</dd>
+                    </div>
+                  )}
+                </dl>
+                {can("students.update") && (
+                  <div className="record-edit">
+                    <Button variant="link" onClick={() => set("edit")}>
+                      Editar datos
                     </Button>
-                  )
-                }
-              />
-            ))}
-            {can("accounts.invite") && (
-              <Row
-                title="Invitar al estudiante"
-                onClick={() => set("invite")}
-              />
-            )}
-          </section>
-        </div>
-      </div>
-      {can("students.archive") && (
-        <ConfirmButton
-          title={<StudentName student={p} prefix="¿Archivar a " suffix="?" />}
-          action="Archivar"
-          busy={action.busy}
-          destructive
-          variant="outline"
-          disabled={!online}
-          onConfirm={async () => {
-            if (
-              await action.run(async () => {
-                await rpc.students.archive(input);
-              })
-            )
-              props.close();
-          }}
-        >
-          Archivar alumno
-        </ConfirmButton>
-      )}
+                    <Button variant="link" onClick={() => set("photo")}>
+                      <Camera />
+                      Foto
+                    </Button>
+                  </div>
+                )}
+              </section>
+              <section>
+                <h2>Grupos y responsables</h2>
+                {can("enrollment.create") && can("groups.list") && (
+                  <Row
+                    title="Inscribir en un grupo"
+                    onClick={() => set("group")}
+                  />
+                )}
+                {can("guardians.link") && can("contacts.list") && (
+                  <Row
+                    title="Vincular responsable"
+                    onClick={() => set("guardian")}
+                  />
+                )}
+                {linkedContacts.map((g) => (
+                  <Row
+                    key={g.id}
+                    title={g.name}
+                    detail={[g.relationship, g.phone]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    end={
+                      g.guardian &&
+                      can("accounts.invite") && (
+                        <Button
+                          variant="outline"
+                          onClick={() => set("invite:" + g.id)}
+                        >
+                          Invitar
+                        </Button>
+                      )
+                    }
+                  />
+                ))}
+                {can("accounts.invite") && (
+                  <Row
+                    title="Invitar al estudiante"
+                    onClick={() => set("invite")}
+                  />
+                )}
+              </section>
+            </div>
+          </div>
+          {can("students.archive") && (
+            <ConfirmButton
+              title={
+                <StudentName student={p} prefix="¿Archivar a " suffix="?" />
+              }
+              action="Archivar"
+              busy={action.busy}
+              destructive
+              variant="outline"
+              disabled={!online}
+              onConfirm={async () => {
+                if (
+                  await action.run(async () => {
+                    await rpc.students.archive(input);
+                  })
+                )
+                  props.close();
+              }}
+            >
+              Archivar alumno
+            </ConfirmButton>
+          )}
+        </Tabs.Panel>
+        <Tabs.Panel value="history" className="profile-history">
+          <StudentHistory studentId={props.studentId} />
+        </Tabs.Panel>
+      </Tabs.Root>
       {panel === "edit" && <StudentEditor profile={p} close={close} />}
       {panel === "emergency" && medical.data && can("medical.update") && (
         <EditForm
