@@ -1,5 +1,8 @@
 import { useState } from "react";
 import {
+  UserPlus,
+  Users,
+  ListChecks,
   Award,
   CalendarDays,
   GraduationCap,
@@ -22,7 +25,11 @@ const historyFilters = {
 type HistoryFilter = keyof typeof historyFilters;
 const historyNames: Record<string, string> = {
   earned: "Insignia obtenida",
-  promoted: "Ascenso",
+  promoted: "Cinta otorgada",
+  created: "Creado",
+  joined: "Inscripción",
+  left: "Retiro",
+  evaluated: "Evaluación",
   passed: "Examen aprobado",
   failed: "No aprobado",
 };
@@ -58,6 +65,9 @@ export default function StudentHistory({ studentId }: { studentId: string }) {
         const date = day(event.occurredAt);
         const prev = events.items[index - 1];
         const Icon = {
+          registration: UserPlus,
+          group: Users,
+          progress: ListChecks,
           badge: Award,
           class: CalendarDays,
           promotion: TrendingUp,
@@ -65,7 +75,15 @@ export default function StudentHistory({ studentId }: { studentId: string }) {
           request: CalendarMinus,
         }[event.kind];
         return (
-          <div key={event.kind + event.eventKey}>
+          <div
+            key={[
+              event.kind,
+              event.eventKey,
+              event.occurredAt,
+              event.status,
+              index,
+            ].join("-")}
+          >
             {(!prev ||
               day(prev.occurredAt).slice(0, 7) !== date.slice(0, 7)) && (
               <h2 className="activity-month">

@@ -477,7 +477,7 @@ main.workspace {
 }
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   text-align: center;
   font-size: 13px;
   color: var(--muted-foreground);
@@ -507,6 +507,15 @@ main.workspace {
 .mark-row {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
+}
+@media (max-width: 480px) {
+  .workspace .mark-buttons {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .counts .stats {
+    font-size: 11px;
+  }
 }
 .mark-buttons {
   gap: 6px;
@@ -1663,6 +1672,7 @@ button.family-lesson:focus-visible {
 .activity-entry {
   --accent: var(--primary);
 }
+.activity-entry[data-status="late"],
 .activity-entry[data-status="earned"] {
   --accent: #94530c;
 }

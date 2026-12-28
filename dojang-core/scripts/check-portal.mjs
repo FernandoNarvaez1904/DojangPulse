@@ -30,6 +30,7 @@ export async function seedPortal(db) {
     (hour, i) =>
       day.add({ days: i ? 1 : 0 }).with({ hour, minute: 0 }).epochMilliseconds,
   );
+  times[0] = Math.max(day.epochMilliseconds, Date.now() - 600000);
   const statements = [
     "INSERT INTO @persons(firstName,lastName,currentRank,birthDate) SELECT 'Lucía','López',id,'2012-02-29' FROM @ranks WHERE code='GUP_4'",
     "INSERT INTO @user(id,name,email,role) VALUES('operator','Admin','operator@example.test','admin')",
@@ -749,6 +750,11 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .analyze();
   await page.getByText("Juvenil avanzado", { exact: true }).first().click();
   await page.locator(".mark-buttons").first().waitFor();
+  await page
+    .locator(".mark-buttons")
+    .first()
+    .getByRole("button", { name: "Tarde", exact: true })
+    .waitFor();
   await shot(phone ? "roster-phone" : "roster-wide");
   const present = page
     .locator(".mark-buttons")
@@ -868,6 +874,14 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   assert.equal(await scheduleTable.locator("[data-slot=avatar]").count(), 0);
   assert.equal(await scheduleTable.locator("thead th").count(), 5);
   assert.equal(await scheduleTable.getByText("Generar clases").count(), 0);
+  await scheduleTable
+    .getByRole("button", { name: /Editar nombre del horario Juvenil/ })
+    .first()
+    .click();
+  const customName = phone ? "Horario lunes móvil" : "Horario lunes web";
+  await weekForm.getByLabel("Nombre del horario").fill(customName);
+  await click("Guardar");
+  await scheduleTable.getByText(customName, { exact: true }).waitFor();
   await page.getByLabel("Buscar horario").fill("no-such-group");
   await page.getByText("No se encontraron resultados.").waitFor();
   await page.getByLabel("Buscar horario").fill("Juvenil");
@@ -883,6 +897,14 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .first()
     .waitFor();
   assert.equal(await tableGroups.locator("[data-slot=avatar]").count(), 0);
+  await tableGroups.getByRole("button", { name: "Juvenil avanzado" }).click();
+  await click("Editar nombre del grupo");
+  await weekForm.getByLabel("Nombre", { exact: true }).fill("Juvenil temporal");
+  await click("Guardar");
+  await tableGroups.getByRole("button", { name: "Juvenil temporal" }).click();
+  await click("Editar nombre del grupo");
+  await weekForm.getByLabel("Nombre", { exact: true }).fill("Juvenil avanzado");
+  await click("Guardar");
   await tableGroups.getByRole("button", { name: "Juvenil avanzado" }).click();
   await page
     .getByRole("dialog")

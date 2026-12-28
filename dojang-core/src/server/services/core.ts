@@ -105,6 +105,7 @@ export const schoolInput = z.strictObject({
   }),
   locale: name,
   adultAge: z.number().int().min(1).max(100),
+  lateMinutes: z.number().int().min(0).max(180).default(5),
   correctionHours: z.number().int().min(0).max(720),
   address: name,
   phone: name,

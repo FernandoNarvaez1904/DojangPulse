@@ -1,0 +1,1 @@
+ALTER TABLE `dojang-core_schedule` ADD `name` text;

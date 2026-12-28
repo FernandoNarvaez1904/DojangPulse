@@ -52,6 +52,7 @@ export const statusNames: Record<string, string> = {
   active: "En curso",
   cancelled: "Cancelada",
   present: "Presente",
+  late: "Tarde",
   absent: "Ausente",
   excused: "Justificada",
   pending: "Pendiente",

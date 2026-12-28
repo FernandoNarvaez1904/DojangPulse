@@ -153,10 +153,13 @@ test("School lifecycle and permission boundaries", async (t) => {
     locale: "es-NI",
     adultAge: 18,
     correctionHours: 12,
+    lateMinutes: 5,
     address: "School",
     phone: "123",
   };
   await admin.settings.initialize({ config: { ...config, name: "Initial" } });
+  await admin.settings.update({ config: { ...config, lateMinutes: 0 } });
+  assert.equal((await admin.settings.get({})).lateMinutes, 0);
   await admin.settings.update({ config });
   assert.deepEqual(await admin.settings.get({}), config);
   const profile = {
@@ -677,6 +680,25 @@ test("School lifecycle and permission boundaries", async (t) => {
     (await admin.schedules.get({ id: multi.id })).weekdays,
     [1, 3, 5],
   );
+  const rename = { id: multi.id, previousName: null, name: "Tarde especial" };
+  await assert.rejects(student.schedules.update(rename));
+  await admin.schedules.update(rename);
+  await assert.rejects(admin.schedules.update({ ...rename, name: "Stale" }));
+  assert.equal(
+    (await sql("SELECT name FROM @schedule WHERE public_id=?", multi.id))
+      .results[0].name,
+    rename.name,
+  );
+  assert.equal(
+    (await admin.schedules.list({ search: "especial" })).items[0].name,
+    rename.name,
+  );
+  await admin.schedules.update({
+    id: multi.id,
+    previousName: rename.name,
+    name: null,
+  });
+  assert.equal((await admin.schedules.get({ id: multi.id })).name, null);
   const summary = (await admin.groups.list({})).items.find(
     (g) => g.id === group.id,
   );
@@ -750,6 +772,73 @@ test("School lifecycle and permission boundaries", async (t) => {
     "INSERT INTO @personGroup(personId,groupId) SELECT id,(SELECT id FROM @groups WHERE public_id=?) FROM @persons WHERE firstName='Bulk'",
     group.id,
   );
+  {
+    const key = "ae".repeat(16);
+    const start = Date.now() - 600000;
+    await sql(
+      "INSERT INTO @classSession(public_id,start_time,end_time,state) VALUES(?,?,?,'active')",
+      key,
+      start,
+      start + 3600000,
+    );
+    await sql(
+      "INSERT INTO @class_roster(session_id,person_id) SELECT s.id,r.person_id FROM @classSession s,@registration r WHERE s.public_id=? AND r.student_id=?",
+      key,
+      studentId,
+    );
+    const lateScan = {
+      classId: key,
+      studentId,
+      method: "barcode",
+      idempotencyKey: "late-scan",
+    };
+    assert.equal(
+      (await admin.attendance.scanStudentId(lateScan)).status,
+      "late",
+    );
+    assert.equal(
+      (await admin.attendance.getRoster({ classId: key })).items[0].status,
+      "late",
+    );
+    assert.equal(
+      (await admin.attendance.getSummary({ classId: key })).items[0].status,
+      "late",
+    );
+    await admin.settings.update({ config: { ...config, lateMinutes: 15 } });
+    assert.equal(
+      (await admin.attendance.scanStudentId(lateScan)).status,
+      "late",
+    );
+    await admin.settings.update({ config });
+    await admin.attendance.correct({
+      classId: key,
+      studentId,
+      status: "present",
+      revision: 1,
+      reason: "Test",
+    });
+    assert.equal(
+      (await admin.attendance.getRoster({ classId: key })).items[0].status,
+      "present",
+    );
+    await admin.attendance.correct({
+      classId: key,
+      studentId,
+      status: "late",
+      revision: 2,
+      reason: "Test",
+    });
+    await sql(
+      "UPDATE @classSession SET end_time=? WHERE public_id=?",
+      Date.now() + 300000,
+      key,
+    );
+    await assert.rejects(admin.attendance.scanStudentId(lateScan));
+    await admin.attendance.finalize({
+      classId: key,
+      markRemainingAbsent: false,
+    });
+  }
   const preview = await admin.attendance.getRoster({ classId: bulkClass });
   assert.equal(preview.items.length, 50);
   assert.ok(preview.items.every((r) => r.status === null));
@@ -802,6 +891,71 @@ test("School lifecycle and permission boundaries", async (t) => {
     roster.length,
   );
   assert.equal((await sql("PRAGMA foreign_key_check")).results.length, 0);
+  {
+    const start = Date.UTC(2020, 0, 1, 12),
+      end = start + 3600000;
+    const tick = (scheduledTime) =>
+      scheduler.scheduled(
+        { scheduledTime },
+        { DB: client, JOBS: { send: async () => {} } },
+      );
+    const key = "cd".repeat(16);
+    await sql(
+      "INSERT INTO @classSession(public_id,start_time,end_time,state) VALUES(?,?,?,'scheduled')",
+      key,
+      start,
+      end,
+    );
+    await sql(
+      "INSERT INTO @classSessionGroup(session_id,group_id) SELECT s.id,g.id FROM @classSession s,@groups g WHERE s.public_id=? AND g.public_id=?",
+      key,
+      group.id,
+    );
+    const state = async () =>
+      (await sql("SELECT state FROM @classSession WHERE public_id=?", key))
+        .results[0].state;
+    await sql(
+      "INSERT INTO @absence_request(session_id,person_id,reason,requested_by,requested_at) SELECT s.id,r.person_id,'Travel','student',? FROM @classSession s,@registration r WHERE s.public_id=? AND r.student_id=?",
+      start - 1,
+      key,
+      studentId,
+    );
+    await tick(start - 360000);
+    assert.equal(await state(), "scheduled");
+    await tick(start - 300000);
+    assert.equal(await state(), "active");
+    await tick(start);
+    assert.equal(await state(), "active");
+    await sql(
+      "INSERT INTO @attendance(session_id,person_id,status,recorded_by) SELECT cr.session_id,cr.person_id,'present','admin' FROM @class_roster cr JOIN @classSession s ON s.id=cr.session_id JOIN @registration r ON r.person_id=cr.person_id WHERE s.public_id=? AND r.student_id<>? LIMIT 1",
+      key,
+      studentId,
+    );
+    await tick(end);
+    await tick(end);
+    assert.equal(await state(), "completed");
+    const counts = async () =>
+      (
+        await sql(
+          "SELECT status,count(*) n FROM @attendance a JOIN @classSession s ON s.id=a.session_id WHERE s.public_id=? GROUP BY status ORDER BY status",
+          key,
+        )
+      ).results;
+    assert.deepEqual(await counts(), [
+      { status: "absent", n: 48 },
+      { status: "present", n: 1 },
+    ]);
+    await admin.attendance.reviewAbsence({
+      classId: key,
+      studentId,
+      approve: true,
+    });
+    assert.deepEqual(await counts(), [
+      { status: "absent", n: 48 },
+      { status: "excused", n: 1 },
+      { status: "present", n: 1 },
+    ]);
+  }
   await management({
     admin,
 

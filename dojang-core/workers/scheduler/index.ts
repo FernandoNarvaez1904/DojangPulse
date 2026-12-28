@@ -1,3 +1,4 @@
+import { advanceClasses } from "./classes";
 import { Temporal } from "@js-temporal/polyfill";
 import type {
   D1Database,
@@ -13,6 +14,7 @@ export default {
   ) {
     const c = background(env.DB),
       now = event.scheduledTime;
+    await advanceClasses(c, now);
     await stmt(c, "DELETE FROM @rate_limit WHERE expires<?", now).run();
     const hour = Math.floor(now / 3600000);
     await stmt(

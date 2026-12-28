@@ -130,6 +130,7 @@ export const allowedRoles = {
   "schedules.get": [],
   "schedules.list": [],
   "schedules.restore": [],
+  "schedules.update": [],
   "settings.get": [],
   "settings.initialize": [],
   "settings.update": [],

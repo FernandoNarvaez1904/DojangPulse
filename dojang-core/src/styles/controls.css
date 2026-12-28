@@ -294,7 +294,7 @@
 .workspace [data-slot="table-container"]:has(.report-table) {
   margin-top: 18px;
 }
-.report-table td:nth-child(n + 2):nth-child(-n + 4) span {
+.report-table td:nth-child(n + 2):nth-child(-n + 5) span {
   display: none;
 }
 .report-table td:last-child {
@@ -332,13 +332,13 @@
     text-align: left;
   }
   .workspace .report-table tbody tr {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
   .report-table td:first-child,
   .report-table td:last-child {
     grid-column: 1/-1;
   }
-  .report-table td:nth-child(n + 2):nth-child(-n + 4) span {
+  .report-table td:nth-child(n + 2):nth-child(-n + 5) span {
     display: block;
     color: var(--muted-foreground);
     font-size: 12px;
@@ -377,6 +377,9 @@
   color: var(--success-foreground);
 }
 .workspace .counts .stats > div:nth-child(2) b {
+  color: #94530c;
+}
+.workspace .counts .stats > div:nth-child(3) b {
   color: var(--destructive);
 }
 .workspace .mark-buttons button {

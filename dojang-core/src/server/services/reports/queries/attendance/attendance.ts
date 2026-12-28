@@ -15,7 +15,7 @@ export async function reportsAttendance(
   const sort = order(i.sort);
   return rows(
     c,
-    `SELECT r.student_id,p.firstName,p.lastName,count(*) total,sum(a.status='present') present,sum(a.status='absent') absent,sum(a.status='excused') excused,
+    `SELECT r.student_id,p.firstName,p.lastName,count(*) total,sum(a.status='present' AND a.late=0) present,sum(a.late) late,sum(a.status='absent') absent,sum(a.status='excused') excused,
 round(100.0*sum(a.status='present')/nullif(sum(a.status<>'excused'),0),2) attendancePercent
 FROM @attendance a JOIN @classSession s ON s.id=a.session_id JOIN @persons p ON p.id=a.person_id JOIN @registration r ON r.person_id=p.id
 WHERE s.state='completed' AND s.start_time>=? AND s.start_time<? AND (? IS NULL OR r.student_id=?)

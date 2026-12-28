@@ -5,6 +5,7 @@ import {
   z,
   ulid,
   amount,
+  name,
   stmt,
   guard,
   write,
@@ -15,6 +16,7 @@ const day = z.number().int().min(1).max(7);
 export const schedulesCreateInput = z
   .strictObject({
     groupId: publicId,
+    name: name.optional(),
     weekday: day.optional(),
     weekdays: z
       .array(day)
@@ -48,7 +50,7 @@ export async function schedulesCreate(
     ),
     stmt(
       c,
-      "INSERT INTO @schedule(public_id,group_id,weekday,weekday_mask,start_minute,duration_minutes,timezone,starts_on,ends_on) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id,public_id",
+      "INSERT INTO @schedule(public_id,group_id,weekday,weekday_mask,start_minute,duration_minutes,timezone,starts_on,ends_on,name) VALUES(?,?,?,?,?,?,?,?,?,?) RETURNING id,public_id",
       key,
       i.groupId,
       Math.min(...days),
@@ -58,6 +60,7 @@ export async function schedulesCreate(
       s.timezone,
       i.start,
       i.end ?? null,
+      i.name ?? null,
     ),
   ]);
 }

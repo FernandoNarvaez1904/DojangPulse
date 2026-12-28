@@ -1,4 +1,4 @@
-import { expectedStudents } from "../../../roster";
+import { freezeRoster } from "../../../roster";
 import { publicId } from "../../../identity";
 import {
   type Context,
@@ -24,19 +24,6 @@ export async function classesStart(
       Number(s.id),
     ),
     guard(c),
-    stmt(
-      c,
-      `INSERT INTO @class_roster(session_id,person_id)
-${expectedStudents}`,
-      Number(s.id),
-    ),
-    stmt(
-      c,
-      `INSERT INTO @attendance(session_id,person_id,status,recorded_by)
- SELECT q.session_id,q.person_id,q.decision,q.reviewed_by FROM @absence_request q
- JOIN @class_roster cr USING(session_id,person_id)
- WHERE q.session_id=? AND q.decision IS NOT NULL`,
-      Number(s.id),
-    ),
+    ...freezeRoster(c, Number(s.id)),
   ]);
 }

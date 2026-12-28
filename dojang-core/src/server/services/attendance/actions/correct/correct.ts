@@ -6,7 +6,7 @@ export const attendanceCorrectInput = z.strictObject({
   reason: name,
   revision: amount,
   studentId: student,
-  status: z.enum(["present", "absent", "excused"]),
+  status: z.enum(["present", "late", "absent", "excused"]),
 });
 export async function attendanceCorrect(
   c: Context,

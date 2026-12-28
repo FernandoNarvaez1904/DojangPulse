@@ -17,8 +17,8 @@ import { useView } from "../lib/navigation";
 import { full, label, localDate } from "../lib/format";
 const Scanner = lazy(() => import("./scanner"));
 type RosterProps = { lesson: Lesson; scan?: boolean };
-type Status = "present" | "absent" | "excused";
-const marks: Status[] = ["present", "absent", "excused"];
+type Status = "present" | "late" | "absent" | "excused";
+const marks: Status[] = ["present", "late", "absent", "excused"];
 const eventSchema = z.object({
   revision: z.number(),
   state: z.string(),
@@ -98,7 +98,19 @@ export function Roster(props: RosterProps) {
     [pending, filter] = useState(false);
   const rows = roster.data?.items ?? [],
     left = rows.filter((r) => !r.status);
-  const active = lesson.state === "active",
+  const [now, setNow] = useState(Date.now);
+  const cutoff = lesson.endTime - 300000;
+  useEffect(() => {
+    if (lesson.state !== "active") return;
+    setNow(Date.now());
+    const timer = setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, cutoff - Date.now() + 1),
+    );
+    return () => clearTimeout(timer);
+  }, [cutoff, lesson.state]);
+  const closed = lesson.state === "active" && now >= cutoff;
+  const active = lesson.state === "active" && !closed,
     ready = !!roster.data && online && connected && active && !roster.error;
   const complete = rows.length > 0 && !left.length;
   const close = () => {
@@ -136,6 +148,8 @@ export function Roster(props: RosterProps) {
         });
         if (result.result === "already_recorded")
           message = "Este carné ya tiene un registro en la lista.";
+        else if (result.status === "late")
+          message = "Asistencia registrada · Tarde";
       },
       () => message,
     );
@@ -218,7 +232,7 @@ export function Roster(props: RosterProps) {
   const counters = (
     <div className="counts">
       <div className="spread">
-        <h2>Lista</h2>
+        <h2>{closed ? "Lista cerrada" : "Lista"}</h2>
         <span>
           {rows.length - left.length} de {rows.length}{" "}
           <span className="muted">
@@ -236,7 +250,7 @@ export function Roster(props: RosterProps) {
         {marks.map((s, i) => (
           <div key={s}>
             <b>{rows.filter((r) => r.status === s).length}</b>
-            {["Presentes", "Ausentes", "Justificadas"][i]}
+            {["Presentes", "Tardes", "Ausentes", "Justificadas"][i]}
           </div>
         ))}
       </div>
@@ -319,7 +333,7 @@ export function Roster(props: RosterProps) {
                       disabled={
                         !ready ||
                         action.busy ||
-                        (!!r.pendingAbsence && s !== "present")
+                        (!!r.pendingAbsence && s !== "present" && s !== "late")
                       }
                       onClick={() => void checkIn(r.studentId, s)}
                     >
@@ -394,7 +408,7 @@ export function Roster(props: RosterProps) {
                 disabled={
                   !ready ||
                   action.busy ||
-                  (!!selected.pendingAbsence && s !== "present")
+                  (!!selected.pendingAbsence && s !== "present" && s !== "late")
                 }
                 onClick={async () => {
                   if (await checkIn(selected.studentId, s)) close();

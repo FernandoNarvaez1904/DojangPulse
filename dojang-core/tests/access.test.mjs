@@ -63,7 +63,7 @@ test("Every v1 school procedure rejects a missing session and enforces role or M
     ),
     { context: { headers: new Headers() } },
   );
-  assert.equal(contracts.size, 130);
+  assert.equal(contracts.size, 131);
   assert.ok(
     [...contracts.keys()].every(
       (op) =>

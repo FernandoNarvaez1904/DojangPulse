@@ -52,6 +52,13 @@ export default function AttendanceChart({ rows }: Props) {
           />
           <Bar
             stackId="total"
+            name="Tardes"
+            dataKey="late"
+            fill="#ad6c0a"
+            isAnimationActive={false}
+          />
+          <Bar
+            stackId="total"
             name="Ausentes"
             dataKey="absent"
             fill="var(--chart-2)"

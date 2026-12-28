@@ -1,0 +1,1 @@
+ALTER TABLE `dojang-core_attendance` ADD `late` integer DEFAULT 0 NOT NULL;

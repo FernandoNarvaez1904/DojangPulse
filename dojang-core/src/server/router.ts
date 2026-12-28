@@ -1,4 +1,8 @@
 import {
+  schedulesUpdate,
+  schedulesUpdateInput,
+} from "./services/schedules/actions/update/update";
+import {
   meGetHistory,
   meGetHistoryInput,
 } from "./services/me/queries/get-history/get-history";
@@ -914,6 +918,12 @@ export function createRouter(
       get: bind("contacts.get", contactsGetInput, contactsGet, dto.contact),
     },
     schedules: {
+      update: bind(
+        "schedules.update",
+        schedulesUpdateInput,
+        schedulesUpdate,
+        dto.ack,
+      ),
       archive: bind(
         "schedules.archive",
         schedulesArchiveInput,

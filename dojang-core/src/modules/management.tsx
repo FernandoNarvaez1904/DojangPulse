@@ -390,6 +390,7 @@ function Reports() {
               {[
                 "Alumno",
                 "Presentes",
+                "Tardes",
                 "Ausentes",
                 "Justificadas",
                 "Asistencia",
@@ -411,6 +412,10 @@ function Reports() {
                 <TableCell>
                   {r.present}
                   <span> presentes</span>
+                </TableCell>
+                <TableCell>
+                  {r.late}
+                  <span> tardes</span>
                 </TableCell>
                 <TableCell>
                   {r.absent}
@@ -486,6 +491,13 @@ function Settings() {
       type: "number",
       max: 720,
     },
+    {
+      name: "lateMinutes",
+      label: "Tolerancia después del inicio (minutos)",
+      type: "number",
+      min: 0,
+      max: 180,
+    },
   ];
   const values = fields.map((f) => ({
     ...f,
@@ -522,6 +534,7 @@ function Settings() {
                 locale: v.locale!,
                 adultAge: Number(v.adultAge),
                 correctionHours: Number(v.correctionHours),
+                lateMinutes: Number(v.lateMinutes),
               },
             })
           }

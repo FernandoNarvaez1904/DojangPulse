@@ -237,13 +237,35 @@ function GroupEnrollment({
     </Modal>
   );
 }
-function GroupRoster(props: { id: string; name: string; close: () => void }) {
+function GroupRoster(props: {
+  id: string;
+  name: string;
+  revision: number;
+  close: () => void;
+}) {
   const { can, go } = useView();
   const roster = usePages(["group", props.id], (cursor) =>
     rpc.groups.getRoster({ groupId: props.id, cursor }),
   );
+  const [edit, setEdit] = useState(false);
   const [add, start] = useState(false);
   const action = useAction();
+  if (edit)
+    return (
+      <EditForm
+        title="Editar nombre del grupo"
+        fields={[{ ...name, initial: props.name }]}
+        close={() => setEdit(false)}
+        submit={async (v) => {
+          await rpc.groups.update({
+            id: props.id,
+            revision: props.revision,
+            name: v.name!,
+          });
+          props.close();
+        }}
+      />
+    );
   if (add && can("students.list"))
     return (
       <GroupEnrollment
@@ -269,6 +291,11 @@ function GroupRoster(props: { id: string; name: string; close: () => void }) {
   return (
     <Modal title={props.name} close={props.close}>
       <State query={roster} shape="people" />
+      {can("groups.update") && (
+        <Button variant="outline" onClick={() => setEdit(true)}>
+          Editar nombre del grupo
+        </Button>
+      )}
       {can("enrollment.create") && (
         <Button variant="default" onClick={() => start(true)}>
           Inscribir alumno
@@ -386,7 +413,16 @@ function Requirements(props: { id: string; name: string; close: () => void }) {
 export default function Academy() {
   const { page, can, fmt } = useView();
   const [modal, set] = useState(""),
-    [selected, select] = useState({ id: "", name: "" });
+    [selected, select] = useState<{
+      id: string;
+      name: string;
+      revision?: number;
+    }>({ id: "", name: "" });
+  const [editingSchedule, editSchedule] = useState<{
+    id: string;
+    name: string | null;
+    groupName?: string | null;
+  }>();
   const close = () => set("");
   const [lookup, setLookup] = useState({ page, text: "" });
   const [debounced, commitLookup] = useState(lookup);
@@ -487,7 +523,9 @@ export default function Academy() {
                   }
                   placeholder={
                     page !== "familia"
-                      ? "Nombre del grupo"
+                      ? page === "turnos"
+                        ? "Nombre del horario o grupo"
+                        : "Nombre del grupo"
                       : "Nombre, teléfono o correo"
                   }
                   value={lookup.page === page ? lookup.text : ""}
@@ -659,11 +697,13 @@ export default function Academy() {
         <Table className="schedule-list" aria-label="Horarios">
           <TableHeader>
             <TableRow>
-              {["Grupo", "Días", "Hora", "Duración", "Vigencia"].map((h) => (
-                <TableHead key={h} scope="col">
-                  {h}
-                </TableHead>
-              ))}
+              {["Horario y grupo", "Días", "Hora", "Duración", "Vigencia"].map(
+                (h) => (
+                  <TableHead key={h} scope="col">
+                    {h}
+                  </TableHead>
+                ),
+              )}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -671,7 +711,24 @@ export default function Academy() {
               <TableRow key={r.id}>
                 <TableCell>
                   <div className="table-person">
-                    <span>{r.groupName || "Grupo"}</span>
+                    <div className="min-w-0 wrap-anywhere">
+                      <strong>{r.name || r.groupName || "Horario"}</strong>
+                      {r.name && r.groupName && (
+                        <small className="block">{r.groupName}</small>
+                      )}
+                      {can("schedules.update") && (
+                        <Button
+                          variant="link"
+                          aria-label={
+                            "Editar nombre del horario " +
+                            (r.name || r.groupName || "")
+                          }
+                          onClick={() => editSchedule(r)}
+                        >
+                          Editar nombre
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell>
@@ -706,7 +763,31 @@ export default function Academy() {
           <More {...query.more} />
         </>
       )}
-      {modal === "roster" && <GroupRoster {...selected} close={close} />}
+      {modal === "roster" && selected.revision !== undefined && (
+        <GroupRoster {...selected} revision={selected.revision} close={close} />
+      )}
+      {editingSchedule && (
+        <EditForm
+          title="Editar nombre del horario"
+          fields={[
+            {
+              name: "name",
+              label: "Nombre del horario",
+              initial: editingSchedule.name ?? "",
+              optional: true,
+              placeholder: editingSchedule.groupName || "Nombre del grupo",
+            },
+          ]}
+          close={() => editSchedule(undefined)}
+          submit={(v) =>
+            rpc.schedules.update({
+              id: editingSchedule.id,
+              previousName: editingSchedule.name,
+              name: v.name?.trim() || null,
+            })
+          }
+        />
+      )}
       {modal === "requirements" && <Requirements {...selected} close={close} />}
       {modal === "grupos" && (
         <EditForm
@@ -746,6 +827,12 @@ export default function Academy() {
               options: groups.items.map((g) => [g.id, g.name]),
             },
             {
+              name: "name",
+              label: "Nombre del horario",
+              optional: true,
+              placeholder: "Usar el nombre del grupo",
+            },
+            {
               name: "weekdays",
               label: "Días de la semana",
               multiple: true,
@@ -771,6 +858,7 @@ export default function Academy() {
           submit={(v) =>
             rpc.schedules.create({
               groupId: v.group!,
+              name: v.name?.trim() || undefined,
               weekdays: v.weekdays!.split(",").map(Number),
               minute:
                 Number(v.time!.slice(0, 2)) * 60 + Number(v.time!.slice(3)),

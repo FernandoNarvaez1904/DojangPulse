@@ -7,7 +7,7 @@ export const attendanceRecordBulkInput = z.strictObject({
     .array(
       z.strictObject({
         studentId: student,
-        status: z.enum(["present", "absent", "excused"]),
+        status: z.enum(["present", "late", "absent", "excused"]),
       }),
     )
     .min(1)

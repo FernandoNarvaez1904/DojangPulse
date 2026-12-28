@@ -210,6 +210,18 @@ export async function management({
       markRemainingAbsent: false,
     });
   }
+  const timeline = (await admin.me.getHistory({ studentId, limit: 100 })).items;
+  for (const kind of [
+    "registration",
+    "group",
+    "class",
+    "progress",
+    "promotion",
+  ])
+    assert.ok(
+      timeline.some((event) => event.kind === kind),
+      kind,
+    );
   const blank = await admin.medical.get({ studentId });
   assert.equal(blank.bloodType, null);
   const own = {

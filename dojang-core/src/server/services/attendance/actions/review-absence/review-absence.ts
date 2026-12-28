@@ -36,7 +36,7 @@ export async function attendanceReviewAbsence(
       `INSERT INTO @attendance(session_id,person_id,status,recorded_by)
  SELECT s.id,q.person_id,q.decision,q.reviewed_by FROM @absence_request q
  JOIN @classSession s ON s.id=q.session_id JOIN @registration r ON r.person_id=q.person_id
- WHERE s.public_id=? AND r.student_id=? AND s.state='active'`,
+ WHERE s.public_id=? AND r.student_id=? AND s.state IN ('active','completed')`,
       i.classId,
       i.studentId,
     ),

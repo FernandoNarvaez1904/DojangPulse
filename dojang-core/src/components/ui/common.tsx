@@ -87,7 +87,7 @@ export function Status({ value }: { value: string }) {
       ? "success"
       : value === "absent" || value === "cancelled"
         ? "destructive"
-        : value === "scheduled" || value === "excused"
+        : value === "late" || value === "scheduled" || value === "excused"
           ? "secondary"
           : "muted";
   return <Badge variant={tone}>{label(value)}</Badge>;

@@ -104,7 +104,16 @@ export const session = created.extend({
     reason: optionalText,
   });
 export const activity = z.object({
-  kind: z.enum(["class", "request", "badge", "promotion", "exam"]),
+  kind: z.enum([
+    "class",
+    "request",
+    "badge",
+    "promotion",
+    "exam",
+    "registration",
+    "group",
+    "progress",
+  ]),
   eventKey: publicId,
   occurredAt: num,
   status: text,
@@ -136,6 +145,7 @@ const dates = { startsOn: text, endsOn: optionalText },
     archivedAt: nullableNumber,
   });
 export const schedule = timing.extend({
+    name: optionalText,
     groupName: optionalText.optional(),
     id: publicId,
     groupId: publicId,
@@ -269,6 +279,7 @@ export const invitation = created.extend({
 export const attendanceReport = studentName.extend({
   total: num,
   present: num,
+  late: num,
   absent: num,
   excused: num,
   attendancePercent: z.number().nullable(),

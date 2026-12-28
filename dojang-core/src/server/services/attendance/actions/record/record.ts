@@ -4,7 +4,7 @@ import { record } from "../../../checkin";
 export const attendanceRecordInput = z.strictObject({
   classId: publicId,
   studentId: student,
-  status: z.enum(["present", "absent", "excused"]),
+  status: z.enum(["present", "late", "absent", "excused"]),
 });
 export async function attendanceRecord(
   c: Context,
