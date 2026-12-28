@@ -30,6 +30,7 @@ export type Field = {
   optional?: boolean;
   showFor?: { name: string; values: string[] };
   initial?: string;
+  onSelect?: (value: string) => void;
   source?: QueryState;
   options?: [string, string][];
   multiple?: boolean;
@@ -152,7 +153,9 @@ export function EditForm(props: FormProps) {
             );
             const errorId = formId + "-" + f.name;
             const input = {
-              ...register(f.name),
+              ...register(f.name, {
+                onChange: (event) => f.onSelect?.(event.target.value),
+              }),
               required: !f.optional || !!f.showFor,
               "aria-describedby": errors[f.name] ? errorId : undefined,
 

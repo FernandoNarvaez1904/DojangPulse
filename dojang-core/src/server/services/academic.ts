@@ -79,7 +79,13 @@ FROM @persons p WHERE p.id=?`,
             : row.unit === "months"
               ? since.until(today, { largestUnit: "month" }).months
               : Number(row.level);
-    return { ...row, value, met: value >= Number(row.levelNeeded) };
+    return {
+      ...row,
+      public_id: row.public_id,
+      unit: row.unit,
+      value,
+      met: value >= Number(row.levelNeeded),
+    };
   });
   return {
     from: data.currentRank,

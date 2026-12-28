@@ -1,3 +1,4 @@
+import { isPoomsae, levels, PoomsaeGuide } from "./poomsae";
 import { StudentName } from "./student-name";
 import { Loading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
@@ -508,6 +509,9 @@ function Evaluation(props: {
       input: { studentId: props.studentId, to: props.to },
     }),
   );
+  const [technique, setTechnique] = useState("");
+  const selected = q.data?.requirements.find((r) => r.id === technique);
+  const form = selected && isPoomsae(selected);
   return (
     <EditForm
       title="Evaluar técnica"
@@ -516,6 +520,7 @@ function Evaluation(props: {
         {
           name: "requirementId",
           label: "Técnica",
+          onSelect: setTechnique,
           source: q,
           options:
             q.data?.requirements
@@ -525,7 +530,13 @@ function Evaluation(props: {
               )
               .map((r) => [r.id, r.name]) ?? [],
         },
-        { name: "level", label: "Nivel o repeticiones", type: "number" },
+        form
+          ? {
+              name: "level",
+              label: "Nivel (mínimo " + selected.levelNeeded + ")",
+              options: levels.map(([name], i) => [String(i), i + " · " + name]),
+            }
+          : { name: "level", label: "Nivel o repeticiones", type: "number" },
       ]}
       submit={(v) =>
         rpc.progress.recordEvaluation({
@@ -534,6 +545,8 @@ function Evaluation(props: {
           level: Number(v.level),
         })
       }
-    ></EditForm>
+    >
+      {form && <PoomsaeGuide />}
+    </EditForm>
   );
 }

@@ -196,7 +196,9 @@ export const rank = group.extend({
     unit: text,
   }),
   evaluation = z.object({ level: num }),
-  progress = evaluation.extend({
+  progress = z.object({
+    level: nullableNumber,
+    belts: text,
     requirementId: publicId,
     name: text,
     levelNeeded: num,

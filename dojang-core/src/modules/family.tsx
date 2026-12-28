@@ -1,3 +1,4 @@
+import { isPoomsae, levels, PoomsaeGuide } from "./poomsae";
 import { CardPrivacy } from "./card-privacy";
 import { accessibleStudent } from "../lib/navigation";
 import StudentHistory from "./student-history";
@@ -80,10 +81,42 @@ function FamilyRecords(props: { studentId: string }) {
           <Row
             key={r.requirementId}
             title={r.name}
-            detail={r.unit}
-            end={r.level + " / " + r.levelNeeded}
+            detail={
+              <>
+                {r.belts}
+                <br />
+                {[
+                  r.level === null
+                    ? "Sin evaluar"
+                    : isPoomsae(r)
+                      ? levels[r.level]?.[0]
+                      : null,
+                  isPoomsae(r)
+                    ? "Mínimo para aprobar: " + r.levelNeeded
+                    : "Meta: " +
+                      r.levelNeeded +
+                      " " +
+                      ({
+                        classes: "clases",
+                        minutes: "minutos",
+                        days: "días",
+                        months: "meses",
+                        repetitions: "repeticiones",
+                        level: "niveles",
+                      }[r.unit] ?? r.unit),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </>
+            }
+            end={
+              r.level === null
+                ? "—"
+                : r.level + " / " + (isPoomsae(r) ? 10 : r.levelNeeded)
+            }
           />
         ))}
+      {page === "progreso" && <PoomsaeGuide />}
       {page === "asistencia" &&
         history.items.map((r) => (
           <Row

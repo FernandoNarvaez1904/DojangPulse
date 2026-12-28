@@ -355,6 +355,17 @@ test("School lifecycle and permission boundaries", async (t) => {
     unit: "level",
     level: 2,
   });
+  const pendingGoals = (await student.me.getProgress({ studentId })).items;
+  assert.equal(pendingGoals.length, 1);
+  assert.equal(pendingGoals[0].requirementId, req.id);
+  assert.equal(pendingGoals[0].level, null);
+  await assert.rejects(guardian.me.getProgress({ studentId }));
+  await admin.progress.recordEvaluation({
+    studentId,
+    requirementId: req.id,
+    level: 0,
+  });
+  assert.equal((await student.me.getProgress({ studentId })).items[0].level, 0);
   await admin.progress.recordEvaluation({
     studentId,
     requirementId: req.id,
@@ -1030,6 +1041,19 @@ test("School lifecycle and permission boundaries", async (t) => {
   const { PDFDocument } = await import("pdf-lib");
   const { cardAssets } = await import("../scripts/card-assets.ts");
   const { extractText } = await import("unpdf");
+  await sql(
+    "UPDATE @persons SET currentRank=(SELECT id FROM @ranks WHERE code='GUP_1') WHERE user_id='student'",
+  );
+  await sql(
+    "INSERT INTO @rankRequirement(public_id,rankId,name,levelNeeded,unit) SELECT lower(hex(randomblob(16))),id,'Taegeuk 8 · Pal Jang',8,'level' FROM @ranks WHERE code IN ('DAN_1','POOM_1')",
+  );
+  const sharedGoals = (
+    await student.me.getProgress({ studentId })
+  ).items.filter((r) => r.name === "Taegeuk 8 · Pal Jang");
+  assert.equal(sharedGoals.length, 1);
+  assert.equal(sharedGoals[0].level, null);
+  assert.match(sharedGoals[0].belts, /Poom/);
+  assert.match(sharedGoals[0].belts, /Dan/);
   await sql(
     "UPDATE @persons SET currentRank=(SELECT id FROM @ranks WHERE code='GUP_4') WHERE user_id='student'",
   );
