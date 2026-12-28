@@ -1,4 +1,8 @@
 import {
+  meGetHistory,
+  meGetHistoryInput,
+} from "./services/me/queries/get-history/get-history";
+import {
   attendanceReviewAbsence,
   attendanceReviewAbsenceInput,
 } from "./services/attendance/actions/review-absence/review-absence";
@@ -1188,6 +1192,12 @@ export function createRouter(
       ),
     },
     me: {
+      getHistory: bind(
+        "me.getHistory",
+        meGetHistoryInput,
+        meGetHistory,
+        dto.list(dto.activity),
+      ),
       getMedical: bind(
         "me.getMedical",
         meGetMedicalInput,

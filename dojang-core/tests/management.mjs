@@ -163,6 +163,18 @@ export async function management({
       )?.absenceStatus;
     assert.equal(await state(), "pending");
     await assert.rejects(
+      api("student", "stranger").me.getHistory({ studentId }),
+    );
+    const events = async () =>
+      (
+        await requester.me.getHistory({
+          studentId,
+          filter: "absences",
+          sort: "desc",
+        })
+      ).items.find((x) => x.eventKey === key.classId);
+    assert.equal((await events()).status, "pending");
+    await assert.rejects(
       requester.attendance.reviewAbsence({ ...key, approve }),
     );
     if (!approve) {
@@ -187,6 +199,12 @@ export async function management({
       await admin.classes.start({ classId: key.classId });
     }
     assert.equal((await mark()).status, expected);
+    assert.equal((await events()).status, expected);
+    const reviewed = (
+      await admin.attendance.listAbsences({ classId: key.classId })
+    ).items[0];
+    assert.equal(reviewed.reason, request.reason);
+    assert.equal(reviewed.decision, expected);
     await admin.attendance.finalize({
       classId: key.classId,
       markRemainingAbsent: false,

@@ -706,7 +706,12 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .click();
   await page.getByRole("heading", { name: "Insignias", exact: true }).waitFor();
   await page
-    .getByText("Aquí aparecerán las insignias que obtengas.", { exact: true })
+    .getByText(
+      phone
+        ? "10 clases completadas"
+        : "Aquí aparecerán las insignias que obtengas.",
+      { exact: true },
+    )
     .waitFor();
   await shot(phone ? "badges-phone" : "badges-wide");
   await sql("UPDATE @user SET role='admin' WHERE id=?", id).run();
@@ -989,9 +994,9 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   } else await pendingCell.getByText("Pendiente").waitFor();
   await shot(phone ? "absence-mobile" : "absence-wide");
   await sql("UPDATE @user SET role='admin' WHERE id=?", id).run();
-  await page.goto(origin + "/portal?page=clases");
+  await page.goto(origin + "/portal?page=ausencias");
   const inbox = page.getByRole("region", { name: "Solicitudes de ausencia" });
-  await inbox.getByText("Viaje familiar").waitFor();
+  await inbox.getByText(/Viaje familiar/).waitFor();
   for (const width of phone ? [320, 390] : [1366]) {
     await page.setViewportSize({ width, height: phone ? 844 : 900 });
     const [accept, reject] = await Promise.all(
@@ -1005,10 +1010,20 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     );
   }
   await shot(phone ? "review-mobile" : "review-wide");
+  await inbox.locator(".absence-link").first().click();
+  await page.getByRole("table", { name: "Alumnos inscritos" }).waitFor();
+  await inbox.getByText(/Viaje familiar/).waitFor();
+  await shot(phone ? "single-mobile" : "single-wide");
   await inbox
     .getByRole("button", { name: phone ? "Rechazar" : "Aceptar" })
     .click();
-  await inbox.waitFor({ state: "hidden" });
+  await inbox
+    .getByText(phone ? "Ausente" : "Justificada", { exact: true })
+    .waitFor();
+  await page
+    .getByRole("heading", { name: "Solicitudes de ausencia" })
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await shot(phone ? "decision-mobile" : "decision-wide");
   assert.equal(
     (
       await sql(
@@ -1018,7 +1033,72 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     ).decision,
     phone ? "absent" : "excused",
   );
+  await page.goto(origin + "/portal?page=ausencias");
+  await click("Revisadas");
+  await inbox
+    .getByText(/Viaje familiar/)
+    .first()
+    .waitFor();
+  await shot(phone ? "reviewed-mobile" : "reviewed-wide");
   await sql("UPDATE @user SET role='student' WHERE id=?", id).run();
+  {
+    const now = Temporal.Now.zonedDateTimeISO("America/Managua").with({
+      hour: phone ? 15 : 17,
+      minute: 0,
+    });
+    for (const [n, status] of [
+      "present",
+      "excused",
+      "present",
+      "absent",
+      "present",
+    ].entries()) {
+      const start = now.subtract({ days: n + 1 }).epochMilliseconds;
+      const past = await sql(
+        "INSERT INTO @classSession(state,start_time,end_time) VALUES('completed',?,?) RETURNING id",
+        start,
+        start + 3600000,
+      ).first();
+      await sql(
+        "INSERT INTO @classSessionGroup(session_id,group_id) VALUES(?,1)",
+        past.id,
+      ).run();
+      await sql(
+        "INSERT INTO @class_roster(session_id,person_id) VALUES(?,1)",
+        past.id,
+      ).run();
+      await sql(
+        "INSERT INTO @attendance(session_id,person_id,status) VALUES(?,1,?)",
+        past.id,
+        status,
+      ).run();
+    }
+    if (!phone) {
+      await sql(
+        "INSERT INTO @milestone(public_id,name,metric,target,window,length,starts_on,repeatable) VALUES(?,?,'classes',10,'months',1,'2025-01-01',0)",
+        "a".repeat(32),
+        "10 clases completadas",
+      ).run();
+      await sql(
+        "INSERT INTO @badge(public_id,milestone_id,student_id,period_start,period_end,scope,value,actor,recorded_at) VALUES(?,?,1,'2025-01-01','2026-12-31','once',10,?,?)",
+        "b".repeat(32),
+        "a".repeat(32),
+        id,
+        now.subtract({ days: 1 }).add({ hours: 1 }).epochMilliseconds,
+      ).run();
+    }
+  }
+  await page.goto(origin + "/portal?page=historial");
+  await page.getByText("10 clases completadas").waitFor();
+  await page.locator(".activity-entry").getByText("Presente").first().waitFor();
+  await shot(phone ? "history-mobile" : "history-wide");
+  await click("Ausencias");
+  await page
+    .locator(".activity-entry")
+    .getByText("Ausente", { exact: true })
+    .first()
+    .waitFor();
+  await shot(phone ? "history-absence-mobile" : "history-absence-wide");
   await sql("UPDATE @persons SET user_id=NULL WHERE user_id=?", id).run();
   await db
     .prepare(

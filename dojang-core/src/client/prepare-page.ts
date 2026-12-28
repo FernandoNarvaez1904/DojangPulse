@@ -71,6 +71,10 @@ export async function preparePage({
       read(api.identification.getStudentCard.queryKey({ input }), () =>
         rpc.identification.getStudentCard(input),
       );
+    if (page === "historial" && can("me.getHistory"))
+      list(["history", studentId, "all"], () =>
+        rpc.me.getHistory({ studentId, filter: "all", sort: "desc" }),
+      );
     if (page === "asistencia" && can("me.getAttendance"))
       list(["att", studentId], () =>
         rpc.me.getAttendance({ studentId, sort: "desc" }),
@@ -122,6 +126,12 @@ export async function preparePage({
         }
         break;
       }
+      case "ausencias":
+        if (can("attendance.listAbsences"))
+          list(["absenceRequests", undefined, false], () =>
+            rpc.attendance.listAbsences({ reviewed: false, sort: "asc" }),
+          );
+        break;
       case "clases":
       case "escanear": {
         if (

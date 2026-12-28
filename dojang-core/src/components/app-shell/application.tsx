@@ -11,6 +11,8 @@ import { PortalLoading } from "../ui/loading";
 import { Toaster } from "@/components/ui/sonner";
 import { z } from "zod";
 import {
+  History,
+  CalendarMinus,
   CalendarDays,
   BookOpen,
   Users,
@@ -46,7 +48,7 @@ import {
 } from "../../lib/navigation";
 import { formats } from "../../lib/format";
 import { Avatar, Modal, Row, Heading, State, Empty } from "../ui/common";
-import Classes from "../../modules/classes";
+import Classes, { AbsenceRequests } from "../../modules/classes";
 import Family from "../../modules/family";
 import Students from "../../modules/students";
 import Academy from "../../modules/academy";
@@ -57,6 +59,8 @@ const icons = {
   alumnos: Users,
   expediente: IdCard,
   clases: CalendarDays,
+  ausencias: CalendarMinus,
+  historial: History,
   mas: Ellipsis,
   escanear: ScanLine,
   exam: Medal,
@@ -75,6 +79,8 @@ const icons = {
 };
 const needs: Partial<Record<Page, string>> = {
   alumnos: "students.list",
+  ausencias: "attendance.listAbsences",
+  historial: "me.getHistory",
   escanear: "attendance.scanStudentId",
   carne: "identification.getStudentCard",
   horario: "me.getSchedule",
@@ -430,6 +436,7 @@ function Account(props: AuthProps) {
         </>
       );
     if (family) return <Family id={familyId} select={selectStudent} />;
+    if (page === "ausencias") return <AbsenceRequests />;
     if (page === "alumnos") return <Students />;
     if (page === "exam") return <Exams />;
 

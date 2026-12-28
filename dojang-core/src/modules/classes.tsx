@@ -129,67 +129,119 @@ export function QuickClass(props: { close: () => void; day: string }) {
     ></EditForm>
   );
 }
-function AbsenceRequests({ classId }: { classId?: string }) {
-  const { fmt, school, can } = useView();
+export function AbsenceRequests({ classId }: { classId?: string }) {
+  const { fmt, school, can, go } = useView();
+  const [reviewed, setReviewed] = useState(false);
   const action = useAction();
   const requests = usePages(
-    ["absenceRequests", classId],
-    (cursor) => rpc.attendance.listAbsences({ classId, cursor }),
+    ["absenceRequests", classId, reviewed],
+    (cursor) =>
+      rpc.attendance.listAbsences({
+        classId,
+        cursor,
+        reviewed,
+        sort: reviewed ? "desc" : "asc",
+      }),
     can("attendance.listAbsences"),
     30000,
   );
   if (!can("attendance.listAbsences")) return null;
-  if (requests.error) return <State query={requests} />;
-  if (!requests.items.length) return null;
+  if (classId && !requests.items.length && !requests.error) return null;
   return (
-    <section className="stack" aria-label="Solicitudes de ausencia">
-      <h2>Solicitudes de ausencia</h2>
-      {requests.items.map((item) => (
-        <div
-          key={item.classId + item.studentId}
-          className="flex flex-wrap items-center gap-3 border-b pb-3"
-        >
-          <div className="min-w-0 flex-1 basis-64 wrap-anywhere">
-            <strong>
-              <StudentName student={item} />
-            </strong>
-            <p>
-              {fmt.date(localDate(school.timezone, item.startTime))} ·{" "}
-              {fmt.time(item.startTime)}
-            </p>
-            <p>{item.reason}</p>
+    <div className={classId ? "class-absences" : "absence-inbox"}>
+      {classId ? (
+        <h2 className="roster-title">Solicitudes de ausencia</h2>
+      ) : (
+        <>
+          <Heading title="Solicitudes de ausencia" />
+          <div className="activity-tabs">
+            {["Pendientes", "Revisadas"].map((name, i) => (
+              <Button
+                key={name}
+                variant="ghost"
+                aria-pressed={reviewed === !!i}
+                onClick={() => setReviewed(!!i)}
+              >
+                {name}
+              </Button>
+            ))}
           </div>
-          {can("attendance.reviewAbsence") && (
-            <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
-              {[true, false].map((approve) => (
-                <Button
-                  key={String(approve)}
-                  variant={approve ? "action" : "outline"}
-                  disabled={action.busy}
-                  onClick={() =>
-                    void action.run(
-                      async () => {
-                        await rpc.attendance.reviewAbsence({
-                          studentId: item.studentId,
-                          classId: item.classId,
-                          approve,
-                        });
-                      },
-                      approve
-                        ? "Ausencia justificada"
-                        : "Solicitud rechazada · Ausente",
-                    )
-                  }
-                >
-                  {approve ? "Aceptar" : "Rechazar"}
-                </Button>
-              ))}
+        </>
+      )}
+      <State query={requests} />
+      {!requests.items.length && requests.isSuccess && (
+        <Empty>
+          {reviewed
+            ? "Aún no hay solicitudes revisadas."
+            : "No hay solicitudes pendientes."}
+        </Empty>
+      )}
+      {requests.items.length > 0 && (
+        <section aria-label="Solicitudes de ausencia">
+          {requests.items.map((item) => (
+            <div key={item.classId + item.studentId} className="absence-entry">
+              <div className="min-w-0 flex-1 basis-64 wrap-anywhere">
+                <strong>
+                  <StudentName student={item} />
+                </strong>
+                {!classId && (
+                  <Button
+                    variant="link"
+                    className="absence-link"
+                    onClick={() =>
+                      go(
+                        "clases",
+                        item.classId,
+                        localDate(school.timezone, item.startTime),
+                      )
+                    }
+                  >
+                    {item.groupNames || "Clase"} ·{" "}
+                    {fmt.date(localDate(school.timezone, item.startTime))} ·{" "}
+                    {fmt.time(item.startTime)}
+                  </Button>
+                )}
+                <p className="absence-reason">
+                  <strong>Motivo</strong> {item.reason}
+                </p>
+              </div>
+              {item.decision ? (
+                <Status value={item.decision} />
+              ) : (
+                can("attendance.reviewAbsence") && (
+                  <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
+                    {[true, false].map((approve) => (
+                      <Button
+                        key={String(approve)}
+                        variant={approve ? "action" : "outline"}
+                        disabled={action.busy}
+                        onClick={() =>
+                          void action.run(
+                            async () => {
+                              await rpc.attendance.reviewAbsence({
+                                studentId: item.studentId,
+                                classId: item.classId,
+                                approve,
+                              });
+                            },
+                            approve
+                              ? "Ausencia justificada"
+                              : "Solicitud rechazada · Ausente",
+                          )
+                        }
+                      >
+                        {approve ? "Aceptar" : "Rechazar"}
+                      </Button>
+                    ))}
+                  </div>
+                )
+              )}
             </div>
-          )}
-        </div>
-      ))}
-      <More {...requests.more} />
-    </section>
+          ))}
+          <More {...requests.more} />
+        </section>
+      )}{" "}
+    </div>
   );
 }
 function ExpectedStudents({ classId }: { classId: string }) {
@@ -323,7 +375,7 @@ export default function Classes() {
             label(current.state)
           }
         />
-        {current.state === "active" && <AbsenceRequests classId={current.id} />}
+        <AbsenceRequests classId={current.id} />
         <Roster key={current.id} lesson={current} scan={scan} />
       </>
     );
@@ -337,7 +389,7 @@ export default function Classes() {
           </Button>
         )}
       </Heading>
-      {!scan && <AbsenceRequests />}
+
       {!scan && (
         <div className="tools class-date">
           <Button

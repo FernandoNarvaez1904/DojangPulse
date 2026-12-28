@@ -103,10 +103,21 @@ export const session = created.extend({
     scheduleId: publicId.nullable(),
     reason: optionalText,
   });
+export const activity = z.object({
+  kind: z.enum(["class", "request", "badge", "promotion", "exam"]),
+  eventKey: publicId,
+  occurredAt: num,
+  status: text,
+  title: text,
+  reason: optionalText,
+  classTime: nullableNumber,
+});
 export const absenceStatus = z
   .enum(["pending", "excused", "absent"])
   .nullable();
 export const absence = studentName.extend({
+  decision: absenceStatus,
+  groupNames: optionalText,
   classId: publicId,
   startTime: num,
   reason: text,

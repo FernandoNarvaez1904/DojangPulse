@@ -1580,3 +1580,115 @@ button.family-lesson:focus-visible {
 .compact-month + h3::first-letter {
   text-transform: uppercase;
 }
+
+.absence-inbox {
+  max-width: 1040px;
+  margin-inline: auto;
+}
+.class-absences {
+  margin-block: 16px 28px;
+}
+.activity-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  gap: 4px;
+}
+.activity-tabs button {
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted-foreground);
+  padding-inline: clamp(5px, 2vw, 16px);
+}
+.activity-tabs button[aria-pressed="true"] {
+  color: var(--primary);
+  border-bottom-color: currentColor;
+  background: transparent;
+}
+.absence-entry,
+.activity-entry {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.absence-entry {
+  flex-wrap: wrap;
+}
+.absence-link {
+  display: flex;
+  min-height: 34px;
+  padding: 4px 0;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.absence-reason {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.absence-reason strong {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  margin-right: 6px;
+}
+.activity-month {
+  font-size: 16px;
+  margin-top: 24px;
+}
+.activity-month::first-letter {
+  text-transform: uppercase;
+}
+.activity-entry {
+  --accent: var(--primary);
+}
+.activity-entry[data-status="earned"] {
+  --accent: #94530c;
+}
+.activity-entry:is([data-status="absent"], [data-status="failed"]) {
+  --accent: #af2533;
+}
+.activity-entry:is(
+  [data-status="present"],
+  [data-status="promoted"],
+  [data-status="passed"]
+) {
+  --accent: #087154;
+}
+.activity-state {
+  font-size: 13px;
+  color: var(--accent);
+  text-align: right;
+}
+.activity-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--background));
+}
+.activity-entry p {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  margin-top: 3px;
+}
+@media (max-width: 640px) {
+  .activity-tabs button {
+    flex: auto;
+    font-size: 13px;
+    padding-inline: 3px;
+  }
+  .activity-entry {
+    gap: 10px;
+    align-items: flex-start;
+    padding-block: 16px;
+  }
+  .activity-state {
+    max-width: 28%;
+  }
+  .activity-entry p {
+    font-size: 13px;
+  }
+}

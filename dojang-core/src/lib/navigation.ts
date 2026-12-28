@@ -17,6 +17,8 @@ export const titles = {
   alumnos: "Alumnos",
   expediente: "Expediente",
   clases: "Clases",
+  ausencias: "Solicitudes de ausencia",
+  historial: "Historial",
   mas: "Más",
   exam: "Exámenes",
   escanear: "Escanear",
@@ -59,6 +61,7 @@ export const tabs: Record<Role, Page[]> = {
   guardian: ["hoy", "horario", "carne", "mas"],
 };
 const management: Page[] = [
+  "ausencias",
   "grupos",
   "turnos",
   "familia",
@@ -70,8 +73,8 @@ const management: Page[] = [
 export const extra: Record<Role, Page[]> = {
   admin: [...management, "cuentas", "ajustes"],
 
-  student: ["asistencia", "exam", "insignias"],
-  guardian: ["asistencia", "exam", "progreso", "insignias"],
+  student: ["historial", "asistencia", "exam", "insignias"],
+  guardian: ["historial", "asistencia", "exam", "progreso", "insignias"],
 };
 export type UserView = {
   role: Role;
