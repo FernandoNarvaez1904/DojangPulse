@@ -99,7 +99,7 @@
   "/rpc/v1/milestones/list": "67d198b13f102e81c0049f34fe8705f4eb92a1e0ae2d9bd31e25ef01457bddf3",
   "/rpc/v1/milestones/listBadges": "1af5df38fa4b16167b12e93ecc27166062643dd8a2122d991310205d82bf0f65",
   "/rpc/v1/milestones/revoke": "74d5eff2abf4435fec93296718339a44f6922dd82765baf72c225ec2e499ea46",
-  "/rpc/v1/progress/getEligibility": "dcc3758d2db44b2ad7138d3c9af65231a28c3a3c3bf71f47daa128195abbbff0",
+  "/rpc/v1/progress/getEligibility": "23ab499b660f28ac1e9d03e13a929a223209d8f24d3c5e13c2fe584fdcbffa68",
   "/rpc/v1/progress/getHistory": "6fb04bfbc77a9ecb2e272bf3251bb111d878b4fbdd879c72862a768f072b86a8",
   "/rpc/v1/progress/recordEvaluation": "2ca27138fa29ad303a22565c415c7561cfc61f736437b9a541cb07bfff8dc04b",
   "/rpc/v1/promotions/complete": "0b2eee2b316b8d0f1cd9bd73d25afcbfe898c01e2c46ec49e5ee7abbb7e7a6b9",

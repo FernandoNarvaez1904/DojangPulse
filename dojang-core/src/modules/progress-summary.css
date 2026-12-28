@@ -1,0 +1,145 @@
+.progress-summary {
+  font-size: 14px;
+  color: #122139;
+  line-height: 1.42;
+  margin-bottom: 20px;
+}
+.progress-summary :is(.ps-rank, .ps-line, .ps-hero, .ps-date) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.progress-summary .ps-rank {
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: #51617a;
+  margin: -4px 0 16px;
+}
+.ps-rank select {
+  font-size: 13px;
+  max-width: 100%;
+}
+.progress-summary small {
+  display: block;
+  font-size: 12px;
+  color: #51617a;
+  font-weight: 500;
+}
+.progress-summary :is(h2, h3) {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+.progress-summary h2 {
+  font-size: 28px;
+}
+.progress-summary h3 {
+  font-size: 18px;
+  margin: 14px 0 6px;
+}
+.ps-line {
+  border-bottom: 1px solid #dfe5ef;
+  min-height: 46px;
+  padding: 8px 0;
+  font-weight: 550;
+}
+.ps-line span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ps-line svg,
+.ps-date svg {
+  color: #1446bc;
+  flex: none;
+  width: 20px;
+}
+.ps-line i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d78b23;
+  margin: 0 4px;
+  flex: none;
+}
+.ps-line b {
+  max-width: 42%;
+  text-align: right;
+}
+.progress-summary .ps-hero {
+  gap: 18px;
+  padding: 4px 0 14px;
+}
+.ps-ring {
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  padding: 10px;
+  flex: none;
+}
+.ps-ring div {
+  background: white;
+  border-radius: 50%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: 100%;
+}
+.ps-ring strong {
+  font-size: 28px;
+  line-height: 1.1;
+  letter-spacing: -1px;
+}
+.ps-ring small {
+  font-size: 11px;
+}
+.ps-date {
+  background: #f0f5ff;
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-top: 14px;
+}
+.ps-date strong {
+  font-size: 17px;
+}
+@media (min-width: 900px) {
+  .ps-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  .ps-layout > section {
+    border: 1px solid #dfe5ef;
+    border-radius: 16px;
+    padding: 22px;
+  }
+  .ps-date {
+    padding: 18px;
+    margin: 0;
+  }
+  .ps-line {
+    min-height: 58px;
+  }
+  .ps-hero {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+.progress-summary .ps-rank [data-slot="native-select-wrapper"] {
+  width: auto;
+}
+@media (max-width: 899px) {
+  .ps-line {
+    padding-block: 6px;
+    min-height: 42px;
+  }
+  .progress-summary .ps-hero {
+    padding-bottom: 9px;
+  }
+  .ps-date {
+    margin-top: 10px;
+    padding-block: 10px;
+  }
+}

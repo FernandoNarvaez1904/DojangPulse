@@ -356,6 +356,10 @@ test("School lifecycle and permission boundaries", async (t) => {
     level: 2,
   });
   const pendingGoals = (await student.me.getProgress({ studentId })).items;
+  const readiness = () =>
+    student.progress.getEligibility({ studentId, to: next.id });
+  assert.equal((await readiness()).requirements[0].evaluated, false);
+  assert.equal((await readiness()).nextExamDate, null);
   assert.equal(pendingGoals.length, 1);
   assert.equal(pendingGoals[0].requirementId, req.id);
   assert.equal(pendingGoals[0].level, null);
@@ -365,6 +369,7 @@ test("School lifecycle and permission boundaries", async (t) => {
     requirementId: req.id,
     level: 0,
   });
+  assert.equal((await readiness()).requirements[0].evaluated, true);
   assert.equal((await student.me.getProgress({ studentId })).items[0].level, 0);
   await admin.progress.recordEvaluation({
     studentId,

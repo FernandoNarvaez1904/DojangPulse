@@ -224,6 +224,7 @@ export const eligibility = z.object({
   cyclesReached: num,
   cyclesRemaining: num,
   nextCycleDate: optionalText,
+  nextExamDate: optionalText,
   requirements: z.array(
     group.extend({
       levelNeeded: num,
@@ -231,6 +232,7 @@ export const eligibility = z.object({
       level: num,
       value: num,
       met: flag,
+      evaluated: flag,
     }),
   ),
 });

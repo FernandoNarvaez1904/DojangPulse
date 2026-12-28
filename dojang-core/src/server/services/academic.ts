@@ -47,12 +47,17 @@ FROM @persons p WHERE p.id=?`,
   const cycleInfo = await one(
     c,
     `SELECT coalesce((${minimum}),0) minimum,(${reached}) reached,
-    (SELECT min(date) FROM @examination WHERE series_id IS NOT NULL AND state='scheduled' AND date>?) upcoming`,
+    (SELECT min(date) FROM @examination WHERE series_id IS NOT NULL AND state='scheduled' AND date>?) upcoming,
+    (SELECT min(e.date) FROM @examination e WHERE e.state='scheduled' AND e.date>=?
+      AND (e.series_id IS NOT NULL OR EXISTS(SELECT 1 FROM @exam_candidate a WHERE a.exam_id=e.public_id AND a.student_id=? AND a.to_rank=? AND a.promotion_id IS NULL))) nextExam`,
     Number(data.currentRank),
     to,
     since.toString(),
     today.toString(),
     today.toString(),
+    today.toString(),
+    p,
+    to,
   );
   const minimumCycles = Number(cycleInfo.minimum),
     cyclesReached = Number(cycleInfo.reached);
@@ -89,7 +94,7 @@ FROM @persons p WHERE p.id=?`,
       c,
       `SELECT r.id,r.public_id,r.name,r.levelNeeded,r.unit,coalesce(
       (SELECT h.level FROM @progress_history h WHERE h.requirement_id=r.id AND h.person_id=? AND h.recorded_at<? ORDER BY h.recorded_at DESC,h.id DESC LIMIT 1),
-      CASE WHEN NOT EXISTS(SELECT 1 FROM @progress_history h WHERE h.requirement_id=r.id AND h.person_id=?) THEN rp.level END,0
+      CASE WHEN NOT EXISTS(SELECT 1 FROM @progress_history h WHERE h.requirement_id=r.id AND h.person_id=?) THEN rp.level END
       ) level FROM @rankRequirement r LEFT JOIN @rankRequirementPerson rp ON rp.requirement_id=r.id AND rp.person_id=? WHERE r.rankId=? AND r.archived_at IS NULL`,
       p,
       until,
@@ -110,6 +115,10 @@ FROM @persons p WHERE p.id=?`,
               : Number(row.level);
     return {
       ...row,
+      level: Number(row.level),
+      evaluated:
+        row.level !== null ||
+        !["level", "repetitions"].includes(String(row.unit)),
       public_id: row.public_id,
       unit: row.unit,
       value,
@@ -138,6 +147,7 @@ FROM @persons p WHERE p.id=?`,
     cyclesReached,
     cyclesRemaining: Math.max(0, minimumCycles - cyclesReached),
     nextCycleDate: cycleInfo.upcoming,
+    nextExamDate: cycleInfo.nextExam,
     sinceDate: since.toString(),
     asOf: today.toString(),
     requirements,

@@ -1,4 +1,5 @@
-import { Cycle, RequirementGroups } from "./shinsa";
+import { ProgressSummary } from "./progress-summary";
+import { RequirementGroups } from "./shinsa";
 import { beltByName } from "../ranks";
 import { medals } from "../lib/shinsa";
 import { isPoomsae, levels, PoomsaeGuide } from "./poomsae";
@@ -129,7 +130,7 @@ function FamilyRecords(props: { studentId: string }) {
           )}
         />
       )}
-      {page === "progreso" && <PoomsaeGuide />}
+
       {page === "asistencia" &&
         history.items.map((r) => (
           <Row
@@ -299,13 +300,32 @@ function Linked(props: { student: FamilyStudent }) {
   if (page === "historial") return <StudentHistory studentId={studentId} />;
   if (page === "horario") return <MonthlySchedule studentId={studentId} />;
   if (!home) {
-    const to = beltByName(student.rankName)?.next[0];
+    const targets = beltByName(student.rankName)?.next;
+    if (
+      page === "progreso" &&
+      targets?.length &&
+      can("progress.getEligibility")
+    )
+      return (
+        <>
+          <ProgressSummary
+            key={studentId}
+            student={student}
+            targets={targets}
+          />
+          <details>
+            <summary className="cursor-pointer py-3 font-semibold text-sm">
+              Todos los requisitos y evaluaciones
+            </summary>
+            <FamilyRecords studentId={studentId} />
+          </details>
+          <PoomsaeGuide />
+        </>
+      );
     return (
       <>
-        {page === "progreso" && to && can("progress.getEligibility") && (
-          <Cycle studentId={studentId} to={to} />
-        )}
         <FamilyRecords studentId={studentId} />
+        {page === "progreso" && <PoomsaeGuide />}
       </>
     );
   }

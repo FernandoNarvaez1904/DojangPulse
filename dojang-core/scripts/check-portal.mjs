@@ -1063,12 +1063,19 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await click("Progreso");
   await page.getByRole("heading", { name: "Progreso" }).waitFor();
   await page.getByText("Preparación para el Shinsa").waitFor();
-  await page.getByText("Taegeuk 6 · Yuk Jang", { exact: true }).waitFor();
+  await page
+    .locator(".progress-summary")
+    .getByText("Taegeuk 6 · Yuk Jang", { exact: true })
+    .waitFor();
+  await page.getByText("0 de 1", { exact: true }).waitFor();
   await page
     .getByText(/Sin evaluar/)
     .first()
     .waitFor();
   await shot(phone ? "shinsa-phone" : "shinsa-wide");
+  await page.getByText("Todos los requisitos y evaluaciones").click();
+  await page.getByText("Niveles de poomsae").click();
+  await page.getByText("Dominado", { exact: true }).waitFor();
   const upcoming = Temporal.Now.zonedDateTimeISO("America/Managua")
     .add({ months: 1 })
     .with({ day: phone ? 11 : 10, hour: 10 }).epochMilliseconds;
