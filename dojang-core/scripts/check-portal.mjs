@@ -900,19 +900,26 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .getByRole("button", { name: phone ? "Adultos" : "Cintas negras" })
     .click();
   await click("Inscribir alumno");
-  await finder.fill("lucia lopez");
   const enrollment = page.getByRole("dialog");
-  await enrollment.getByRole("button", { name: /^Lucía López/ }).click();
-  await finder.fill("Camila");
-  await enrollment.getByRole("button", { name: /^Camila Castillo/ }).click();
+  async function selectStudent(search, name, count) {
+    await finder.fill(search);
+    // The unfiltered list can already contain the student before the debounced search settles.
+    const result = enrollment
+      .getByRole("button", { name, pressed: false })
+      .and(enrollment.locator(".enrollment-choice:only-of-type"));
+    await result.click();
+    await enrollment.getByRole("button", { name, pressed: true }).waitFor();
+    await enrollment.getByText(count + " de 50", { exact: true }).waitFor();
+  }
+  await selectStudent("lucia lopez", /^Lucía López/, 1);
+  await selectStudent("Camila", /^Camila Castillo/, 2);
   await click("Revisar selección");
   await enrollment.getByRole("button", { name: /Quitar Lucía/ }).click();
   await enrollment
     .getByRole("button", { name: "Inscribir 1 alumno" })
     .waitFor();
   await click("Volver");
-  await finder.fill("lucia lopez");
-  await enrollment.getByRole("button", { name: /^Lucía López/ }).click();
+  await selectStudent("lucia lopez", /^Lucía López/, 2);
   await click("Revisar selección");
   await click("Inscribir 2 alumnos");
   await enrollment.getByRole("button", { name: "Retirar" }).nth(1).waitFor();
