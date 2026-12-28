@@ -601,3 +601,32 @@
     width: 65px;
   }
 }
+.workspace table.contact-list {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 0;
+}
+.workspace table.contact-list :is(th, td) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.workspace table.contact-list a {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.workspace table.contact-list a:hover {
+  text-decoration: underline;
+}
+@media (max-width: 600px) {
+  .workspace table.contact-list :is(th, td) {
+    padding: 12px 6px;
+    font-size: 12px;
+  }
+  .workspace table.contact-list th:nth-child(2) {
+    width: 29%;
+  }
+  .workspace table.contact-list th:first-child {
+    width: 35%;
+  }
+}

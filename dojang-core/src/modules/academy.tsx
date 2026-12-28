@@ -330,7 +330,13 @@ export default function Academy() {
     >
   )[page];
   return (
-    <div className={page === "grupos" ? "group-directory" : "reading"}>
+    <div
+      className={
+        page === "grupos" || page === "familia"
+          ? "academy-directory"
+          : "reading"
+      }
+    >
       <Heading title={titles[page]}>
         {page !== "grados" && can(domains[page] + ".create") && (
           <Button variant="action" onClick={() => set(page)}>
@@ -408,10 +414,38 @@ export default function Academy() {
           </TableBody>
         </Table>
       )}
-      {page === "familia" &&
-        contacts.items.map((c) => (
-          <Row key={c.id} title={c.name} detail={c.email} end={c.phone} />
-        ))}
+      {page === "familia" && contacts.items.length > 0 && (
+        <Table className="contact-list" aria-label="Responsables">
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Responsable</TableHead>
+              <TableHead scope="col">Teléfono</TableHead>
+              <TableHead scope="col">Correo</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {contacts.items.map((c) => (
+              <TableRow key={c.id}>
+                <TableCell>
+                  <strong>{c.name}</strong>
+                </TableCell>
+                <TableCell>
+                  {c.phone ? (
+                    <a href={"tel:" + c.phone.replace(/[^+0-9]/g, "")}>
+                      {c.phone}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell>
+                  {c.email ? <a href={"mailto:" + c.email}>{c.email}</a> : "—"}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
       {page === "grados" &&
         ranks.items.map((r) => (
           <div className="line" key={r.id}>

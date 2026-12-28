@@ -722,6 +722,17 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   );
   assert.equal(await page.getByText("QR de clase").count(), 0);
   if (phone) await click("Más");
+  await click("Responsables");
+  const contactsTable = page.getByRole("table", { name: "Responsables" });
+  await contactsTable.getByText("Ana García", { exact: true }).waitFor();
+  assert.equal(
+    await contactsTable
+      .getByRole("link", { name: "00000000" })
+      .first()
+      .getAttribute("href"),
+    "tel:00000000",
+  );
+  if (phone) await click("Más");
   await click("Horarios");
   await click("Agregar");
   const weekForm = page.getByRole("dialog");
