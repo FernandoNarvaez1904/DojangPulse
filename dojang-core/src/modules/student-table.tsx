@@ -60,7 +60,7 @@ export default function StudentTable(props: TableProps) {
           aria-pressed={row.id === props.selected}
           onClick={() => props.select(row.original.studentId)}
         >
-          <Avatar name={full(row.original)} />
+          <Avatar name={full(row.original)} image={row.original.photoUrl} />
           <span>{full(row.original)}</span>
         </Button>
       ),
