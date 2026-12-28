@@ -22,6 +22,20 @@ export async function serve(
   art?: CardAssets,
 ) {
   const [, , kind, code, key] = new URL(request.url).pathname.split("/");
+  if (kind === "poomsae") {
+    allow(c, "student", "guardian");
+    const path = new URL(request.url).pathname;
+    if (
+      request.method !== "GET" ||
+      !/^\/files\/poomsae\/v1\/[a-z]+(?:-[0-9]+){0,2}\.mp4$/.test(path)
+    )
+      fail("NOT_FOUND");
+    return streamPoomsae(
+      bucket,
+      path.slice("/files/".length),
+      request.headers.get("range"),
+    );
+  }
   if (!code || !/^JDK-[0-9A-HJKMNP-TV-Z]{8}$/.test(code)) fail("NOT_FOUND");
   if (kind === "exam-sheet" || kind === "certificate") {
     if (!key || request.method !== "GET") fail("NOT_FOUND");
@@ -142,4 +156,44 @@ export async function serve(
     'inline; filename="Ji-Do-Kwan-' + code + "-" + format.data + '.pdf"',
   );
   return result;
+}
+
+async function streamPoomsae(
+  bucket: R2Bucket,
+  key: string,
+  range: string | null,
+) {
+  const meta = await bucket.head(key);
+  if (!meta) return new Response(null, { status: 404 });
+  const { size } = meta;
+  let offset = 0,
+    end = size - 1;
+  if (range !== null) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    const invalid = () =>
+      new Response(null, {
+        status: 416,
+        headers: { "Content-Range": "bytes */" + size },
+      });
+    if (!match || (!match[1] && !match[2])) return invalid();
+    if (!match[1]) offset = Math.max(0, size - Number(match[2]));
+    else {
+      offset = Number(match[1]);
+      if (match[2]) end = Math.min(end, Number(match[2]));
+    }
+    if (offset > end) return invalid();
+  }
+  const length = end - offset + 1;
+  const object = await bucket.get(key, { range: { offset, length } });
+  if (!object) return new Response(null, { status: 404 });
+  return new Response(object.body as unknown as ReadableStream, {
+    status: range ? 206 : 200,
+    headers: {
+      "Content-Type": "video/mp4",
+      "Cache-Control": "private, no-store",
+      "Accept-Ranges": "bytes",
+      "Content-Length": String(length),
+      ...(range ? { "Content-Range": `bytes ${offset}-${end}/${size}` } : {}),
+    },
+  });
 }

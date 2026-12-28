@@ -1,5 +1,6 @@
+import { PoomsaeVideo } from "./poomsae-video";
 import { useState } from "react";
-import { ChevronRight, ExternalLink, CirclePlay } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -38,7 +39,7 @@ export default function TechniqueIndex({
             normalize(t.korean).includes(term) ||
             normalize(t.name).includes(term)),
       )
-      .map((technique) => ({ form, technique, video: group.video }));
+      .map((technique) => ({ form, technique }));
   });
   return (
     <>
@@ -47,8 +48,8 @@ export default function TechniqueIndex({
           Técnicas de poomsae
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-          Busca por nombre en español o coreano. Toca una imagen para ver la
-          demostración de Kukkiwon desde esa técnica.
+          Busca por nombre en español o coreano. Cada video muestra una técnica
+          con audio en español.
         </p>
       </header>
       <div className="grid gap-2 sm:grid-cols-[1.3fr_1fr_1fr]">
@@ -110,40 +111,22 @@ export default function TechniqueIndex({
         <p>Prueba con otro nombre o cambia los filtros.</p>
       )}
       <div className="grid min-w-0 items-start gap-x-6 gap-y-9 sm:grid-cols-2 xl:grid-cols-3">
-        {results.map(({ form, technique: t, video }) => (
+        {results.map(({ form, technique: t }) => (
           <section key={t.korean} className="grid min-w-0 gap-3">
             <header>
-              <p className="text-xs font-semibold text-muted-foreground">
-                {t.category}
-              </p>
-              <h3 className="text-lg font-semibold">{t.name}</h3>
-              <p className="text-sm text-primary" lang="ko-Latn">
+              <h3 lang="ko-Latn" className="text-lg font-bold">
                 {t.korean}
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {t.name} · {t.category}
               </p>
             </header>
-            <a
-              href={`https://www.youtube.com/watch?v=${video}&t=${t.start}s`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="group relative block aspect-video w-full overflow-hidden rounded-xl bg-black focus-visible:ring-2 focus-visible:ring-primary"
-              aria-label={`Ver ${t.name} en YouTube · Kukkiwon`}
-            >
-              {" "}
-              <img
-                className="size-full object-contain"
-                src={`/poomsae/${form.id}-${t.start}.jpg`}
-                alt={`Kukkiwon demuestra ${t.korean}`}
-                width={1280}
-                height={720}
-                loading="lazy"
-                decoding="async"
-              />
-              <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-lg bg-black/80 px-2 py-1 text-xs font-semibold text-white group-hover:bg-primary">
-                <CirclePlay size={18} />
-                Ver en YouTube · {Math.floor(t.start / 60)}:
-                {String(t.start % 60).padStart(2, "0")}
-              </span>
-            </a>{" "}
+            <PoomsaeVideo
+              form={form.id}
+              start={t.start}
+              title={t.korean}
+              poster={`/poomsae/${form.id}-${t.start}.jpg`}
+            />
             <p className="text-sm leading-relaxed">{t.instructions}</p>
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b pb-2">
               <div>
