@@ -7,8 +7,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useView } from "../lib/navigation";
 import { categories, techniques } from "./poomsae-techniques";
 
-const manual =
-  "https://www.stevenagetaekwondo.co.uk/downloads/kukkiwon-terminology.pdf";
+const manual = "https://research.kukkiwon.or.kr/homepage/boardMedia/11635";
 const source =
   "https://www.kukkiwon.or.kr/eng/board/list?boardManagementNo=55&menuLevel=3&menuNo=72";
 function normalize(text: string) {
@@ -150,7 +149,7 @@ export default function TechniqueIndex({
                 rel="noopener noreferrer"
                 aria-label={`Referencia de ${t.name}, Kukkiwon, página ${t.page}`}
               >
-                Kukkiwon · pág. {t.page}
+                Kukkiwon PDF · pág. {t.page}
                 <ExternalLink size={12} />
               </ButtonLink>
             </div>
@@ -159,19 +158,19 @@ export default function TechniqueIndex({
       </div>
       <footer className="max-w-3xl border-t pt-4 text-sm leading-relaxed text-muted-foreground">
         <p>
-          Indicaciones resumidas en español a partir de{" "}
+          Consulta el manual oficial en español{" "}
           <a
             className="underline"
             href={manual}
             target="_blank"
             rel="noopener noreferrer"
           >
-            Taekwondo Technical Terminology de Kukkiwon
+            Terminología técnica del Taekwondo de Kukkiwon
           </a>{" "}
-          (2012). Cada página de referencia describe la técnica o su familia.
-          Las imágenes proceden de los videos de Kukkiwon. La primera aparición
-          corresponde a la primera vez que la serie destaca esa técnica en «Key
-          Moves» dentro de las{" "}
+          (2011). Las páginas del PDF se cuentan desde la portada y describen la
+          técnica o su familia. Las imágenes proceden de los videos de Kukkiwon.
+          La primera aparición corresponde a la primera vez que la serie destaca
+          esa técnica en «Key Moves» dentro de las{" "}
           <a
             className="underline"
             href={source}

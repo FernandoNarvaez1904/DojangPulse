@@ -30,7 +30,7 @@ test("Kukkiwon technique index links every non-kick entry to its still and demon
       names.add(t.korean);
       assert.doesNotMatch(t.korean + " " + t.name, /chagi|patada/i);
       assert.ok(categories.includes(t.category));
-      assert.ok(t.name && t.instructions && t.page >= 1 && t.page <= 96);
+      assert.ok(t.name && t.instructions && t.page >= 1 && t.page <= 124);
       assert.ok(Number.isInteger(t.start) && t.start > previous);
       previous = t.start;
       const file = form + "-" + t.start + ".jpg";
@@ -41,6 +41,9 @@ test("Kukkiwon technique index links every non-kick entry to its still and demon
       );
     }
   }
+  // PDF pages in the Spanish edition published by Kukkiwon.
+  assert.equal(techniques["taegeuk-1"].moves[0].page, 54);
+  assert.equal(techniques.ilyeo.moves.at(-1).page, 84);
   assert.equal(files.size, 0);
   assert.equal(videos.size, 17);
 });
