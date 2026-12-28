@@ -731,7 +731,8 @@ test("School lifecycle and permission boundaries", async (t) => {
   );
   for (const j of jobs) await execute(env, j.id);
   assert.equal(storage.size, 0);
-  const later = Date.now() + 7 * 86400000 + 6 * 3600000;
+  // Noon in Managua, outside both recurring early-morning schedules.
+  const later = new Date(Date.now() + 7 * 86400000).setUTCHours(18, 0, 0, 0);
   const { id: bulkClass } = await admin.classes.create({
     groups: [group.id],
     start: later,

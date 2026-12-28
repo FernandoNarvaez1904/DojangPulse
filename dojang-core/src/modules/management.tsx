@@ -1,3 +1,4 @@
+import { StudentName } from "./student-name";
 import {
   Table,
   TableBody,
@@ -404,8 +405,7 @@ function Reports() {
               <TableRow key={r.studentId}>
                 <TableCell>
                   <div className="table-person">
-                    <Avatar name={full(r)} />
-                    <span>{full(r)}</span>
+                    <StudentName student={r} />
                   </div>
                 </TableCell>
                 <TableCell>

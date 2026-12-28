@@ -50,7 +50,7 @@ type HeadingProps = {
   title: string;
   back?: () => void;
   children?: ReactNode;
-  subtitle?: string;
+  subtitle?: ReactNode;
 };
 const avatarColors = [
   "bg-[#e7efff] text-[#244c9c]",

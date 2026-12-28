@@ -1,3 +1,5 @@
+import { StudentName } from "./student-name";
+
 import { Belt } from "../components/ui/belt";
 import {
   NativeSelect,
@@ -476,7 +478,7 @@ function Details(props: { studentId: string; close: () => void }) {
       </div>
       {can("students.archive") && (
         <ConfirmButton
-          title={"¿Archivar a " + full(p) + "?"}
+          title={<StudentName student={p} prefix="¿Archivar a " suffix="?" />}
           action="Archivar"
           busy={action.busy}
           destructive

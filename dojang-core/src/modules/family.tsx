@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { StudentName } from "./student-name";
 import { Delayed, PageLoading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -184,7 +185,9 @@ function Linked(props: { student: FamilyStudent }) {
         )}
       </div>
       <section>
-        <h2>{full(student)}</h2>
+        <h2>
+          <StudentName student={student} />
+        </h2>
         <p className="muted">
           <Belt name={student.rankName} /> · {studentId}
         </p>
@@ -254,7 +257,9 @@ export default function Family({
       {page !== "hoy" && (
         <Heading
           title={titles[page]}
-          subtitle={page === "carne" ? undefined : full(student)}
+          subtitle={
+            page === "carne" ? undefined : <StudentName student={student} />
+          }
         />
       )}
       {students.length > 1 && (

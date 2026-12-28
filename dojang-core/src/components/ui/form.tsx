@@ -34,7 +34,7 @@ export type Field = {
   multiple?: boolean;
 };
 type FormProps = {
-  title: string;
+  title: ReactNode;
   fields: Field[];
   submit: (values: Record<string, string>) => Promise<unknown>;
   close: () => void;

@@ -1,3 +1,4 @@
+import { StudentName } from "./student-name";
 import { Belt, RankTitle } from "../components/ui/belt";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api, rpc, type Item, UserError } from "../client/client";
 import { usePages } from "../client/pages";
 import { useView } from "../lib/navigation";
-import { full, label } from "../lib/format";
+import { label } from "../lib/format";
 import {
   Row,
   Heading,
@@ -40,7 +41,7 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
     const criteria = exam.rubric.criteria;
     return (
       <EditForm
-        title={full(student)}
+        title={<StudentName student={student} />}
         fields={[
           ...criteria.map((c, i): Field => ({
             name: "score" + i,
@@ -64,7 +65,7 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
   if (step === "result")
     return (
       <EditForm
-        title={full(student)}
+        title={<StudentName student={student} />}
         fields={[
           {
             name: "result",
@@ -101,7 +102,7 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
   if (step === "withdraw")
     return (
       <EditForm
-        title={"Retirar a " + full(student)}
+        title={<StudentName student={student} prefix="Retirar a " />}
         fields={[reason]}
         close={close}
         submit={(v) =>
@@ -110,7 +111,7 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
       />
     );
   return (
-    <Modal title={full(student)} close={close}>
+    <Modal title={<StudentName student={student} />} close={close}>
       <p>
         {studentId} · {student.gradeCount} evaluaciones
       </p>
@@ -251,7 +252,8 @@ function RegisterStudent({ exam, close }: { exam: Exam; close: () => void }) {
       }
     >
       <p>
-        {student.data ? full(student.data) : studentId} · {current?.name}
+        {student.data ? <StudentName student={student.data} /> : studentId} ·{" "}
+        {current?.name}
       </p>
       <Button variant="link" onClick={() => select("")}>
         Cambiar alumno
@@ -340,7 +342,7 @@ function ExamRoster({ examId }: { examId: string }) {
             {roster.items.map((r) => (
               <Row
                 key={r.studentId}
-                title={full(r)}
+                title={<StudentName student={r} />}
                 detail={<Belt code={r.toRank} />}
                 end={
                   r.success === null
