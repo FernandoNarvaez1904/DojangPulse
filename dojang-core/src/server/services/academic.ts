@@ -5,6 +5,15 @@ const reached =
 const minimum =
   "SELECT minimum_cycles FROM @exam_rule WHERE from_rank=? AND to_rank=?";
 
+const attendanceWindow = `SELECT count(*) total, count(CASE WHEN a.status='present' THEN 1 END) attended
+ FROM @class_roster roster JOIN @classSession s ON s.id=roster.session_id
+ LEFT JOIN @attendance a ON a.session_id=s.id AND a.person_id=roster.person_id
+ WHERE roster.person_id=? AND s.state='completed' AND s.archived_at IS NULL
+ AND coalesce(a.status,'absent')<>'excused' AND s.start_time>=? AND s.end_time<?`;
+const lastFailure = `SELECT max(e.date) FROM @exam_candidate a JOIN @examination e ON e.public_id=a.exam_id
+ JOIN @rankPromotion h ON h.id=a.promotion_id
+ WHERE a.student_id=? AND a.from_rank=? AND h.success=0
+ AND NOT EXISTS(SELECT 1 FROM @promotion_correction pc WHERE pc.promotion_id=h.id)`;
 export async function eligibility(
   c: Context,
   p: number,
@@ -48,6 +57,26 @@ FROM @persons p WHERE p.id=?`,
   const minimumCycles = Number(cycleInfo.minimum),
     cyclesReached = Number(cycleInfo.reached);
   const until = today.add({ days: 1 }).toZonedDateTime(time).epochMilliseconds;
+  const failed = await one(
+    c,
+    `SELECT (${lastFailure}) last`,
+    p,
+    Number(data.currentRank),
+  );
+  const start =
+    failed.last && String(failed.last) > since.toString()
+      ? Temporal.PlainDate.from(String(failed.last))
+      : since;
+  const readyOn = start.add({ months: 4 }).toString();
+  const windowStart = Math.max(
+    Number(data.since),
+    today.subtract({ months: 4 }).add({ days: 1 }).toZonedDateTime(time)
+      .epochMilliseconds,
+  );
+  const attendance = await one(c, attendanceWindow, p, windowStart, until);
+  const total = Number(attendance.total),
+    attended = Number(attendance.attended);
+  const attendancePercent = total ? Math.floor((100 * attended) / total) : null;
   const totals = await one(
     c,
     `SELECT count(*) classes,coalesce(sum(s.end_time-s.start_time),0) duration FROM @attendance a JOIN @classSession s ON s.id=a.session_id WHERE a.person_id=? AND a.status='present' AND s.state='completed' AND s.start_time>=? AND s.end_time<?`,
@@ -90,8 +119,21 @@ FROM @persons p WHERE p.id=?`,
   return {
     from: data.currentRank,
     to,
+    cycleStart: start.toString(),
+    readyOn,
+    attendancePercent,
+    attended,
+    total,
+    windowStart,
+    until,
+    person: p,
+    lastFailure: failed.last ?? null,
     eligible:
-      cyclesReached >= minimumCycles && requirements.every((r) => r.met),
+      today.toString() >= readyOn &&
+      attendancePercent !== null &&
+      attendancePercent >= 80 &&
+      cyclesReached >= minimumCycles &&
+      requirements.every((r) => r.met),
     minimumCycles,
     cyclesReached,
     cyclesRemaining: Math.max(0, minimumCycles - cyclesReached),
@@ -113,7 +155,20 @@ export function promotionGuard(
   return guard(
     c,
     `EXISTS(SELECT 1 FROM @rank_path WHERE source=? AND target=?)
-   AND (?=0 OR coalesce((${minimum}),0)<=(${reached}))`,
+   AND (?=0 OR (coalesce((${minimum}),0)<=(${reached})
+   AND (${lastFailure}) IS ?
+   AND EXISTS(SELECT 1 FROM (${attendanceWindow}) WHERE total>0 AND attended*5>=total*4)
+   AND (SELECT count(*) FROM @rankRequirement WHERE rankId=? AND archived_at IS NULL)=?
+   AND NOT EXISTS(
+     SELECT 1 FROM @rankRequirement r
+     LEFT JOIN json_each(?) j ON j.value->>'$.id'=r.id
+     WHERE r.rankId=? AND r.archived_at IS NULL AND
+      (j.value IS NULL OR r.levelNeeded<>(j.value->>'$.levelNeeded') OR r.unit<>(j.value->>'$.unit')
+       OR (r.unit IN ('level','repetitions') AND coalesce(
+         (SELECT level FROM @progress_history h WHERE h.person_id=? AND h.requirement_id=r.id AND recorded_at<? ORDER BY recorded_at DESC,id DESC LIMIT 1),
+         CASE WHEN NOT EXISTS(SELECT 1 FROM @progress_history h WHERE h.person_id=? AND h.requirement_id=r.id)
+         THEN (SELECT level FROM @rankRequirementPerson WHERE person_id=? AND requirement_id=r.id) END,0)<r.levelNeeded)))
+   ))`,
     from,
     to,
     Number(passed),
@@ -121,6 +176,20 @@ export function promotionGuard(
     to,
     evaluation.sinceDate,
     evaluation.asOf,
+    evaluation.person,
+    from,
+    evaluation.lastFailure,
+    evaluation.person,
+    evaluation.windowStart,
+    evaluation.until,
+    to,
+    evaluation.requirements.length,
+    JSON.stringify(evaluation.requirements),
+    to,
+    evaluation.person,
+    evaluation.until,
+    evaluation.person,
+    evaluation.person,
   );
 }
 

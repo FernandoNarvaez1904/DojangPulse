@@ -1,3 +1,4 @@
+import { medals } from "../lib/shinsa";
 import { isPoomsae, levels, PoomsaeGuide } from "./poomsae";
 import { StudentName } from "./student-name";
 import { Loading } from "../components/ui/loading";
@@ -536,7 +537,20 @@ function Evaluation(props: {
               label: "Nivel (mínimo " + selected.levelNeeded + ")",
               options: levels.map(([name], i) => [String(i), i + " · " + name]),
             }
-          : { name: "level", label: "Nivel o repeticiones", type: "number" },
+          : {
+              name: "level",
+              label:
+                selected?.name === medals
+                  ? "Medallas verificadas"
+                  : selected?.unit === "level"
+                    ? "Nivel · mínimo " + selected.levelNeeded
+                    : "Nivel o repeticiones",
+              type: "number",
+              max:
+                selected?.unit === "level"
+                  ? Math.max(10, selected.levelNeeded)
+                  : undefined,
+            },
       ]}
       submit={(v) =>
         rpc.progress.recordEvaluation({

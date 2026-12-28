@@ -1,3 +1,4 @@
+import { isShinsa } from "../../lib/shinsa";
 import { beltByName } from "../../ranks";
 import {
   PDFDocument,
@@ -167,14 +168,43 @@ export async function examDocument(
       label(page, regular, name, x + 70, 601, 12, 181);
     }
     label(page, bold, "Criterio", 46, 556, 13, 280, false, blue);
-    label(page, bold, "Peso", 365, 556, 13, 55, false, blue);
-    label(page, bold, "Puntos / 100", 473, 556, 13, 92, false, blue);
+    const official = isShinsa(rubric ?? null);
+    label(
+      page,
+      bold,
+      official ? "Máximo" : "Peso",
+      365,
+      556,
+      13,
+      55,
+      false,
+      blue,
+    );
+    label(
+      page,
+      bold,
+      official ? "Puntos" : "Puntos / 100",
+      473,
+      556,
+      13,
+      92,
+      false,
+      blue,
+    );
     for (let n = 0; n < 12; n++) {
       const y = 524 - n * 25,
         criterion = rubric?.criteria[n];
       if (criterion) {
         label(page, regular, criterion.name, 46, y, 12, 300);
-        label(page, regular, criterion.weight + "%", 365, y, 12, 60);
+        label(
+          page,
+          regular,
+          criterion.weight + (official ? " pts" : "%"),
+          365,
+          y,
+          12,
+          60,
+        );
       }
       rule(y - 7);
     }
@@ -190,6 +220,16 @@ export async function examDocument(
       270,
     );
     label(page, bold, "Resultado   __________________", 365, 211, 12, 200);
+    if (official)
+      label(
+        page,
+        regular,
+        "Teoría: mínimo 16/20    |    Conducta honorable, principios y aval del Maestro obligatorios",
+        46,
+        245,
+        10,
+        510,
+      );
     label(page, bold, "Observaciones", 46, 176, 12, 350);
     rule(149);
     rule(121);

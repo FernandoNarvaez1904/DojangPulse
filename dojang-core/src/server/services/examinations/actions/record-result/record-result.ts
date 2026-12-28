@@ -1,4 +1,9 @@
 import {
+  isShinsa,
+  theoryIndex,
+  theoryMinimum,
+} from "../../../../../lib/shinsa";
+import {
   type Context,
   z,
   allow,
@@ -22,6 +27,9 @@ export const examinationsRecordResultInput = z.strictObject({
   studentId: student,
   passed: z.boolean(),
   observations: name.optional(),
+  honorable: z.boolean().optional(),
+  principles: z.boolean().optional(),
+  endorsed: z.boolean().optional(),
 });
 export async function examinationsRecordResult(
   c: Context,
@@ -43,18 +51,28 @@ export async function examinationsRecordResult(
   const evaluation = await eligibility(c, p, to, String(entry.date));
   if (i.passed && !evaluation.eligible) fail();
   const { rubric } = examInfo(entry);
+  if (
+    i.passed &&
+    (!isShinsa(rubric) || !i.honorable || !i.principles || !i.endorsed)
+  )
+    fail();
   let finalScore: number | null = null;
   if (rubric) {
     const grades = await one(
       c,
-      `SELECT count(*) submitted,sum(weighted) points
+      `SELECT count(*) submitted,sum(weighted) points, min(json_extract(scores,'$[${theoryIndex}]')) theory
    FROM @exam_grade WHERE exam_id=? AND student_id=?`,
       i.examId,
       p,
     );
     if (!grades.submitted) fail();
     finalScore = Math.round(Number(grades.points) / Number(grades.submitted));
-    if (i.passed && finalScore < rubric.passingScore * 100) fail();
+    if (
+      i.passed &&
+      (Number(grades.theory) < theoryMinimum ||
+        finalScore < rubric.passingScore * 100)
+    )
+      fail();
   }
   const id = ulid();
   const certificate = i.passed
@@ -64,6 +82,9 @@ export async function examinationsRecordResult(
         student: entry.student,
         target: entry.target,
         date: entry.date,
+        honorable: i.honorable,
+        principles: i.principles,
+        endorsed: i.endorsed,
       })
     : null;
   return write(c, "examinations.recordResult", i.examId, [
@@ -83,9 +104,14 @@ export async function examinationsRecordResult(
           guard(
             c,
             `EXISTS(SELECT 1 FROM @exam_grade WHERE exam_id=? AND student_id=?)
+    AND (?=0 OR (SELECT min(json_extract(scores,'$[${theoryIndex}]')) FROM @exam_grade WHERE exam_id=? AND student_id=?)>=?)
     AND (SELECT round(avg(weighted)) FROM @exam_grade WHERE exam_id=? AND student_id=?)=?`,
             i.examId,
             p,
+            Number(i.passed),
+            i.examId,
+            p,
+            theoryMinimum,
             i.examId,
             p,
             finalScore,

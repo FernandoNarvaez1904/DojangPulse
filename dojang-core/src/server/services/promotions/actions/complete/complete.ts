@@ -35,7 +35,8 @@ export async function promotionsComplete(
 
   const p = await person(c, i.studentId);
   const evaluation = await eligibility(c, p, i.to);
-  if (i.passed && !evaluation.eligible) fail();
+  // A passing promotion must originate in a graded Shinsa.
+  if (i.passed) fail();
 
   const id = ulid();
   return write(c, "promotions.complete", i.studentId, [

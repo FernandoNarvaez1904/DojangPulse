@@ -1,3 +1,4 @@
+import { shinsa, isShinsa } from "../../../../../lib/shinsa";
 import { type Context, z, allow, fail, ulid, stmt, write } from "../../../core";
 import { examDate, schoolToday } from "../../../exam-calendar";
 import { examOptions } from "../../../exam";
@@ -10,6 +11,7 @@ export async function examinationsCreate(
   i: z.output<typeof examinationsCreateInput>,
 ) {
   allow(c);
+  if (i.rubric && !isShinsa(i.rubric)) fail("BAD_REQUEST");
   if (i.date < (await schoolToday(c))) fail("BAD_REQUEST");
   const id = ulid();
   return write(c, "examinations.create", id, [
@@ -19,7 +21,7 @@ export async function examinationsCreate(
       id,
       i.name,
       i.date,
-      i.rubric ? JSON.stringify(i.rubric) : null,
+      JSON.stringify(shinsa),
     ),
   ]);
 }

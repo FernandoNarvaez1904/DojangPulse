@@ -1,3 +1,5 @@
+import { Cycle } from "./shinsa";
+import { isShinsa, shinsa, theoryIndex, theoryMinimum } from "../lib/shinsa";
 import { StudentName } from "./student-name";
 import { Belt, RankTitle } from "../components/ui/belt";
 import { Input } from "@/components/ui/input";
@@ -8,7 +10,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { api, rpc, type Item, UserError } from "../client/client";
+import { api, rpc, type Item } from "../client/client";
 import { usePages } from "../client/pages";
 import { useView } from "../lib/navigation";
 import { label } from "../lib/format";
@@ -27,16 +29,23 @@ type Candidate = Item<typeof rpc.examinations.getRoster>;
 type Exam = Awaited<ReturnType<typeof rpc.examinations.get>>;
 type CandidateProps = { student: Candidate; exam: Exam; close: () => void };
 function CandidateDetails({ student, exam, close }: CandidateProps) {
-  const { can } = useView();
+  const { can, fmt } = useView();
   const [step, set] = useState("");
   const { studentId } = student,
     examId = exam.id;
+  const official = isShinsa(exam.rubric);
   const grades = usePages(
     ["exam-grades", examId, studentId],
     (cursor) => rpc.examinations.getGrades({ examId, studentId, cursor }),
     !!exam.rubric && can("examinations.getGrades"),
   );
   const allow = student.success === null && exam.state === "scheduled";
+  const readiness = useQuery({
+    ...api.progress.getEligibility.queryOptions({
+      input: { studentId, to: student.toRank, examId },
+    }),
+    enabled: allow,
+  });
   if (step === "grade" && exam.rubric) {
     const criteria = exam.rubric.criteria;
     return (
@@ -45,9 +54,15 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
         fields={[
           ...criteria.map((c, i): Field => ({
             name: "score" + i,
-            label: c.name + " · " + c.weight + " %",
+            label:
+              c.name +
+              (official
+                ? " · Máx. " +
+                  c.weight +
+                  (i === theoryIndex ? " (mínimo 16)" : "")
+                : " · " + c.weight + " %"),
             type: "number",
-            max: 100,
+            max: official ? c.weight : 100,
           })),
         ]}
         submit={(v) =>
@@ -62,6 +77,12 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
       />
     );
   }
+  const grade = grades.items[0];
+  const sufficient =
+    official &&
+    grade &&
+    grade.score >= shinsa.passingScore &&
+    (grade.scores[theoryIndex] ?? 0) >= theoryMinimum;
   if (step === "result")
     return (
       <EditForm
@@ -71,10 +92,23 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
             name: "result",
             label: "Resultado",
             options: [
-              ["yes", "Aprobado"],
+              ...(sufficient && readiness.data?.eligible
+                ? [["yes", "Aprobado"] as [string, string]]
+                : []),
               ["no", "No aprobado"],
             ],
           },
+          ...[
+            ["honorable", "Conducta honorable dentro y fuera del dojang"],
+            ["principles", "Cumple los principios del Taekwondo"],
+            ["endorsed", "Aval del Maestro"],
+          ].map(([name, label]): Field => ({
+            name: name!,
+            label: label!,
+            optional: true,
+            showFor: { name: "result", values: ["yes"] },
+            options: [["yes", "Confirmado"]],
+          })),
           {
             name: "notes",
             label: "Observaciones",
@@ -89,11 +123,16 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
             studentId,
             examId,
             passed: v.result === "yes",
+            honorable: v.honorable === "yes",
+            principles: v.principles === "yes",
+            endorsed: v.endorsed === "yes",
             observations: v.notes || undefined,
           })
         }
       >
         <p>
+          {!readiness.data?.eligible &&
+            "Faltan requisitos de ascenso. Solo puedes registrar un resultado no aprobado. "}
           El resultado queda registrado de forma permanente. Verifica el grado y
           la calificación antes de continuar.
         </p>
@@ -115,6 +154,12 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
       <p>
         {studentId} · {student.gradeCount} evaluaciones
       </p>
+      {allow && (
+        <Cycle studentId={studentId} to={student.toRank} examId={examId} />
+      )}
+      {grade && official && !sufficient && (
+        <p>Para aprobar se requieren 80/100 en total y 16/20 en teoría.</p>
+      )}
       <ButtonLink
         variant="default"
         target="_blank"
@@ -155,14 +200,18 @@ function CandidateDetails({ student, exam, close }: CandidateProps) {
       {allow && (
         <>
           {exam.rubric && !student.gradeCount && can("examinations.grade") && (
-            <Button variant="outline" onClick={() => set("grade")}>
+            <Button
+              variant="outline"
+              disabled={exam.date > fmt.today}
+              onClick={() => set("grade")}
+            >
               Calificar
             </Button>
           )}
           {can("examinations.recordResult") && (
             <Button
               variant="action"
-              disabled={!!exam.rubric && student.gradeCount === 0}
+              disabled={!grade || !readiness.data || exam.date > fmt.today}
               onClick={() => set("result")}
             >
               Registrar resultado
@@ -296,7 +345,11 @@ function ExamRoster({ examId }: { examId: string }) {
             <>
               <h2>Rúbrica · mínimo {exam.rubric.passingScore}</h2>
               {exam.rubric.criteria.map((c) => (
-                <Row key={c.name} title={c.name} end={c.weight + " %"} />
+                <Row
+                  key={c.name}
+                  title={c.name}
+                  end={c.weight + (isShinsa(exam.rubric) ? " pts" : " %")}
+                />
               ))}
             </>
           )}
@@ -411,70 +464,37 @@ function NewExam({ series, close }: { series: boolean; close: () => void }) {
     },
   ];
   if (series)
-    fields.push(
-      {
-        name: "interval",
-        label: "Cada cuántos meses",
-        type: "number",
-        min: 1,
-        max: 36,
-        initial: "4",
-      },
-      { name: "end", label: "Fin de la serie", type: "date", optional: true },
-    );
-  fields.push(
-    {
-      name: "criteria",
-      label: "Criterios y pesos · uno por línea, suma 100",
-      section: "Evaluación",
+    fields.push({
+      name: "end",
+      label: "Fin de la serie",
+      type: "date",
       optional: true,
-      type: "textarea",
-      placeholder: "Técnica 60\nPoomsae 40",
-    },
-    {
-      name: "pass",
-      label: "Puntaje mínimo",
-      type: "number",
-      min: 1,
-      max: 100,
-      initial: "70",
-    },
-  );
+    });
   return (
     <EditForm
       title={series ? "Nuevo ciclo" : "Nuevo examen"}
       close={close}
       fields={fields}
       submit={async (v) => {
-        const criteria = v.criteria?.split("\n").map((s) => {
-          const parts = s.trim().split(/\s+/),
-            weight = Number(parts.pop());
-          return { name: parts.join(" "), weight };
-        });
-        if (
-          criteria &&
-          (criteria.some((c) => !c.name || c.weight < 1) ||
-            criteria.reduce((a, c) => a + c.weight, 0) !== 100)
-        )
-          throw new UserError(
-            "Indica un nombre y un peso por línea. La suma debe ser 100.",
-          );
-        const common = {
-          name: v.name!,
-          rubric: criteria
-            ? { criteria, passingScore: Number(v.pass) }
-            : undefined,
-        };
+        const common = { name: v.name! };
         if (series)
           await rpc.examinations.createSeries({
             ...common,
             firstDate: v.date!,
-            intervalMonths: Number(v.interval),
+            intervalMonths: 4,
             endDate: v.end || undefined,
           });
         else await rpc.examinations.create({ ...common, date: v.date! });
       }}
-    />
+    >
+      <p>Shinsa · Cada 4 meses. Mínimo de 80/100 y 16/20 en teoría.</p>
+      <details>
+        <summary className="cursor-pointer">Rúbrica oficial</summary>
+        {shinsa.criteria.map((c) => (
+          <Row key={c.name} title={c.name} end={c.weight + " pts"} />
+        ))}
+      </details>
+    </EditForm>
   );
 }
 export default function Exams() {

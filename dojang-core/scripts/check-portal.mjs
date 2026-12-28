@@ -338,7 +338,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .add({ days: phone ? 25 : 24 })
     .toString();
   await page.getByLabel("Fecha", { exact: true }).fill(date);
-  await page.getByLabel(/Criterios y pesos/).fill("Técnica 60\nPoomsae 40");
+  await editor.getByText("Rúbrica oficial").waitFor();
   // A mutation refreshes this list. Keep both empty and populated results
   // visible on the two browser passes until the updated request resolves.
   const previous = page
@@ -1056,8 +1056,19 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .filter({ visible: true })
     .first()
     .waitFor();
+  if (!phone)
+    await sql(
+      "INSERT INTO @rankRequirement(public_id,rankId,name,unit,levelNeeded) SELECT lower(hex(randomblob(16))),id,'Taegeuk 6 · Yuk Jang','level',8 FROM @ranks WHERE code='GUP_3'",
+    ).run();
   await click("Progreso");
   await page.getByRole("heading", { name: "Progreso" }).waitFor();
+  await page.getByText("Preparación para el Shinsa").waitFor();
+  await page.getByText("Taegeuk 6 · Yuk Jang", { exact: true }).waitFor();
+  await page
+    .getByText(/Sin evaluar/)
+    .first()
+    .waitFor();
+  await shot(phone ? "shinsa-phone" : "shinsa-wide");
   const upcoming = Temporal.Now.zonedDateTimeISO("America/Managua")
     .add({ months: 1 })
     .with({ day: phone ? 11 : 10, hour: 10 }).epochMilliseconds;

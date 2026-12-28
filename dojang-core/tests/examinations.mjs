@@ -1,3 +1,27 @@
+import { shinsa } from "../src/lib/shinsa.ts";
+const clearance = { honorable: true, principles: true, endorsed: true };
+const passing = [9, 9, 9, 9, 18, 13, 13, 9];
+async function attendance(sql, studentId, status, days) {
+  const start = Date.now() - days * 86400000;
+  const id = (
+    await sql(
+      "INSERT INTO @classSession(start_time,end_time,state) VALUES(?,?,'completed') RETURNING id",
+      start,
+      start + 3600000,
+    )
+  ).results[0].id;
+  await sql(
+    "INSERT INTO @class_roster(session_id,person_id) SELECT ?,person_id FROM @registration WHERE student_id=?",
+    id,
+    studentId,
+  );
+  await sql(
+    "INSERT INTO @attendance(session_id,person_id,status) SELECT ?,person_id,? FROM @registration WHERE student_id=?",
+    id,
+    status,
+    studentId,
+  );
+}
 import assert from "node:assert/strict";
 import { Temporal } from "@js-temporal/polyfill";
 import { PDFDocument } from "pdf-lib";
@@ -115,13 +139,15 @@ export async function examinations({
       passed: true,
     }),
   );
-  const rubric = {
-    passingScore: 70,
-    criteria: [
-      { name: "Técnica", weight: 60 },
-      { name: "Poomsae", weight: 40 },
-    ],
-  };
+  const rubric = shinsa;
+  await assert.rejects(exams.createSeries({ ...plan, intervalMonths: 3 }));
+  await assert.rejects(
+    exams.create({
+      name: "Bad",
+      date,
+      rubric: { ...rubric, passingScore: 70 },
+    }),
+  );
   await assert.rejects(
     exams.create({
       name: "Bad",
@@ -158,7 +184,21 @@ export async function examinations({
     );
   await assert.rejects(file("certificate"));
   const sheet = await file("exam-sheet");
-  const grade = { examId, studentId, scores: [95, 80] };
+  const grade = { examId, studentId, scores: passing };
+  assert.deepEqual(
+    (await exams.get({ examId: calendar[0].id })).rubric,
+    shinsa,
+  );
+  await assert.rejects(
+    exams.grade({ ...grade, scores: [11, ...passing.slice(1)] }),
+  );
+  await assert.rejects(
+    student.progress.getEligibility({ studentId, to, examId }),
+  );
+  assert.equal(
+    (await admin.progress.getEligibility({ studentId, to, examId })).asOf,
+    date,
+  );
   await assert.rejects(admin.examinations.grade({ ...grade, scores: [100] }));
   assert.equal((await admin.examinations.grade(grade)).score, 89);
   await assert.rejects(admin.examinations.grade(grade));
@@ -166,7 +206,7 @@ export async function examinations({
     (await exams.getGrades({ examId, studentId })).items[0].score,
     89,
   );
-  const result = { examId, studentId, passed: true };
+  const result = { examId, studentId, passed: true, ...clearance };
   await assert.rejects(exams.recordResult(result));
   assert.equal(
     (await check()).cyclesReached,
@@ -175,7 +215,25 @@ export async function examinations({
   );
   await assert.rejects(exams.recordResult(result));
   await exams.setRule({ ...rule, revision: 1, minimumCycles: 1 });
+  assert.equal((await check()).eligible, false);
+  await sql(
+    "UPDATE @persons SET created_at=? WHERE user_id='student'",
+    Date.now() - 150 * 86400000,
+  );
+  for (const [k, status] of [
+    "absent",
+    "present",
+    "present",
+    "excused",
+  ].entries())
+    await attendance(sql, studentId, status, 90 + k);
+  assert.equal((await check()).attendancePercent, 75);
+  await assert.rejects(exams.recordResult(result));
+  await attendance(sql, studentId, "present", 99);
+  assert.equal((await check()).attendancePercent, 80);
   assert.equal((await check()).eligible, true);
+  for (const key of Object.keys(clearance))
+    await assert.rejects(exams.recordResult({ ...result, [key]: false }));
   await assert.rejects(
     admin.promotions.complete({
       studentId,
@@ -255,15 +313,37 @@ export async function examinations({
   const cancelled = await exams.create({ date, name: "Retiro" });
   await exams.register({ ...reg, examId: cancelled.id });
   await exams.cancel({ examId: cancelled.id, revision: 1, reason });
+  const low = await exams.create({ date, name: "Resultado de 79 puntos" });
+  const lowAttempt = { examId: low.id, studentId };
+  await exams.register({ ...lowAttempt, to });
+  await exams.grade({ ...lowAttempt, scores: [8, 8, 8, 8, 16, 12, 12, 7] });
+  assert.equal((await check()).eligible, true);
+  await assert.rejects(
+    exams.recordResult({ ...lowAttempt, passed: true, ...clearance }),
+  );
   const failed = await exams.create({ date, name: "Segundo examen", rubric });
   const attempt = { examId: failed.id };
   await exams.register({ examId: failed.id, studentId, to });
-  await exams.grade({ ...attempt, studentId, scores: [50, 40] });
+  await exams.grade({
+    ...attempt,
+    studentId,
+    scores: [10, 10, 10, 10, 15, 15, 15, 10],
+  });
   await assert.rejects(
-    exams.recordResult({ ...attempt, studentId, passed: true }),
+    exams.recordResult({ ...attempt, studentId, passed: true, ...clearance }),
   );
   await exams.recordResult({ ...attempt, studentId, passed: false });
+  assert.equal(
+    (await check()).requirements.find((r) => r.id === req.id).value,
+    4,
+  );
   assert.equal((await student.students.get({ studentId })).currentRank, from);
+  assert.equal((await check()).eligible, false);
+  assert.equal((await check()).readyOn, today.add({ months: 4 }).toString());
+  await sql(
+    "UPDATE @persons SET created_at=? WHERE user_id='student'",
+    Date.now() - 60 * 86400000,
+  );
 }
 
 // The historical calendar seeded for the badge tests includes one cancelled cycle,
@@ -278,9 +358,10 @@ export async function twoCyclePromotion({ admin, profile, sql }) {
   });
   await sql(
     "UPDATE @persons SET created_at=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?)",
-    Date.now() - 35 * 86400000,
+    Date.now() - 145 * 86400000,
     studentId,
   );
+  await attendance(sql, studentId, "present", 3);
   const exam = admin.examinations;
   await exam.setRule({ from: blue.id, to: red.id, minimumCycles: 2 });
   await exam.setRule({ from: red.id, to: black.id, minimumCycles: 1 });
@@ -288,7 +369,7 @@ export async function twoCyclePromotion({ admin, profile, sql }) {
     studentId,
     to: red.id,
   });
-  assert.equal(progress.cyclesReached, 2);
+  assert.equal(progress.cyclesReached, 3);
   assert.equal(progress.eligible, true);
   const today = Temporal.Now.plainDateISO("America/Managua").toString();
   const list = await exam.list({
@@ -298,7 +379,9 @@ export async function twoCyclePromotion({ admin, profile, sql }) {
   });
   const examId = list.items.find((e) => e.seriesId).id;
   await exam.register({ examId, studentId, to: red.id });
+  await exam.grade({ examId, studentId, scores: [8, 8, 8, 8, 16, 12, 12, 8] });
   const result = await exam.recordResult({
+    ...clearance,
     examId,
     studentId,
     passed: true,

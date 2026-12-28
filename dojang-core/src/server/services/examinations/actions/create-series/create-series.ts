@@ -1,3 +1,4 @@
+import { shinsa, isShinsa } from "../../../../../lib/shinsa";
 import {
   type Context,
   z,
@@ -18,6 +19,8 @@ export async function examinationsCreateSeries(
   i: z.output<typeof examinationsCreateSeriesInput>,
 ) {
   allow(c);
+  if (i.rubric && !isShinsa(i.rubric)) fail("BAD_REQUEST");
+  if (i.intervalMonths !== 4) fail("BAD_REQUEST");
   const today = await schoolToday(c);
   if (i.firstDate < today || (i.endDate && i.endDate < i.firstDate))
     fail("BAD_REQUEST");
@@ -38,7 +41,7 @@ export async function examinationsCreateSeries(
       i.firstDate,
       i.intervalMonths,
       i.endDate ?? null,
-      i.rubric ? JSON.stringify(i.rubric) : null,
+      JSON.stringify(shinsa),
     ),
     generateCycles(c, plan, upcoming(plan, today)),
     stmt(c, "SELECT public_id FROM @exam_series WHERE public_id=?", id),

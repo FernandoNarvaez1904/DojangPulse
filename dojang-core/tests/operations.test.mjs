@@ -377,13 +377,28 @@ test("School lifecycle and permission boundaries", async (t) => {
   });
   assert.equal(eligibility.from, rank.id);
   assert.equal(eligibility.requirements[0].id, req.id);
-  assert.equal(eligibility.eligible, true);
+  assert.equal(eligibility.eligible, false);
+  assert.equal(eligibility.attendancePercent, null);
+  await assert.rejects(
+    admin.promotions.complete({
+      studentId,
+      from: rank.id,
+      to: next.id,
+      passed: true,
+    }),
+  );
   await admin.promotions.complete({
     studentId,
     from: rank.id,
     to: next.id,
-    passed: true,
+    passed: false,
   });
+  // Historical direct promotions still display and support correction.
+  await sql(
+    "INSERT INTO @rankPromotion(public_id,studentId,fromRank,toRank,success) SELECT lower(hex(randomblob(16))),person_id,p.currentRank,r.id,1 FROM @registration a JOIN @persons p ON a.person_id=p.id JOIN @ranks r ON r.code=? WHERE a.student_id=?",
+    next.id,
+    studentId,
+  );
   assert.equal(
     (await student.students.get({ studentId })).currentRank,
     next.id,
@@ -1046,6 +1061,25 @@ test("School lifecycle and permission boundaries", async (t) => {
   );
   await sql(
     "INSERT INTO @rankRequirement(public_id,rankId,name,levelNeeded,unit) SELECT lower(hex(randomblob(16))),id,'Taegeuk 8 · Pal Jang',8,'level' FROM @ranks WHERE code IN ('DAN_1','POOM_1')",
+  );
+  const { curriculum } = await import("../scripts/shinsa.mjs");
+  await sql(curriculum);
+  assert.equal((await sql(curriculum)).results.length, 0);
+  assert.equal(
+    (
+      await sql(
+        "SELECT count(*) n FROM @rankRequirement q JOIN @ranks r ON r.id=q.rankId WHERE r.code='DAN_1'",
+      )
+    ).results[0].n,
+    22,
+  );
+  assert.equal(
+    (
+      await sql(
+        "SELECT count(*) n FROM @rankRequirement q JOIN @ranks r ON r.id=q.rankId WHERE r.code='GUP_8' AND q.name='Taegeuk 1 · Il Jang'",
+      )
+    ).results[0].n,
+    1,
   );
   const sharedGoals = (
     await student.me.getProgress({ studentId })

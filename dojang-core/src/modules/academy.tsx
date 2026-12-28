@@ -1,3 +1,5 @@
+import { RequirementGroups } from "./shinsa";
+import { medals } from "../lib/shinsa";
 import { StudentName } from "./student-name";
 import {
   Table,
@@ -392,15 +394,30 @@ function Requirements(props: { id: string; name: string; close: () => void }) {
     );
   return (
     <Modal title={props.name} close={props.close}>
+      <p>
+        Shinsa · 4 meses completos y 80 % de asistencia. No se cuentan las
+        ausencias justificadas.
+      </p>
       <State query={items} />
-      {items.items.map((r) => (
-        <Row
-          key={r.id}
-          title={r.name}
-          detail={r.id}
-          end={r.levelNeeded + " " + r.unit}
+      {
+        <RequirementGroups
+          items={items.items}
+          render={(r) => (
+            <Row
+              key={r.id}
+              title={r.name}
+              detail={r.id}
+              end={
+                r.name === medals
+                  ? "10 medallas"
+                  : r.unit === "level" && r.levelNeeded <= 10
+                    ? r.levelNeeded + " / 10"
+                    : r.levelNeeded + " " + r.unit
+              }
+            />
+          )}
         />
-      ))}
+      }
       <More {...items.more} />
       {can("requirements.create") && (
         <Button variant="outline" onClick={() => start(true)}>

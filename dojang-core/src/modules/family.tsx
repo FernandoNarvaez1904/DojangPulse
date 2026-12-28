@@ -1,3 +1,6 @@
+import { Cycle, RequirementGroups } from "./shinsa";
+import { beltByName } from "../ranks";
+import { medals } from "../lib/shinsa";
 import { isPoomsae, levels, PoomsaeGuide } from "./poomsae";
 import { CardPrivacy } from "./card-privacy";
 import { accessibleStudent } from "../lib/navigation";
@@ -52,7 +55,7 @@ function FamilyRecords(props: { studentId: string }) {
   );
   const progress = usePages(
     ["progress", studentId],
-    (cursor) => rpc.me.getProgress({ studentId, cursor }),
+    (cursor) => rpc.me.getProgress({ studentId, cursor, limit: 100 }),
     page === "progreso",
   );
   const exams = usePages(
@@ -76,46 +79,56 @@ function FamilyRecords(props: { studentId: string }) {
   return (
     <>
       <State query={query} />
-      {page === "progreso" &&
-        progress.items.map((r) => (
-          <Row
-            key={r.requirementId}
-            title={r.name}
-            detail={
-              <>
-                {r.belts}
-                <br />
-                {[
-                  r.level === null
-                    ? "Sin evaluar"
-                    : isPoomsae(r)
-                      ? levels[r.level]?.[0]
-                      : null,
-                  isPoomsae(r)
-                    ? "Mínimo para aprobar: " + r.levelNeeded
-                    : "Meta: " +
-                      r.levelNeeded +
-                      " " +
-                      ({
-                        classes: "clases",
-                        minutes: "minutos",
-                        days: "días",
-                        months: "meses",
-                        repetitions: "repeticiones",
-                        level: "niveles",
-                      }[r.unit] ?? r.unit),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </>
-            }
-            end={
-              r.level === null
-                ? "—"
-                : r.level + " / " + (isPoomsae(r) ? 10 : r.levelNeeded)
-            }
-          />
-        ))}
+      {page === "progreso" && (
+        <RequirementGroups
+          items={progress.items}
+          render={(r) => (
+            <Row
+              key={r.requirementId}
+              title={r.name}
+              detail={
+                <>
+                  {r.belts}
+                  <br />
+                  {[
+                    r.level === null
+                      ? "Sin evaluar"
+                      : isPoomsae(r)
+                        ? levels[r.level]?.[0]
+                        : null,
+                    r.name === medals
+                      ? "Meta: 10 medallas"
+                      : r.unit === "level" && r.levelNeeded <= 10
+                        ? "Mínimo para aprobar: " + r.levelNeeded
+                        : "Meta: " +
+                          r.levelNeeded +
+                          " " +
+                          ({
+                            classes: "clases",
+                            minutes: "minutos",
+                            days: "días",
+                            months: "meses",
+                            repetitions: "repeticiones",
+                            level: "niveles",
+                          }[r.unit] ?? r.unit),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </>
+              }
+              end={
+                r.level === null
+                  ? "—"
+                  : r.level +
+                    " / " +
+                    (r.unit === "level" && r.levelNeeded <= 10
+                      ? 10
+                      : r.levelNeeded)
+              }
+            />
+          )}
+        />
+      )}
       {page === "progreso" && <PoomsaeGuide />}
       {page === "asistencia" &&
         history.items.map((r) => (
@@ -285,7 +298,17 @@ function Linked(props: { student: FamilyStudent }) {
     );
   if (page === "historial") return <StudentHistory studentId={studentId} />;
   if (page === "horario") return <MonthlySchedule studentId={studentId} />;
-  if (!home) return <FamilyRecords studentId={studentId} />;
+  if (!home) {
+    const to = beltByName(student.rankName)?.next[0];
+    return (
+      <>
+        {page === "progreso" && to && can("progress.getEligibility") && (
+          <Cycle studentId={studentId} to={to} />
+        )}
+        <FamilyRecords studentId={studentId} />
+      </>
+    );
+  }
   const links: [Page, string][] = [
     ["progreso", "me.getProgress"],
     ["asistencia", "me.getAttendance"],

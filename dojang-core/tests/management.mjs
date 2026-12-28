@@ -603,7 +603,8 @@ export async function management({
     name: "Kicks",
     level: 3,
   });
-  const promotion = (await admin.promotions.list({ studentId })).items[0];
+  const promotion = (await admin.promotions.list({ studentId, sort: "desc" }))
+    .items[0];
   await admin.promotions.correct({ promotionId: promotion.id, reason });
   assert.equal(
     (await first("SELECT count(*) n FROM @promotion_correction")).n,

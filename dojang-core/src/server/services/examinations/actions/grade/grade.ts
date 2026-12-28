@@ -1,3 +1,4 @@
+import { isShinsa } from "../../../../../lib/shinsa";
 import {
   type Context,
   z,
@@ -25,10 +26,18 @@ export async function examinationsGrade(
   const { rubric } = examInfo(exam);
   if (!rubric || i.scores.length !== rubric.criteria.length)
     fail("BAD_REQUEST");
-  const score = rubric.criteria.reduce(
-    (sum, item, k) => sum + item.weight * i.scores[k]!,
-    0,
-  );
+  const official = isShinsa(rubric);
+  if (
+    official &&
+    i.scores.some((score, k) => score > rubric.criteria[k]!.weight)
+  )
+    fail("BAD_REQUEST");
+  const score = official
+    ? 100 * i.scores.reduce((sum, v) => sum + v, 0)
+    : rubric.criteria.reduce(
+        (sum, item, k) => sum + item.weight * i.scores[k]!,
+        0,
+      );
   return write(c, "examinations.grade", i.examId, [
     guard(
       c,

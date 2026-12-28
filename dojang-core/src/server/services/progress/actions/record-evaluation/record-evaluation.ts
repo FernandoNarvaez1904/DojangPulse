@@ -2,6 +2,7 @@ import { publicId, resolveId } from "../../../identity";
 import {
   type Context,
   allow,
+  guard,
   z,
   student,
   stmt,
@@ -26,6 +27,12 @@ export async function progressRecordEvaluation(
 
   const p = await person(c, i.studentId);
   return write(c, "progress.recordEvaluation", i.studentId, [
+    guard(
+      c,
+      "EXISTS(SELECT 1 FROM @rankRequirement WHERE id=? AND archived_at IS NULL AND (unit<>'level' OR ?<=max(10,levelNeeded)))",
+      i.requirementId,
+      i.level,
+    ),
     stmt(
       c,
       "INSERT INTO @progress_history(person_id,requirement_id,level,actor,recorded_at) VALUES(?,?,?,?,?)",
