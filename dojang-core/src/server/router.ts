@@ -1,4 +1,16 @@
 import {
+  attendanceReviewAbsence,
+  attendanceReviewAbsenceInput,
+} from "./services/attendance/actions/review-absence/review-absence";
+import {
+  attendanceListAbsences,
+  attendanceListAbsencesInput,
+} from "./services/attendance/queries/list-absences/list-absences";
+import {
+  attendanceRequestAbsence,
+  attendanceRequestAbsenceInput,
+} from "./services/attendance/actions/request-absence/request-absence";
+import {
   meGetMedical,
   meGetMedicalInput,
 } from "./services/me/queries/get-medical/get-medical";
@@ -1054,6 +1066,24 @@ export function createRouter(
       ),
     },
     attendance: {
+      reviewAbsence: bind(
+        "attendance.reviewAbsence",
+        attendanceReviewAbsenceInput,
+        attendanceReviewAbsence,
+        dto.ack,
+      ),
+      listAbsences: bind(
+        "attendance.listAbsences",
+        attendanceListAbsencesInput,
+        attendanceListAbsences,
+        dto.list(dto.absence),
+      ),
+      requestAbsence: bind(
+        "attendance.requestAbsence",
+        attendanceRequestAbsenceInput,
+        attendanceRequestAbsence,
+        dto.ack,
+      ),
       finalize: bind(
         "attendance.finalize",
         attendanceFinalizeInput,
@@ -1205,7 +1235,7 @@ export function createRouter(
         "me.getSchedule",
         meGetScheduleInput,
         meGetSchedule,
-        dto.list(dto.namedSession),
+        dto.list(dto.namedSession.extend({ absenceStatus: dto.absenceStatus })),
       ),
       getPortalContext: bind(
         "me.getPortalContext",

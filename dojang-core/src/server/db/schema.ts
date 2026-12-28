@@ -764,3 +764,25 @@ export const examCredit = createTable(
     index("credited_exam").on(t.examId),
   ],
 );
+
+export const absenceRequests = createTable(
+  "absence_request",
+  {
+    sessionId: integer("session_id")
+      .notNull()
+      .references(() => classSession.id),
+    personId: integer("person_id")
+      .notNull()
+      .references(() => persons.id),
+    reason: text("reason").notNull(),
+    requestedBy: text("requested_by").notNull(),
+    requestedAt: integer("requested_at").notNull(),
+    decision: text("decision", { enum: ["excused", "absent"] }),
+    reviewedBy: text("reviewed_by"),
+    reviewedAt: integer("reviewed_at"),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.personId] }),
+    check("valid_absence_decision", sql`${t.decision} IN ('excused','absent')`),
+  ],
+);

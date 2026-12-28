@@ -1,3 +1,4 @@
+import { pendingAbsence } from "../../../absence";
 import { publicId } from "../../../identity";
 import {
   type Context,
@@ -20,6 +21,7 @@ export async function attendanceFinalize(
   allow(c);
   const s = await lesson(c, i.classId);
   return write(c, "attendance.finalize", i.classId, [
+    guard(c, `NOT EXISTS(SELECT 1 ${pendingAbsence} AND s.id=?)`, Number(s.id)),
     stmt(
       c,
       "UPDATE @classSession SET revision=revision+1,state='completed' WHERE id=? AND state='active'",

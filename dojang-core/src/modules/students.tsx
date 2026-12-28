@@ -67,6 +67,24 @@ export function StudentEditor(props: EditorProps) {
     { name: "lastName", label: "Apellidos", half: true },
     { name: "birthDate", label: "Fecha de nacimiento", type: "date" },
     {
+      name: "weight",
+      label: "Peso (kg)",
+      type: "number",
+      decimal: true,
+      min: 0.01,
+      optional: true,
+      half: true,
+    },
+    {
+      name: "height",
+      label: "Altura (cm)",
+      type: "number",
+      decimal: true,
+      min: 0.01,
+      optional: true,
+      half: true,
+    },
+    {
       name: "email",
       label: "Correo",
       type: "email",
@@ -114,6 +132,8 @@ export function StudentEditor(props: EditorProps) {
           firstName: v.firstName!,
           lastName: v.lastName!,
           birthDate: v.birthDate!,
+          height: v.height ? Number(v.height) : undefined,
+          weight: v.weight ? Number(v.weight) : undefined,
           email: v.email || undefined,
           phone: v.phone || undefined,
           address: v.address || undefined,
@@ -123,8 +143,6 @@ export function StudentEditor(props: EditorProps) {
             ...info,
             revision: p.revision,
             studentId: p.studentId,
-            height: p.height ?? undefined,
-            weight: p.weight ?? undefined,
           });
         else {
           const result = await rpc.students.create({
@@ -409,6 +427,14 @@ function Details(props: { studentId: string; close: () => void }) {
                 <dt>Nacimiento</dt>
                 <dd>{fmt.date(p.birthDate)}</dd>
               </div>
+              <div>
+                <dt>Peso</dt>
+                <dd>{p.weight == null ? "—" : p.weight + " kg"}</dd>
+              </div>
+              <div>
+                <dt>Altura</dt>
+                <dd>{p.height == null ? "—" : p.height + " cm"}</dd>
+              </div>
               {p.email && (
                 <div>
                   <dt>Correo</dt>
@@ -425,18 +451,6 @@ function Details(props: { studentId: string; close: () => void }) {
                 <div>
                   <dt>Dirección</dt>
                   <dd>{p.address}</dd>
-                </div>
-              )}
-              {p.height != null && (
-                <div>
-                  <dt>Estatura</dt>
-                  <dd>{p.height} cm</dd>
-                </div>
-              )}
-              {p.weight != null && (
-                <div>
-                  <dt>Peso</dt>
-                  <dd>{p.weight} kg</dd>
                 </div>
               )}
             </dl>

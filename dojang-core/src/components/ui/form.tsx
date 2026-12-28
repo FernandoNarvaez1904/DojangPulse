@@ -23,6 +23,7 @@ export type Field = {
   section?: string;
   half?: boolean;
   type?: "date" | "time" | "number" | "email" | "tel" | "text" | "textarea";
+  decimal?: boolean;
   min?: number;
   max?: number;
   placeholder?: string;
@@ -66,7 +67,9 @@ export function EditForm(props: FormProps) {
                   : f.type === "email"
                     ? z.email().safeParse(value).success
                     : f.type === "number"
-                      ? Number.isSafeInteger(Number(value)) &&
+                      ? (f.decimal
+                          ? Number.isFinite(Number(value))
+                          : Number.isSafeInteger(Number(value))) &&
                         Number(value) >= (f.min ?? 0) &&
                         Number(value) <= (f.max ?? 1e12)
                       : f.options
@@ -77,7 +80,9 @@ export function EditForm(props: FormProps) {
               f.type === "email"
                 ? "Escribe un correo válido."
                 : f.type === "number"
-                  ? "Escribe un número entero dentro del rango permitido."
+                  ? f.decimal
+                    ? "Escribe un número positivo."
+                    : "Escribe un número entero dentro del rango permitido."
                   : f.options
                     ? "Selecciona una opción."
                     : "Completa este campo.",
@@ -221,6 +226,7 @@ export function EditForm(props: FormProps) {
                         <Input
                           {...input}
                           type={f.type ?? "text"}
+                          step={f.decimal ? "any" : undefined}
                           min={f.min}
                           max={f.max}
                           maxLength={200}

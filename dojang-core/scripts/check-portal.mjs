@@ -521,6 +521,12 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await recordName.waitFor();
   await page.getByRole("heading", { name: "Ficha médica" }).waitFor();
   await page.getByRole("heading", { name: "Emergencias" }).waitFor();
+  await click("Editar datos");
+  await page.getByLabel("Peso (kg)").fill("54.5");
+  await page.getByLabel("Altura (cm)").fill("160.5");
+  await click("Guardar");
+  await page.getByText("54.5 kg", { exact: true }).waitFor();
+  await page.getByText("160.5 cm", { exact: true }).waitFor();
   await click("Editar ficha médica");
   await page
     .getByRole("dialog")
@@ -586,6 +592,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     "UPDATE @user SET role='student,guardian', name='Carlos Vega' WHERE id=?",
     id,
   ).run();
+  if (!phone)
+    await sql("UPDATE @persons SET birthDate='1992-02-29' WHERE id=1").run();
   await sql("INSERT INTO @guardian_access VALUES(?,1,1)", id).run();
   for (const [view, label] of [
     ["admin", "Alumnos"],
@@ -679,6 +687,8 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await guardianForm.getByLabel("Tipo de sangre").selectOption("AB-");
   await click("Guardar");
   await guardianForm.waitFor({ state: "hidden" });
+  if (!phone)
+    await sql("UPDATE @persons SET birthDate='2012-02-29' WHERE id=1").run();
   assert.deepEqual(
     await sql(
       "SELECT emergency_phone,blood_type FROM @medical WHERE person_id=1",
@@ -950,6 +960,65 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     .waitFor();
   await click("Progreso");
   await page.getByRole("heading", { name: "Progreso" }).waitFor();
+  const upcoming = Temporal.Now.zonedDateTimeISO("America/Managua")
+    .add({ months: 1 })
+    .with({ day: phone ? 11 : 10, hour: 10 }).epochMilliseconds;
+  const slot = await sql(
+    "INSERT INTO @classSession(start_time,end_time) VALUES(?,?) RETURNING id",
+    upcoming,
+    upcoming + 3600000,
+  ).first();
+  await sql(
+    "INSERT INTO @classSessionGroup(session_id,group_id) VALUES(?,1)",
+    slot.id,
+  ).run();
+  await page.goto(origin + "/portal?page=horario");
+  await click("Mes siguiente");
+  await page
+    .getByRole("button", { name: /Justificar ausencia/ })
+    .first()
+    .click();
+  await page.getByLabel("Motivo de la ausencia").fill("Viaje familiar");
+  await click("Enviar solicitud");
+  const pendingCell = page.locator('.family-month [data-status="pending"]');
+  await pendingCell.waitFor();
+  if (phone) {
+    await page.locator(".absence-legend").getByText("Pendiente").waitFor();
+    await pendingCell.locator("svg").waitFor();
+    assert.equal((await pendingCell.locator("strong").boundingBox()).width, 1);
+  } else await pendingCell.getByText("Pendiente").waitFor();
+  await shot(phone ? "absence-mobile" : "absence-wide");
+  await sql("UPDATE @user SET role='admin' WHERE id=?", id).run();
+  await page.goto(origin + "/portal?page=clases");
+  const inbox = page.getByRole("region", { name: "Solicitudes de ausencia" });
+  await inbox.getByText("Viaje familiar").waitFor();
+  for (const width of phone ? [320, 390] : [1366]) {
+    await page.setViewportSize({ width, height: phone ? 844 : 900 });
+    const [accept, reject] = await Promise.all(
+      ["Aceptar", "Rechazar"].map((name) =>
+        inbox.getByRole("button", { name }).boundingBox(),
+      ),
+    );
+    assert.equal(accept.y, reject.y);
+    assert.ok(
+      accept.x + accept.width <= reject.x && reject.x + reject.width <= width,
+    );
+  }
+  await shot(phone ? "review-mobile" : "review-wide");
+  await inbox
+    .getByRole("button", { name: phone ? "Rechazar" : "Aceptar" })
+    .click();
+  await inbox.waitFor({ state: "hidden" });
+  assert.equal(
+    (
+      await sql(
+        "SELECT decision FROM @absence_request WHERE session_id=?",
+        slot.id,
+      ).first()
+    ).decision,
+    phone ? "absent" : "excused",
+  );
+  await sql("UPDATE @user SET role='student' WHERE id=?", id).run();
   await sql("UPDATE @persons SET user_id=NULL WHERE user_id=?", id).run();
   await db
     .prepare(

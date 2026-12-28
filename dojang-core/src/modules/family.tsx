@@ -13,7 +13,15 @@ import {
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "../components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { Download, IdCard, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Clock,
+  CircleCheck,
+  CircleX,
+  Download,
+  IdCard,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { api, rpc, type FamilyStudent } from "../client/client";
 import { State, Empty, Row, Heading, More } from "../components/ui/common";
 import { useView, type Page, titles } from "../lib/navigation";
@@ -216,7 +224,7 @@ function Linked(props: { student: FamilyStudent }) {
       <div className="stack">
         <StudentCard studentId={studentId} />
         {((role === "student" && student.self && student.adult) ||
-          (role === "guardian" && student.dependent && !student.adult)) &&
+          (role === "guardian" && student.dependent)) &&
           can("me.getMedical") &&
           can("me.updateMedical") && (
             <>
@@ -378,14 +386,26 @@ export default function Family({
   );
 }
 
+const absenceIcons = { pending: Clock, excused: CircleCheck, absent: CircleX };
+function AbsenceStatus({ status }: { status: keyof typeof absenceIcons }) {
+  const Icon = absenceIcons[status];
+  return (
+    <small className="absence-status" data-status={status}>
+      <Icon size={15} strokeWidth={2.5} aria-hidden />
+      <strong>{label(status)}</strong>
+    </small>
+  );
+}
 function MonthlySchedule({ studentId }: { studentId: string }) {
   const { fmt, school, can } = useView();
   const [offset, setOffset] = useState(0);
+  const [selected, select] = useState<string>();
   const month = scheduleMonth(fmt.today, offset);
   const classes = usePages(
     ["schedule", studentId, month],
     (cursor) => rpc.me.getSchedule({ studentId, ...month, cursor }),
     can("me.getSchedule"),
+    30000,
   );
   const first = new Date(month.startDate).getUTCDay();
   const count = Number(month.endDate.slice(-2));
@@ -400,6 +420,12 @@ function MonthlySchedule({ studentId }: { studentId: string }) {
     ...item,
     day: localDate(school.timezone, item.startTime),
   }));
+  const choice = lessons.find((item) => item.id === selected);
+  const canRequest = (item: (typeof lessons)[number]) =>
+    can("attendance.requestAbsence") &&
+    item.state === "scheduled" &&
+    item.startTime > Date.now() &&
+    !item.absenceStatus;
   return (
     <>
       <div className="month-tools">
@@ -425,6 +451,42 @@ function MonthlySchedule({ studentId }: { studentId: string }) {
       <State query={classes} shape="agenda" />
       {classes.data && (
         <>
+          {lessons.some(canRequest) && (
+            <p className="class-note">
+              Selecciona una clase futura para justificar una ausencia.
+            </p>
+          )}
+          {choice && (
+            <EditForm
+              title="Justificar ausencia"
+              button="Enviar solicitud"
+              success="Solicitud enviada"
+              close={() => select(undefined)}
+              fields={[
+                {
+                  name: "reason",
+                  label: "Motivo de la ausencia",
+                  type: "textarea",
+                },
+              ]}
+              submit={(v) =>
+                rpc.attendance.requestAbsence({
+                  studentId,
+                  classId: choice.id,
+                  reason: v.reason!,
+                })
+              }
+            >
+              <p>
+                {choice.groupNames} · {fmt.date(choice.day)} ·{" "}
+                {fmt.time(choice.startTime)}
+              </p>
+              <p>
+                Administración revisará tu solicitud. Si la rechaza, se
+                registrará una ausencia.
+              </p>
+            </EditForm>
+          )}
           <div className="family-month">
             {["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].map((day) => (
               <strong key={day}>{day}</strong>
@@ -446,17 +508,49 @@ function MonthlySchedule({ studentId }: { studentId: string }) {
                     </time>
                     {lessons
                       .filter((item) => item.day === day)
-                      .map((item) => (
-                        <div className="family-lesson" key={item.id}>
-                          <b>{clock.format(item.startTime)}</b>
-                          <span>{item.groupNames || "Clase"}</span>
-                        </div>
-                      ))}
+                      .map((item) =>
+                        canRequest(item) ? (
+                          <Button
+                            variant="plain"
+                            size="plain"
+                            type="button"
+                            className="family-lesson"
+                            key={item.id}
+                            aria-label={
+                              "Justificar ausencia · " +
+                              item.groupNames +
+                              " · " +
+                              fmt.date(day) +
+                              " · " +
+                              fmt.time(item.startTime)
+                            }
+                            onClick={() => select(item.id)}
+                          >
+                            <b>{clock.format(item.startTime)}</b>
+                            <span>{item.groupNames || "Clase"}</span>
+                          </Button>
+                        ) : (
+                          <div className="family-lesson" key={item.id}>
+                            <b>{clock.format(item.startTime)}</b>
+                            <span>{item.groupNames || "Clase"}</span>
+                            {item.absenceStatus && (
+                              <AbsenceStatus status={item.absenceStatus} />
+                            )}
+                          </div>
+                        ),
+                      )}
                   </div>
                 );
               },
             )}
           </div>
+          {lessons.some((item) => item.absenceStatus) && (
+            <div className="absence-legend" aria-label="Estados de ausencia">
+              {(["pending", "excused", "absent"] as const).map((status) => (
+                <AbsenceStatus key={status} status={status} />
+              ))}
+            </div>
+          )}
           <div className="month-key">
             {[
               ...new Set(

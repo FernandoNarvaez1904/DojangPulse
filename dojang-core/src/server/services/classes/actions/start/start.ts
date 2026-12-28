@@ -30,5 +30,13 @@ export async function classesStart(
 ${expectedStudents}`,
       Number(s.id),
     ),
+    stmt(
+      c,
+      `INSERT INTO @attendance(session_id,person_id,status,recorded_by)
+ SELECT q.session_id,q.person_id,q.decision,q.reviewed_by FROM @absence_request q
+ JOIN @class_roster cr USING(session_id,person_id)
+ WHERE q.session_id=? AND q.decision IS NOT NULL`,
+      Number(s.id),
+    ),
   ]);
 }

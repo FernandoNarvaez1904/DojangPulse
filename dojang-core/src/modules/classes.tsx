@@ -13,7 +13,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { Input } from "@/components/ui/input";
-import { Status } from "@/components/ui/common";
+import { Status, useAction } from "@/components/ui/common";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Plus, ChevronLeft, ChevronRight } from "lucide-react";
@@ -129,6 +129,69 @@ export function QuickClass(props: { close: () => void; day: string }) {
     ></EditForm>
   );
 }
+function AbsenceRequests({ classId }: { classId?: string }) {
+  const { fmt, school, can } = useView();
+  const action = useAction();
+  const requests = usePages(
+    ["absenceRequests", classId],
+    (cursor) => rpc.attendance.listAbsences({ classId, cursor }),
+    can("attendance.listAbsences"),
+    30000,
+  );
+  if (!can("attendance.listAbsences")) return null;
+  if (requests.error) return <State query={requests} />;
+  if (!requests.items.length) return null;
+  return (
+    <section className="stack" aria-label="Solicitudes de ausencia">
+      <h2>Solicitudes de ausencia</h2>
+      {requests.items.map((item) => (
+        <div
+          key={item.classId + item.studentId}
+          className="flex flex-wrap items-center gap-3 border-b pb-3"
+        >
+          <div className="min-w-0 flex-1 basis-64 wrap-anywhere">
+            <strong>
+              <StudentName student={item} />
+            </strong>
+            <p>
+              {fmt.date(localDate(school.timezone, item.startTime))} ·{" "}
+              {fmt.time(item.startTime)}
+            </p>
+            <p>{item.reason}</p>
+          </div>
+          {can("attendance.reviewAbsence") && (
+            <div className="grid grid-cols-2 gap-2 w-full sm:w-auto">
+              {[true, false].map((approve) => (
+                <Button
+                  key={String(approve)}
+                  variant={approve ? "action" : "outline"}
+                  disabled={action.busy}
+                  onClick={() =>
+                    void action.run(
+                      async () => {
+                        await rpc.attendance.reviewAbsence({
+                          studentId: item.studentId,
+                          classId: item.classId,
+                          approve,
+                        });
+                      },
+                      approve
+                        ? "Ausencia justificada"
+                        : "Solicitud rechazada · Ausente",
+                    )
+                  }
+                >
+                  {approve ? "Aceptar" : "Rechazar"}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+      <More {...requests.more} />
+    </section>
+  );
+}
 function ExpectedStudents({ classId }: { classId: string }) {
   const preview = useQuery({
     queryKey: ["expectedStudents", classId],
@@ -237,6 +300,7 @@ export default function Classes() {
         >
           <Roster key={current.id} lesson={current} />
         </Heading>
+        <AbsenceRequests classId={current.id} />
         {can("attendance.getRoster") && (
           <ExpectedStudents key={current.id} classId={current.id} />
         )}
@@ -259,6 +323,7 @@ export default function Classes() {
             label(current.state)
           }
         />
+        {current.state === "active" && <AbsenceRequests classId={current.id} />}
         <Roster key={current.id} lesson={current} scan={scan} />
       </>
     );
@@ -272,6 +337,7 @@ export default function Classes() {
           </Button>
         )}
       </Heading>
+      {!scan && <AbsenceRequests />}
       {!scan && (
         <div className="tools class-date">
           <Button

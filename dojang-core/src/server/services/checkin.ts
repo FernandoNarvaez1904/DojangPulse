@@ -71,7 +71,8 @@ JOIN @registration r ON r.student_id=json_extract(m.value,'$.studentId')
 JOIN @persons p ON p.id=r.person_id AND p.archived_at IS NULL
 JOIN @class_roster cr ON cr.person_id=p.id AND cr.session_id=?
 LEFT JOIN @attendance a ON a.session_id=cr.session_id AND a.person_id=cr.person_id
-WHERE (a.id IS NULL OR a.status=json_extract(m.value,'$.status'))
+WHERE (json_extract(m.value,'$.status')='present' OR NOT EXISTS(SELECT 1 FROM @absence_request q WHERE q.person_id=p.id AND q.session_id=cr.session_id AND q.decision IS NULL))
+AND (a.id IS NULL OR a.status=json_extract(m.value,'$.status'))
 )=?`,
       payload,
       Number(s.id),

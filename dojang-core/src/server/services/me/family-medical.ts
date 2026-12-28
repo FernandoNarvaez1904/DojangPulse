@@ -11,7 +11,6 @@ export async function familyMedical(c: Context, code: string) {
   ))`;
   const studentArgs = [Number(c.roles.includes("student")), c.userId];
   const guardianArgs = [Number(c.roles.includes("guardian")), c.userId];
-  const { timezone, adultAge } = await settings(c);
   const from =
     "FROM @persons p JOIN @registration r ON r.person_id=p.id WHERE r.student_id=? AND p.archived_at IS NULL";
   const { id, birthDate, isSelf, isDependent } = await one(
@@ -21,19 +20,26 @@ export async function familyMedical(c: Context, code: string) {
     ...guardianArgs,
     code,
   );
+  if (isDependent)
+    return {
+      where: `person_id=(SELECT p.id ${from} AND ${dependent} AND p.id=?)`,
+      args: [code, ...guardianArgs, Number(id)],
+    };
+  if (!isSelf) fail("FORBIDDEN");
+  const { timezone, adultAge } = await settings(c);
   const birthday = Temporal.PlainDate.from(String(birthDate)).add({
     years: adultAge,
   });
   const adult =
     Temporal.PlainDate.compare(Temporal.Now.plainDateISO(timezone), birthday) >=
     0;
-  if (!(adult ? isSelf : isDependent)) fail("FORBIDDEN");
+  if (!adult) fail("FORBIDDEN");
   // Recheck the applicable relationship and age inputs in the actual read or write.
   return {
-    where: `person_id=(SELECT p.id ${from} AND ${adult ? self : dependent} AND p.id=? AND p.birthDate=? AND EXISTS(SELECT 1 FROM @school_settings WHERE json_extract(config,'$.adultAge')=? AND json_extract(config,'$.timezone')=?))`,
+    where: `person_id=(SELECT p.id ${from} AND ${self} AND p.id=? AND p.birthDate=? AND EXISTS(SELECT 1 FROM @school_settings WHERE json_extract(config,'$.adultAge')=? AND json_extract(config,'$.timezone')=?))`,
     args: [
       code,
-      ...(adult ? studentArgs : guardianArgs),
+      ...studentArgs,
       Number(id),
       String(birthDate),
       adultAge,

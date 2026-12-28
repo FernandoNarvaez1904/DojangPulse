@@ -110,6 +110,88 @@ export async function management({
       .guardian,
     true,
   );
+  const absenceGroup = await first(
+    "INSERT INTO @groups(name) VALUES('Ausencias') RETURNING id",
+  );
+  await sql(
+    "INSERT INTO @personGroup(personId,groupId) SELECT person_id,? FROM @registration WHERE student_id=?",
+    absenceGroup.id,
+    studentId,
+  );
+  for (const [days, approve, requester] of [
+    [1, true, parentApi],
+    [2, false, student],
+  ]) {
+    const start = Date.now() + days * 86400000;
+    const session = await first(
+      "INSERT INTO @classSession(public_id,start_time,end_time) VALUES(lower(hex(randomblob(16))),?,?) RETURNING id,public_id",
+      start,
+      start + 3600000,
+    );
+    await sql(
+      "INSERT INTO @classSessionGroup(session_id,group_id) VALUES(?,?)",
+      session.id,
+      absenceGroup.id,
+    );
+    const key = { classId: session.public_id, studentId };
+    const request = { ...key, reason: "Viaje familiar" };
+    await assert.rejects(
+      api("student", "stranger").attendance.requestAbsence(request),
+    );
+    await assert.rejects(
+      requester.attendance.requestAbsence({ ...request, reason: "  " }),
+    );
+    await requester.attendance.requestAbsence(request);
+    await assert.rejects(student.attendance.requestAbsence(request));
+    assert.equal(
+      (
+        await first(
+          "SELECT reason FROM @absence_request WHERE session_id=?",
+          session.id,
+        )
+      ).reason,
+      request.reason,
+    );
+    assert.equal(
+      (await admin.attendance.listAbsences({ classId: key.classId })).items[0]
+        .studentId,
+      studentId,
+    );
+    const state = async () =>
+      (await requester.me.getSchedule({ studentId, limit: 100 })).items.find(
+        (x) => x.id === key.classId,
+      )?.absenceStatus;
+    assert.equal(await state(), "pending");
+    await assert.rejects(
+      requester.attendance.reviewAbsence({ ...key, approve }),
+    );
+    if (!approve) {
+      await admin.classes.start({ classId: key.classId });
+      await assert.rejects(
+        admin.attendance.finalize({
+          classId: key.classId,
+          markRemainingAbsent: true,
+        }),
+      );
+    }
+    await admin.attendance.reviewAbsence({ ...key, approve });
+    await assert.rejects(
+      admin.attendance.reviewAbsence({ ...key, approve: !approve }),
+    );
+    const expected = approve ? "excused" : "absent";
+    assert.equal(await state(), expected);
+    const mark = () =>
+      first("SELECT status FROM @attendance WHERE session_id=?", session.id);
+    if (approve) {
+      assert.equal(await mark(), undefined);
+      await admin.classes.start({ classId: key.classId });
+    }
+    assert.equal((await mark()).status, expected);
+    await admin.attendance.finalize({
+      classId: key.classId,
+      markRemainingAbsent: false,
+    });
+  }
   const blank = await admin.medical.get({ studentId });
   assert.equal(blank.bloodType, null);
   const own = {
@@ -146,10 +228,10 @@ export async function management({
     studentId,
   );
   await sql(changeBirth, "1990-01-01", studentId);
-  await assert.rejects(parentApi.me.getMedical({ studentId }), {
-    code: "FORBIDDEN",
-  });
-  await assert.rejects(parentApi.me.updateMedical(own), { code: "FORBIDDEN" });
+  assert.deepEqual(await parentApi.me.getMedical({ studentId }), blank);
+  await parentApi.me.updateMedical(own);
+  assert.deepEqual(await student.me.getMedical({ studentId }), edited);
+  await parentApi.me.updateMedical({ studentId, ...blank, previous: edited });
   const otherStudent = await first(
     "SELECT student_id FROM @registration WHERE student_id<>?",
     studentId,
@@ -159,6 +241,10 @@ export async function management({
   );
   await assert.rejects(
     student.me.updateMedical({ ...own, studentId: otherStudent.student_id }),
+  );
+  await assert.rejects(
+    parentApi.me.updateMedical({ ...own, studentId: otherStudent.student_id }),
+    { code: "FORBIDDEN" },
   );
   await student.me.updateMedical(own);
   await assert.rejects(student.me.updateMedical({ ...own, allergies: null }));
@@ -422,7 +508,18 @@ export async function management({
     birthDate: "2010-01-01",
     revision: 1,
   };
-  await admin.students.update(person);
+  await admin.students.update({ ...person, height: 162.5, weight: 55.7 });
+  const measured = await admin.students.getProfile({ studentId: y });
+  assert.equal(measured.weight, 55.7);
+  assert.equal(measured.height, 162.5);
+  await admin.students.update({ ...person, revision: measured.revision });
+  assert.deepEqual(
+    await first(
+      "SELECT height,weight FROM @persons p JOIN @registration r ON r.person_id=p.id WHERE r.student_id=?",
+      y,
+    ),
+    { height: null, weight: null },
+  );
   await admin.students.archive({ studentId: y });
   assert.ok(
     (

@@ -44,8 +44,8 @@ export const group = created.extend({ name: text }),
   }),
   details = summary.extend({
     birthDate: text,
-    height: nullableNumber,
-    weight: nullableNumber,
+    height: z.number().nullable(),
+    weight: z.number().nullable(),
     email: optionalText,
     phone: optionalText,
     address: optionalText,
@@ -103,6 +103,14 @@ export const session = created.extend({
     scheduleId: publicId.nullable(),
     reason: optionalText,
   });
+export const absenceStatus = z
+  .enum(["pending", "excused", "absent"])
+  .nullable();
+export const absence = studentName.extend({
+  classId: publicId,
+  startTime: num,
+  reason: text,
+});
 export const namedSession = session.extend({
   groupNames: optionalText,
 });
@@ -127,6 +135,7 @@ export const schedule = timing.extend({
     removedAt: nullableNumber,
   });
 export const roster = studentName.extend({
+    pendingAbsence: num.optional(),
     nextRankId: rankCode.nullable(),
     alternateRankId: rankCode.nullable(),
     status: optionalText,

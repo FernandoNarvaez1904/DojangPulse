@@ -30,6 +30,7 @@ const eventSchema = z.object({
       firstName: z.string(),
       lastName: z.string(),
       revision: z.number().nullable(),
+      pendingAbsence: z.number().optional(),
       status: z.string().nullable(),
       method: z.string().nullable(),
     }),
@@ -204,7 +205,9 @@ export function Roster(props: RosterProps) {
       {can("attendance.finalize") && (
         <Button
           variant="action"
-          disabled={!ready || !rows.length}
+          disabled={
+            !ready || !rows.length || left.some((r) => r.pendingAbsence)
+          }
           onClick={() => show("review")}
         >
           Revisar y cerrar
@@ -300,6 +303,11 @@ export function Roster(props: RosterProps) {
                 </strong>
                 {options(r)}
               </div>
+              {r.pendingAbsence === 1 && (
+                <small>
+                  Revisa la solicitud de ausencia antes de cerrar la clase.
+                </small>
+              )}
               {r.status ? (
                 <Status value={r.status} />
               ) : active && can("attendance.record") ? (
@@ -308,7 +316,11 @@ export function Roster(props: RosterProps) {
                     <Button
                       variant="outline"
                       key={s}
-                      disabled={!ready || action.busy}
+                      disabled={
+                        !ready ||
+                        action.busy ||
+                        (!!r.pendingAbsence && s !== "present")
+                      }
                       onClick={() => void checkIn(r.studentId, s)}
                     >
                       {label(s)}
@@ -379,7 +391,11 @@ export function Roster(props: RosterProps) {
               <Button
                 variant="outline"
                 key={s}
-                disabled={!ready || action.busy}
+                disabled={
+                  !ready ||
+                  action.busy ||
+                  (!!selected.pendingAbsence && s !== "present")
+                }
                 onClick={async () => {
                   if (await checkIn(selected.studentId, s)) close();
                 }}
