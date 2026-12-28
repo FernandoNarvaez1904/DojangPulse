@@ -1,3 +1,5 @@
+import { PoomsaeLibrary } from "../../modules/poomsae-library";
+import { Library } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useLayoutEffect, useRef, useState, useEffect } from "react";
@@ -67,6 +69,7 @@ const icons = {
   exam: Medal,
   horario: CalendarDays,
   carne: IdCard,
+  poomsae: Library,
   progreso: ChartNoAxesCombined,
   asistencia: ClipboardCheck,
   grupos: Users,
@@ -454,6 +457,7 @@ function Account(props: AuthProps) {
           {exit}
         </>
       );
+    if (page === "poomsae") return <PoomsaeLibrary />;
     if (family) return <Family id={familyId} />;
     if (page === "ausencias") return <AbsenceRequests />;
     if (page === "alumnos") return <Students />;
