@@ -5,6 +5,7 @@ import { rankCode } from "../../../../../ranks";
 import { publicId } from "../../../identity";
 export const studentsListInput = z.strictObject({
   ...directory,
+  sortBy: z.enum(["created", "name", "rank"]).default("created"),
   excludeGroupId: publicId.optional(),
   rankId: rankCode.optional(),
   groupId: publicId.nullable().optional(),
@@ -15,9 +16,30 @@ export async function studentsList(
 ) {
   allow(c);
   const direction = order(i.sort);
-  const sortBy =
-    i.sortBy === "name" ? "lastName||' '||firstName COLLATE NOCASE" : "p.id";
   const access = await permissionsFor(c);
+  if (i.sortBy === "rank" && !permitted(c.roles, "ranks.get", access))
+    fail("FORBIDDEN");
+  const fold = (expr: string) =>
+    [..."áéíóúüÁÉÍÓÚÜÑ"].reduce(
+      (sql, char, index) =>
+        "replace(" + sql + ",'" + char + "','" + "aeiouuaeiouuñ"[index] + "')",
+      "lower(" + expr + ")",
+    );
+  const nameOrder =
+    fold("trim(firstName)") + " " + direction + "," + fold("trim(lastName)");
+  const sortBy =
+    i.sortBy === "rank"
+      ? "(SELECT CASE code " +
+        rankCode.options
+          .map((code, index) => "WHEN '" + code + "' THEN " + index)
+          .join(" ") +
+        " END FROM @ranks WHERE id=p.currentRank) " +
+        direction +
+        "," +
+        nameOrder
+      : i.sortBy === "name"
+        ? nameOrder
+        : "p.id";
   const conditions: string[] = [];
   const values: string[] = [];
   if (i.excludeGroupId) {
@@ -28,18 +50,6 @@ export async function studentsList(
     values.push(i.excludeGroupId);
   }
   if (i.search) {
-    const fold = (expr: string) =>
-      [..."áéíóúüÁÉÍÓÚÜÑ"].reduce(
-        (sql, char, index) =>
-          "replace(" +
-          sql +
-          ",'" +
-          char +
-          "','" +
-          "aeiouuaeiouuñ"[index] +
-          "')",
-        "lower(" + expr + ")",
-      );
     conditions.push(
       "instr(" +
         fold("firstName||' '||lastName||' '||student_id") +

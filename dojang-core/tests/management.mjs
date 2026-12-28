@@ -52,6 +52,38 @@ export async function management({
         .length,
       n,
     );
+  const names = (
+    await admin.students.list({ sortBy: "name", limit: 100 })
+  ).items.map((item) =>
+    item.firstName
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, ""),
+  );
+  assert.deepEqual(names, [...names].sort());
+  for (const sort of ["asc", "desc"]) {
+    const items = (
+      await admin.students.list({ sortBy: "rank", sort, limit: 100 })
+    ).items;
+    const ranks = (await sql("SELECT name,code FROM @ranks")).results;
+    const order = items
+      .map((item) => ranks.find((rank) => rank.name === item.rankName)?.code)
+      .filter(Boolean)
+      .map((code) => {
+        const [type, n] = code.split("_");
+        return type === "GUP"
+          ? -Number(n)
+          : type === "POOM"
+            ? Number(n)
+            : 10 + Number(n);
+      });
+    assert.ok(order.length);
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => (sort === "asc" ? a - b : b - a)),
+    );
+  }
   const setPhoto = (key) =>
     sql(
       "UPDATE @persons SET photo_key=? WHERE id=(SELECT person_id FROM @registration WHERE student_id=?)",

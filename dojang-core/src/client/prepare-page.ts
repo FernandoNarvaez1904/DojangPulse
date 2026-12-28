@@ -1,3 +1,4 @@
+import { scheduleMonth } from "../lib/format";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import type { SchoolClient } from "../server/router";
 import { api, type FamilyStudent } from "./client";
@@ -56,7 +57,13 @@ export async function preparePage({
       return;
     const { studentId } = student;
     const input = { studentId };
-    if ((page === "hoy" || page === "horario") && can("me.getSchedule"))
+    if (page === "horario" && can("me.getSchedule")) {
+      const month = scheduleMonth(today);
+      list(["schedule", studentId, month], () =>
+        rpc.me.getSchedule({ studentId, ...month }),
+      );
+    }
+    if (page === "hoy" && can("me.getSchedule"))
       list(["schedule", studentId, today], () =>
         rpc.me.getSchedule({ studentId, startDate: today }),
       );
@@ -83,7 +90,7 @@ export async function preparePage({
       case "alumnos":
       case "expediente": {
         if (page === "alumnos" && can("students.list"))
-          list(["directory", "", true, false, "", ""], () =>
+          list(["directory", "", true, false, "", "", "name"], () =>
             rpc.students.list({ sort: "asc", sortBy: "name", archived: false }),
           );
         if (

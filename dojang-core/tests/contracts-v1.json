@@ -121,7 +121,7 @@
   "/rpc/v1/students/get": "845fafd7aae3c82c5c0f1636700eeab68fb4ff49160c21ae979c964ecc657c3a",
   "/rpc/v1/students/getProfile": "4f169fc10941c7b63da946e5468e01387f926e4440700a6ca3c8cd8545ba2b42",
   "/rpc/v1/students/importBulk": "7f16bd69ef4c88375fa0f6a73ce942062fe09ba2b74ed15c9fa247b08f18ef55",
-  "/rpc/v1/students/list": "e3e7c77af8a920a34a5a28a9a384c3dab75161245f658823c6ad30092a593abd",
+  "/rpc/v1/students/list": "a043e74976a6077a0493e345af1e06e3455eb08f83c2337d087426598a6a5d71",
   "/rpc/v1/students/restore": "c47921fad6c7d5e247a32d5234f97d7e4d2f7a87fd2c3b4374e834ea4d5b57a9",
   "/rpc/v1/students/update": "74e0dc238698d57525aa58b542a340065eaed781d8c74a38a8fa6b8746459ddd"
 }

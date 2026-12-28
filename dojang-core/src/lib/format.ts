@@ -60,3 +60,20 @@ export const statusNames: Record<string, string> = {
   expired: "Vencida",
 };
 export const label = (value: string) => statusNames[value] ?? value;
+
+export function scheduleMonth(day: string, offset = 0) {
+  const anchor = new Date(day + "T00:00:00Z");
+  const date = (n: number, delta = 0) =>
+    new Date(
+      Date.UTC(
+        anchor.getUTCFullYear(),
+        anchor.getUTCMonth() + offset + delta,
+        n,
+      ),
+    )
+      .toISOString()
+      .slice(0, 10);
+  const startDate = date(1),
+    endDate = date(0, 1);
+  return { startDate, endDate, limit: 100 };
+}

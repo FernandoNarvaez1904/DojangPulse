@@ -232,7 +232,7 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     assert.ok(await page.getByLabel("Buscar alumno").isEditable());
     assert.ok(
       await page
-        .getByRole("button", { name: "Ordenar por apellido" })
+        .getByRole("button", { name: "Ordenar por nombre" })
         .isEnabled(),
     );
     await page.locator('[data-loading="directory"]').waitFor();
@@ -461,6 +461,20 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
     releaseList();
   }
   await lookup;
+  if (!phone) {
+    for (const direction of ["ascending", "descending"]) {
+      await page.getByRole("button", { name: "Grado", exact: true }).click();
+      await page
+        .locator('th[aria-sort="' + direction + '"]')
+        .filter({ hasText: "Grado" })
+        .waitFor();
+    }
+    await page.getByRole("button", { name: "Alumno", exact: true }).click();
+    await page
+      .locator('th[aria-sort="ascending"]')
+      .filter({ hasText: "Alumno" })
+      .waitFor();
+  }
   await page
     .getByRole("button", { name: /Lucía López/ })
     .first()
@@ -845,8 +859,19 @@ export async function checkPortal({ db, page, email, origin, phone, click }) {
   await page.getByRole("img", { name: "Código de barras" }).waitFor();
   assert.equal(await page.getByText("Escanear QR de clase").count(), 0);
   await click("Horario");
+  await page.locator('.family-month time[aria-current="date"]').waitFor();
+  await shot(phone ? "month-mobile" : "month-desktop");
+  await click("Mes siguiente");
+  await page.locator(".family-month time").first().waitFor();
+  assert.equal(
+    await page.locator('.family-month time[aria-current="date"]').count(),
+    0,
+  );
+  await click("Mes anterior");
+  await page.locator('.family-month time[aria-current="date"]').waitFor();
   await page
     .getByText(/Juvenil avanzado/)
+    .filter({ visible: true })
     .first()
     .waitFor();
   await click("Progreso");

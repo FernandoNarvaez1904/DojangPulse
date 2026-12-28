@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Delayed, PageLoading } from "../components/ui/loading";
 import { Belt } from "../components/ui/belt";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -8,13 +9,13 @@ import {
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "../components/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
-import { Download, IdCard } from "lucide-react";
+import { Download, IdCard, ChevronLeft, ChevronRight } from "lucide-react";
 import { api, rpc, type FamilyStudent } from "../client/client";
 import { State, Empty, Row, Heading, More } from "../components/ui/common";
 import { useView, type Page, titles } from "../lib/navigation";
-import { full, label, localDate } from "../lib/format";
+import { full, label, localDate, scheduleMonth } from "../lib/format";
 import { usePages } from "../client/pages";
-import { Agenda, Banner } from "./classes";
+import { Banner } from "./classes";
 import StudentCard from "./student-card";
 
 const familyEmpty: Record<string, string> = {
@@ -130,19 +131,12 @@ function Linked(props: { student: FamilyStudent }) {
   const classes = usePages(
     ["schedule", studentId, fmt.today],
     (cursor) => rpc.me.getSchedule({ studentId, startDate: fmt.today, cursor }),
-    can("me.getSchedule") && (home || page === "horario"),
+    can("me.getSchedule") && home,
   );
   const current = classes.items.find((l) => l.endTime > Date.now());
 
   if (page === "carne") return <StudentCard studentId={studentId} />;
-  if (page === "horario")
-    return (
-      <>
-        <State query={classes} shape="agenda" />
-        {classes.data && <Agenda items={classes.items} readOnly />}
-        <More {...classes.more} />
-      </>
-    );
+  if (page === "horario") return <MonthlySchedule studentId={studentId} />;
   if (!home) return <FamilyRecords studentId={studentId} />;
   const links: [Page, string][] = [
     ["progreso", "me.getProgress"],
@@ -223,7 +217,17 @@ export default function Family({
   const student = students.find((s) => s.studentId === id) ?? students[0];
   if (q.isPending && can("me.getStudents"))
     return (
-      <div className={page === "hoy" ? "" : "reading"}>
+      <div
+        className={
+          page === "horario"
+            ? "family-schedule"
+            : page === "carne"
+              ? "family-pass"
+              : page === "hoy"
+                ? ""
+                : "reading"
+        }
+      >
         {page !== "hoy" && <Heading title={titles[page]} />}
         <PageLoading page={page} />
       </div>
@@ -236,7 +240,17 @@ export default function Family({
       </Empty>
     );
   return (
-    <div className={page === "hoy" ? "" : "reading"}>
+    <div
+      className={
+        page === "horario"
+          ? "family-schedule"
+          : page === "carne"
+            ? "family-pass"
+            : page === "hoy"
+              ? ""
+              : "reading"
+      }
+    >
       {page !== "hoy" && (
         <Heading
           title={titles[page]}
@@ -260,5 +274,106 @@ export default function Family({
       )}
       <Linked key={student.studentId} student={student} />
     </div>
+  );
+}
+
+function MonthlySchedule({ studentId }: { studentId: string }) {
+  const { fmt, school, can } = useView();
+  const [offset, setOffset] = useState(0);
+  const month = scheduleMonth(fmt.today, offset);
+  const classes = usePages(
+    ["schedule", studentId, month],
+    (cursor) => rpc.me.getSchedule({ studentId, ...month, cursor }),
+    can("me.getSchedule"),
+  );
+  const first = new Date(month.startDate).getUTCDay();
+  const count = Number(month.endDate.slice(-2));
+  const title = fmt.date(month.startDate, { month: "long", year: "numeric" });
+  const clock = new Intl.DateTimeFormat("es-NI", {
+    timeZone: school.timezone,
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const lessons = classes.items.map((item) => ({
+    ...item,
+    day: localDate(school.timezone, item.startTime),
+  }));
+  return (
+    <>
+      <div className="month-tools">
+        <h2 aria-live="polite">{title}</h2>
+        <Button variant="outline" onClick={() => setOffset(0)}>
+          Hoy
+        </Button>
+        <Button
+          variant="ghost"
+          aria-label="Mes anterior"
+          onClick={() => setOffset(offset - 1)}
+        >
+          <ChevronLeft />
+        </Button>
+        <Button
+          variant="ghost"
+          aria-label="Mes siguiente"
+          onClick={() => setOffset(offset + 1)}
+        >
+          <ChevronRight />
+        </Button>
+      </div>
+      <State query={classes} shape="agenda" />
+      {classes.data && (
+        <>
+          <div className="family-month">
+            {["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"].map((day) => (
+              <strong key={day}>{day}</strong>
+            ))}
+            {Array.from(
+              { length: Math.ceil((first + count) / 7) * 7 },
+              (_, index) => {
+                const n = index - first + 1;
+                if (n < 1 || n > count) return <div key={index} aria-hidden />;
+                const day =
+                  month.startDate.slice(0, 8) + String(n).padStart(2, "0");
+                return (
+                  <div key={index}>
+                    <time
+                      dateTime={day}
+                      aria-current={day === fmt.today ? "date" : undefined}
+                    >
+                      {n}
+                    </time>
+                    {lessons
+                      .filter((item) => item.day === day)
+                      .map((item) => (
+                        <div className="family-lesson" key={item.id}>
+                          <b>{clock.format(item.startTime)}</b>
+                          <span>{item.groupNames || "Clase"}</span>
+                        </div>
+                      ))}
+                  </div>
+                );
+              },
+            )}
+          </div>
+          <div className="month-key">
+            {[
+              ...new Set(
+                lessons.map(
+                  (item) =>
+                    clock.format(item.startTime) +
+                    " · " +
+                    (item.groupNames || "Clase"),
+                ),
+              ),
+            ].map((label) => (
+              <p key={label}>{label}</p>
+            ))}
+          </div>
+          {!lessons.length && <p>No hay clases programadas este mes.</p>}
+          <More {...classes.more} />
+        </>
+      )}
+    </>
   );
 }

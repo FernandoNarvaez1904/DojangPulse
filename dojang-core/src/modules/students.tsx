@@ -686,7 +686,12 @@ function Directory({
   const [raw, search] = useState(""),
     [term, setTerm] = useState(""),
     [archived, setArchived] = useState(false),
-    [asc, sort] = useState(true);
+    [asc, setAsc] = useState(true),
+    [sortBy, setSortBy] = useState<"name" | "rank">("name");
+  function sort(field: "name" | "rank") {
+    setAsc(field !== sortBy || !asc);
+    setSortBy(field);
+  }
   useEffect(() => {
     const timer = setTimeout(() => setTerm(raw.trim()), 250);
     return () => clearTimeout(timer);
@@ -726,7 +731,7 @@ function Directory({
     setGroup("");
   };
   const q = usePages(
-    ["directory", term, asc, archived, rankId, groupId],
+    ["directory", term, asc, archived, rankId, groupId, sortBy],
     (cursor) =>
       rpc.students.list({
         cursor,
@@ -734,7 +739,7 @@ function Directory({
         rankId: rankId || undefined,
         groupId: groupId === "none" ? null : groupId || undefined,
         sort: asc ? "asc" : "desc",
-        sortBy: "name",
+        sortBy,
         archived,
       }),
   );
@@ -799,13 +804,22 @@ function Directory({
               <Button
                 variant="outline"
                 size="icon"
-                aria-label="Ordenar por apellido"
+                aria-label="Ordenar por nombre"
                 title={asc ? "Orden ascendente" : "Orden descendente"}
-                aria-pressed={!asc}
-                onClick={() => sort(!asc)}
+                aria-pressed={sortBy === "name" && !asc}
+                onClick={() => sort("name")}
               >
                 {asc ? <ArrowDownAZ /> : <ArrowUpZA />}
               </Button>
+              {!wide && can("ranks.get") && (
+                <Button
+                  variant="outline"
+                  aria-pressed={sortBy === "rank"}
+                  onClick={() => sort("rank")}
+                >
+                  Grado {sortBy === "rank" && (asc ? "↑" : "↓")}
+                </Button>
+              )}
               {(can("ranks.get") || can("groups.list")) && (
                 <Button
                   variant={count ? "action" : "outline"}
@@ -958,7 +972,9 @@ function Directory({
               <Table
                 items={q.items}
                 more={q.more}
-                sort={() => sort(!asc)}
+                sort={sort}
+                sortBy={sortBy}
+                canSortRank={can("ranks.get")}
                 ascending={asc}
                 select={open}
               />

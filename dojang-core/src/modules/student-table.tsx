@@ -27,7 +27,9 @@ import { full } from "../lib/format";
 type TableProps = {
   items: Student[];
   more: Parameters<typeof More>[0];
-  sort: () => void;
+  sort: (field: "name" | "rank") => void;
+  sortBy: "name" | "rank";
+  canSortRank: boolean;
   ascending: boolean;
   select: (id: string) => void;
 };
@@ -38,21 +40,23 @@ const features = tableFeatures({
 });
 export default function StudentTable(props: TableProps) {
   const scroll = useRef<HTMLDivElement>(null);
+  const header = (field: "name" | "rank", title: string) => (
+    <Button variant="plain" onClick={() => props.sort(field)}>
+      {title}{" "}
+      {props.sortBy === field &&
+        (props.ascending ? (
+          <ArrowUp size={15} aria-hidden />
+        ) : (
+          <ArrowDown size={15} aria-hidden />
+        ))}
+    </Button>
+  );
   const columns: ColumnDef<typeof features, Student>[] = [
     {
       id: "Alumno",
       size: 210,
       minSize: 146,
-      header: () => (
-        <Button variant="plain" onClick={props.sort}>
-          Alumno{" "}
-          {props.ascending ? (
-            <ArrowUp size={15} aria-hidden />
-          ) : (
-            <ArrowDown size={15} aria-hidden />
-          )}
-        </Button>
-      ),
+      header: () => header("name", "Alumno"),
       cell: ({ row }) => (
         <Button
           variant="plain"
@@ -74,7 +78,7 @@ export default function StudentTable(props: TableProps) {
     {
       id: "Grado",
       size: 148,
-      header: "Grado",
+      header: () => (props.canSortRank ? header("rank", "Grado") : "Grado"),
       cell: ({ row }) => <Belt name={row.original.rankName} />,
     },
     {
@@ -121,7 +125,7 @@ export default function StudentTable(props: TableProps) {
                 key={h.id}
                 scope="col"
                 aria-sort={
-                  h.column.id === "Alumno"
+                  h.column.id === (props.sortBy === "name" ? "Alumno" : "Grado")
                     ? props.ascending
                       ? "ascending"
                       : "descending"

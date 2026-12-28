@@ -1360,3 +1360,128 @@ main.workspace {
     padding: 0;
   }
 }
+
+.family-pass,
+.family-schedule {
+  container-type: inline-size;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.family-pass {
+  max-width: 920px;
+}
+@container (min-width:740px) {
+  .family-pass .digital-pass:has(.pass-title) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    max-width: none;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .family-pass .pass-title {
+    grid-row: span 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    background: var(--muted);
+    padding: 36px;
+    gap: 18px;
+  }
+  .family-pass .pass-title [data-slot="avatar"] {
+    width: 144px;
+  }
+  .family-pass .pass-attendance {
+    border-top: 0;
+    padding: 32px 16px;
+  }
+  .family-pass .pass-verification {
+    padding: 28px;
+    grid-template-columns: 110px 1fr;
+    gap: 18px;
+  }
+}
+.month-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+.month-tools h2 {
+  margin-right: auto;
+  font-size: 19px;
+}
+.month-tools h2::first-letter {
+  text-transform: uppercase;
+}
+.family-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--border);
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.family-month > strong,
+.family-month > [aria-hidden] {
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: center;
+  padding-block: 9px;
+}
+.family-month > div:not([aria-hidden]) {
+  background: var(--background);
+  min-height: 96px;
+  padding: 6px;
+}
+.family-month time {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+}
+.family-month [aria-current] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: 50%;
+}
+.family-lesson {
+  display: grid;
+  padding: 4px 6px;
+  background: var(--secondary);
+  color: var(--primary);
+  border-radius: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  margin-top: 3px;
+}
+.month-key {
+  display: none;
+}
+@container (max-width:720px) {
+  .family-month > div:not([aria-hidden]) {
+    padding: 4px 0;
+    text-align: center;
+    min-height: 62px;
+  }
+  .family-lesson {
+    padding: 3px 0;
+    font-size: 11px;
+  }
+  .family-lesson span {
+    display: none;
+  }
+  .month-key {
+    display: block;
+    font-size: 14px;
+  }
+  .month-tools h2 {
+    font-size: 16px;
+  }
+}
