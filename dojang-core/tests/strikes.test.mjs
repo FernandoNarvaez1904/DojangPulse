@@ -9,17 +9,39 @@ import { extra, searchSchema } from "../src/lib/navigation.ts";
 test("Both portals have a separate kick and punch library with Spanish references", () => {
   for (const pages of Object.values(extra)) assert.ok(pages.includes("golpes"));
   assert.equal(searchSchema.parse({ page: "golpes" }).page, "golpes");
-  assert.equal(strikes.filter((t) => t.category === "Patadas").length, 9);
+  const kicks = strikes.filter((t) => t.category === "Patadas");
+  assert.equal(kicks.filter((t) => t.kind === "Principal").length, 28);
+  assert.equal(kicks.filter((t) => t.kind === "Variante").length, 52);
+  assert.equal(kicks.filter((t) => t.form).length, 9);
+  assert.equal(kicks.filter((t) => t.clip).length, 19);
+  assert.equal(new Set(kicks.map((t) => t.korean)).size, kicks.length);
+  for (const name of [
+    "Dwi-chagi",
+    "Naeryeo-chagi",
+    "Bandal-chagi",
+    "720° Dolgae-chagi",
+    "Gawi-chagi se bang",
+  ])
+    assert.ok(
+      kicks.some((t) => t.korean === name && !t.form),
+      name,
+    );
+
   assert.equal(strikes.filter((t) => t.category === "Puñetazos").length, 11);
-  assert.equal(new Set(strikes.map((t) => t.clip)).size, strikes.length);
+  assert.equal(new Set(strikes.map((t) => t.clip).filter(Boolean)).size, 30);
   for (const t of strikes) {
-    assert.ok(techniques[t.form] && t.instructions && t.name);
-    assert.ok(existsSync("public" + t.poster), t.poster);
-    assert.match(t.clip, /^[a-z]+(?:-[0-9]+){1,2}$/);
+    assert.ok(t.instructions && t.name);
+    if (t.form) assert.ok(techniques[t.form]);
+    assert.equal(!!t.clip, !!t.poster);
+    if (t.clip) {
+      assert.ok(existsSync("public" + t.poster), t.poster);
+      assert.match(t.clip, /^[a-z]+(?:-[0-9]+){1,2}$/);
+    }
     if (t.category === "Patadas") {
-      assert.match(t.korean, /chagi$/);
+      assert.match(t.korean, /chagi|^Jitjjiki$/);
       assert.ok(t.page >= 15 && t.page <= 29);
     } else {
+      assert.ok(t.form && t.clip);
       assert.doesNotMatch(t.korean, /jjireugi/);
       assert.ok(t.page >= 44 && t.page <= 48);
     }

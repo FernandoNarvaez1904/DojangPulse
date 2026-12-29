@@ -15,7 +15,8 @@ function normalize(text: string) {
   return text
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f\s-]/g, "");
+    .replace(/[\u0300-\u036f°\s-]/g, "")
+    .replaceAll("chagui", "chagi");
 }
 export default function TechniqueIndex({
   forms,
@@ -34,6 +35,8 @@ export default function TechniqueIndex({
     : forms.flatMap(({ id }) =>
         (techniques[id]?.moves ?? []).map((t) => ({
           ...t,
+          aliases: "",
+          kind: "",
           form: id,
           clip: id + "-" + t.start,
           poster: "/poomsae/" + id + "-" + t.start + ".jpg",
@@ -42,15 +45,20 @@ export default function TechniqueIndex({
   const results = entries
     .filter(
       (t) =>
-        (!first || first === t.form) &&
+        (!first ||
+          first === t.form ||
+          first === t.kind ||
+          (first === "video" && t.clip) ||
+          (first === "unlinked" && !t.form)) &&
         (!category || category === t.category) &&
         (!term ||
           normalize(t.korean).includes(term) ||
-          normalize(t.name).includes(term)),
+          normalize(t.name).includes(term) ||
+          normalize(t.aliases).includes(term)),
     )
-    .flatMap((technique) => {
+    .map((technique) => {
       const form = forms.find((f) => f.id === technique.form);
-      return form ? [{ form, technique }] : [];
+      return { form, technique };
     });
   return (
     <>
@@ -59,8 +67,11 @@ export default function TechniqueIndex({
           {striking ? "Técnicas de golpe" : "Técnicas de poomsae"}
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          {striking &&
+            "Explora las patadas de Kukkiwon y sus variantes, con o sin poomsae. "}
           Busca por nombre en español o coreano. Cada video muestra una técnica
-          con audio en español.
+          con audio en español.{" "}
+          {striking && "Practica los saltos y las acrobacias bajo supervisión."}
         </p>
       </header>
       {striking && (
@@ -121,27 +132,39 @@ export default function TechniqueIndex({
           </NativeSelect>
         )}
         <NativeSelect
-          aria-label="Primera aparición"
+          aria-label={striking ? "Filtrar técnicas" : "Primera aparición"}
           value={first}
           onChange={(e) => {
             setFirst(e.target.value);
           }}
         >
-          <option value="">Todas las formas</option>
-          {forms
-            .filter(
-              (f) =>
-                !striking ||
-                entries.some(
-                  (t) =>
-                    t.form === f.id && (!category || t.category === category),
-                ),
-            )
-            .map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
+          <option value="">
+            {striking ? "Todos los grupos" : "Todas las formas"}
+          </option>
+          {striking && category !== "Puñetazos" && (
+            <>
+              <option value="Principal">Patadas principales</option>
+              <option value="Variante">Variantes de patada</option>
+              <option value="video">Con video</option>
+              <option value="unlinked">Sin forma asociada</option>
+            </>
+          )}
+          <optgroup label="Primera aparición">
+            {forms
+              .filter(
+                (f) =>
+                  !striking ||
+                  entries.some(
+                    (t) =>
+                      t.form === f.id && (!category || t.category === category),
+                  ),
+              )
+              .map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+          </optgroup>
         </NativeSelect>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -173,31 +196,35 @@ export default function TechniqueIndex({
                 {t.korean}
               </h3>
               <p className="text-sm text-muted-foreground">
-                {t.name} · {t.category}
+                {t.name} · {t.kind || t.category}
               </p>
             </header>
-            <PoomsaeVideo
-              form={form.id}
-              clip={t.clip}
-              title={t.korean}
-              poster={t.poster}
-            />
+            {t.clip && t.poster && (
+              <PoomsaeVideo
+                form={form?.id ?? "golpes"}
+                clip={t.clip}
+                title={t.korean}
+                poster={t.poster}
+              />
+            )}
             <p className="text-sm leading-relaxed">{t.instructions}</p>
             <div className="flex flex-wrap items-center justify-between gap-x-3 border-b pb-2">
-              <div>
-                <p className="text-xs text-muted-foreground">
-                  Primera aparición
-                </p>
-                <Button
-                  variant="link"
-                  size="inline"
-                  className="min-h-9 px-0 text-left"
-                  onClick={() => go("poomsae", form.id)}
-                >
-                  {form.name}
-                  <ChevronRight size={14} />
-                </Button>
-              </div>
+              {form && (
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Primera aparición
+                  </p>
+                  <Button
+                    variant="link"
+                    size="inline"
+                    className="min-h-9 px-0 text-left"
+                    onClick={() => go("poomsae", form.id)}
+                  >
+                    {form.name}
+                    <ChevronRight size={14} />
+                  </Button>
+                </div>
+              )}
               <ButtonLink
                 className="text-xs"
                 href={manual + "#page=" + t.page}
