@@ -39,7 +39,11 @@ export function PoomsaeVideo({
               }
             : undefined
         }
-        className="aspect-video w-full rounded-xl bg-black"
+        className={
+          form === "golpes"
+            ? "aspect-[auto_16/9] max-h-[60svh] w-full rounded-xl bg-black"
+            : "aspect-video w-full rounded-xl bg-black"
+        }
         controls
         playsInline
         preload="none"

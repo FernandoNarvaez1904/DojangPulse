@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { strikes } from "../src/modules/strikes.ts";
 import { techniques } from "../src/modules/poomsae-techniques.ts";
 import { chapters, chapterNames } from "../src/modules/lessons.ts";
@@ -13,7 +13,7 @@ test("Both portals have a separate kick and punch library with Spanish reference
   assert.equal(kicks.filter((t) => t.kind === "Principal").length, 28);
   assert.equal(kicks.filter((t) => t.kind === "Variante").length, 52);
   assert.equal(kicks.filter((t) => t.form).length, 9);
-  assert.equal(kicks.filter((t) => t.clip).length, 19);
+  assert.equal(kicks.filter((t) => t.clip).length, 52);
   assert.equal(new Set(kicks.map((t) => t.korean)).size, kicks.length);
   for (const name of [
     "Dwi-chagi",
@@ -28,7 +28,7 @@ test("Both portals have a separate kick and punch library with Spanish reference
     );
 
   assert.equal(strikes.filter((t) => t.category === "Puñetazos").length, 11);
-  assert.equal(new Set(strikes.map((t) => t.clip).filter(Boolean)).size, 30);
+  assert.equal(new Set(strikes.map((t) => t.clip).filter(Boolean)).size, 63);
   for (const t of strikes) {
     assert.ok(t.instructions && t.name);
     if (t.form) assert.ok(techniques[t.form]);
@@ -65,5 +65,20 @@ test("Narrated full classes include ordered chapters through the final practice"
       ),
     );
     assert.ok(times.at(-1) > durations[form] * 0.85);
+  }
+});
+
+test("New kick media matches the catalog and has a traceable source and poster frame", () => {
+  const sources = JSON.parse(
+    readFileSync(new URL("./kick-sources.json", import.meta.url), "utf8"),
+  );
+  assert.equal(new Set(sources.map(([id]) => id)).size, 33);
+  for (const [id, korean, youtubeId, start, end, posterTime] of sources) {
+    assert.ok(id >= 20 && id <= 52);
+    const kick = strikes.find((t) => t.clip === "patada-" + id);
+    assert.equal(kick?.korean, korean);
+    assert.equal(kick.poster, "/golpes/patada-" + id + ".jpg");
+    assert.match(youtubeId, /^[a-zA-Z0-9_-]{11}$/);
+    assert.ok(start >= 0 && start <= posterTime && posterTime < end);
   }
 });
