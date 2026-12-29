@@ -30,7 +30,6 @@ const sections = {
     ["Dubaldangseong-chagi"],
     ["Narae-chagi"],
   ],
-  "Patadas de exhibición": [["Gawi-chagi"], ["Modum-chagi"]],
 } as const;
 const byName = new Map(
   strikes.filter((t) => t.category === "Patadas").map((t) => [t.korean, t]),

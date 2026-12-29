@@ -96,11 +96,16 @@ test("New kick media matches the catalog and has a traceable source and poster f
   }
 });
 
-test("The four sections route each kick once and show only selected variations", () => {
-  assert.equal(kickSections.length, 4);
+test("The three sections route each kick once and show only selected variations", () => {
+  assert.deepEqual(
+    kickSections.map((s) => s.title),
+    ["Patadas fundamentales", "Patadas de combate", "Patadas avanzadas"],
+  );
+  for (const kick of kickFamilies.flatMap((f) => [f.main, ...f.variants]))
+    assert.ok(!["Gawi-chagi", "Modum-chagi"].includes(kick.korean));
   for (const kick of kickFamilies.flatMap((f) => [f.main, ...f.variants]))
     assert.ok(kick.clip && kick.poster, kick.korean);
-  assert.equal(new Set(kickFamilies.map((f) => f.id)).size, 24);
+  assert.equal(new Set(kickFamilies.map((f) => f.id)).size, 22);
   assert.ok(kickFamilies.every((f) => f.main.kind === "Principal"));
   for (const { id, variants } of kickFamilies) {
     assert.equal(searchSchema.parse({ page: "golpes", id }).id, id);
@@ -151,4 +156,9 @@ test("Only the requested kicks with a documented lesson move to poomsae", () => 
     "Dwitbal bada-chagi",
   ])
     assert.ok(!visible.has(name), name);
+});
+
+test("Pichagui is visible on the Bandal-chagi card and detail page", () => {
+  const bandal = kickFamilies.find((f) => f.id === "bandal-chagi");
+  assert.match(bandal.main.name, /Pichagui/);
 });

@@ -161,7 +161,7 @@ export const mainKicks: readonly Kick[] = [
   ],
   [
     "Bandal-chagi",
-    "Patada de media luna",
+    "Pichagui · Patada de media luna",
     18,
     "Eleva la rodilla y gira ligeramente la pierna hacia dentro. La trayectoria es más corta que en la circular y el pie de apoyo conserva su orientación.",
     59,
