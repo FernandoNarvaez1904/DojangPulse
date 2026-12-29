@@ -1,5 +1,5 @@
 import { PoomsaeLibrary } from "../../modules/poomsae-library";
-import { Library } from "lucide-react";
+import { Library, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { useLayoutEffect, useRef, useState, useEffect } from "react";
@@ -70,6 +70,7 @@ const icons = {
   horario: CalendarDays,
   carne: IdCard,
   poomsae: Library,
+  golpes: Target,
   progreso: ChartNoAxesCombined,
   asistencia: ClipboardCheck,
   grupos: Users,
@@ -417,7 +418,7 @@ function Account(props: AuthProps) {
           photos={can("students.get")}
           select={(studentId) => {
             selectStudent(studentId);
-            if (page !== "poomsae") go(home);
+            if (page !== "poomsae" && page !== "golpes") go(home);
             canvas.current?.scrollTo(0, 0);
             window.scrollTo(0, 0);
           }}
@@ -457,7 +458,7 @@ function Account(props: AuthProps) {
           {exit}
         </>
       );
-    if (page === "poomsae") return <PoomsaeLibrary />;
+    if (page === "poomsae" || page === "golpes") return <PoomsaeLibrary />;
     if (family) return <Family id={familyId} />;
     if (page === "ausencias") return <AbsenceRequests />;
     if (page === "alumnos") return <Students />;

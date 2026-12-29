@@ -206,7 +206,7 @@ const collections = [
 ];
 
 export function PoomsaeLibrary() {
-  const { id, go } = useView();
+  const { id, go, page } = useView();
   const back = (
     <Button
       variant="link"
@@ -218,12 +218,16 @@ export function PoomsaeLibrary() {
       Todos los poomsae
     </Button>
   );
-  if (id === "tecnicas")
+  if (page === "golpes" || id === "tecnicas")
     return (
       <article className="grid gap-4 pb-6">
-        {back}
+        {page !== "golpes" && back}
         <Suspense fallback={<p role="status">Cargando técnicas…</p>}>
-          <TechniqueIndex forms={forms} />
+          <TechniqueIndex
+            key={page}
+            forms={forms}
+            striking={page === "golpes"}
+          />
         </Suspense>
       </article>
     );

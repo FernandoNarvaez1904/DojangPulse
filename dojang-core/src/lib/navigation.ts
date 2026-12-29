@@ -26,6 +26,7 @@ export const titles = {
   carne: "Carné",
   progreso: "Progreso",
   poomsae: "Poomsae",
+  golpes: "Técnicas de golpe",
   grupos: "Grupos",
   grados: "Requisitos de ascenso",
   insignias: "Insignias",
@@ -86,9 +87,9 @@ const management: Page[] = [
   "informes",
 ];
 export const extra: Record<Portal, Page[]> = {
-  admin: [...management, "poomsae", "cuentas", "ajustes"],
+  admin: [...management, "poomsae", "golpes", "cuentas", "ajustes"],
 
-  family: ["poomsae", "historial", "asistencia", "exam", "insignias"],
+  family: ["poomsae", "golpes", "historial", "asistencia", "exam", "insignias"],
 };
 export type UserView = {
   role: Portal;
