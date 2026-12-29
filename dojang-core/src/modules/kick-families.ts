@@ -10,7 +10,7 @@ const sections = {
     ["Naeryeo-chagi", "Balbutyeo naeryeo-chagi"],
     ["An-chagi"],
     ["Bakkat-chagi"],
-    ["Bandal-chagi"],
+    ["Pichagui"],
   ],
   "Patadas de combate": [
     ["Mireo-chagi", "Mireo yeop-chagi"],
@@ -45,7 +45,8 @@ function kick(name: string) {
 export const kickSections = Object.entries(sections).map(([title, groups]) => ({
   title,
   families: groups.map(([name, ...variants]) => ({
-    id: name.toLowerCase(),
+    // Preserve saved links to the original Bandal-chagi page.
+    id: name === "Pichagui" ? "bandal-chagi" : name.toLowerCase(),
     main: kick(name),
     variants: variants.map(kick),
   })),

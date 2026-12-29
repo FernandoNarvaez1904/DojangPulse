@@ -23,7 +23,7 @@ test("Both portals have a separate kick and punch library with Spanish reference
   for (const name of [
     "Dwi-chagi",
     "Naeryeo-chagi",
-    "Bandal-chagi",
+    "Pichagui",
     "720° Dolgae-chagi",
     "Gawi-chagi se bang",
   ])
@@ -43,7 +43,7 @@ test("Both portals have a separate kick and punch library with Spanish reference
       assert.match(t.clip, /^[a-z]+(?:-[0-9]+){1,2}$/);
     }
     if (t.category === "Patadas") {
-      assert.match(t.korean, /chagi|^Jitjjiki$/);
+      assert.match(t.korean, /chagi|^Jitjjiki$|^Pichagui$/);
       if (t.page === null)
         assert.ok(
           [
@@ -87,7 +87,7 @@ test("New kick media matches the catalog and has a traceable source and poster f
   );
   assert.equal(new Set(sources.map(([id]) => id)).size, 44);
   for (const [id, korean, youtubeId, start, end, posterTime] of sources) {
-    assert.ok(id >= 20 && id <= 63);
+    assert.ok(id >= 20 && id <= 64);
     const kick = strikes.find((t) => t.clip === "patada-" + id);
     assert.equal(kick?.korean, korean);
     if (id >= 54) {
@@ -170,7 +170,10 @@ test("Only the requested kicks with a documented lesson move to poomsae", () => 
 
 test("Pichagui is visible on the Bandal-chagi card and detail page", () => {
   const bandal = kickFamilies.find((f) => f.id === "bandal-chagi");
-  assert.match(bandal.main.name, /Pichagui/);
+  assert.equal(bandal.main.korean, "Pichagui");
+  assert.match(bandal.main.aliases, /Bandal-chagi/);
+  assert.equal(bandal.main.clip, "patada-64");
+  assert.equal(bandal.main.youtubeId, "6nrA83NPCA0");
 });
 
 test("Blue belt kicks have dedicated lessons and both jumping kicks reuse the poomsae clips", () => {
