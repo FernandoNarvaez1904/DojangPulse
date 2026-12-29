@@ -4,13 +4,25 @@ import { mainKicks, kickVariants } from "./kicks";
 
 function kicks(items: typeof mainKicks, kind: "Principal" | "Variante") {
   return items.map(
-    ([korean, name, page, instructions, video, form, aliases = ""]) => ({
+    ([
+      korean,
+      name,
+      page,
+      instructions,
+      video,
+      form,
+      aliases = "",
+      source = "Kukkiwon",
+      youtubeId,
+    ]) => ({
       korean,
       name,
       page,
       instructions,
       form,
       aliases,
+      source,
+      youtubeId,
       kind,
       category: "Patadas",
       clip: video ? "patada-" + video : undefined,
@@ -27,6 +39,7 @@ export const strikes = [
       .map((t) => ({
         ...t,
         aliases: "",
+        source: "Kukkiwon",
         kind: "",
         form,
         category: "Puñetazos",

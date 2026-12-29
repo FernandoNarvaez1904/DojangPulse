@@ -6,11 +6,13 @@ export function PoomsaeVideo({
   clip,
   title,
   poster,
+  source = "Kukkiwon",
 }: {
   form: string;
   clip?: string;
   title: string;
   poster: string;
+  source?: string;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [current, setCurrent] = useState(-1);
@@ -56,7 +58,7 @@ export function PoomsaeVideo({
         }}
       />
       <figcaption className="mt-2 text-xs text-muted-foreground">
-        Kukkiwon · {audio} en español
+        {source} · {audio} en español
       </figcaption>
       {times && (
         <div

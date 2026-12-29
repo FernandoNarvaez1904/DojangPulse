@@ -1,0 +1,60 @@
+import { strikes } from "./strikes";
+
+// Curated student directory. The full reference catalog remains available in kicks.ts.
+const sections = {
+  "Patadas fundamentales": [
+    ["Ap-chagi"],
+    ["Yeop-chagi", "Ttwieo dubal yeop-chagi"],
+    ["Dollyeo-chagi", "Ttwieo dollyeo-chagi", "Ieo dollyeo-chagi"],
+    ["Dwi-chagi", "Ttwieo dwi-chagi"],
+    ["Naeryeo-chagi", "Balbutyeo naeryeo-chagi"],
+    ["An-chagi"],
+    ["Bakkat-chagi"],
+    ["Bandal-chagi"],
+  ],
+  "Patadas de combate": [
+    ["Mireo-chagi", "Mireo yeop-chagi"],
+    ["Balbutyeo-chagi"],
+    ["Gulleo-chagi"],
+    ["Geodeup-chagi"],
+    ["Japgo-chagi"],
+    ["Jitjjiki"],
+  ],
+  "Patadas avanzadas": [
+    ["Biteureo-chagi"],
+    ["Huryeo-chagi"],
+    ["Dwi-huryeo-chagi", "Ttwieo dwi-huryeo-chagi"],
+    ["Nakka-chagi"],
+    ["Dolgae-chagi", "540° Dolgae-chagi", "720° Dolgae-chagi"],
+    ["Ttwieo-chagi"],
+    ["Dubaldangseong-chagi"],
+    ["Narae-chagi"],
+  ],
+  "Patadas de exhibición": [["Gawi-chagi"], ["Modum-chagi"]],
+} as const;
+const byName = new Map(
+  strikes.filter((t) => t.category === "Patadas").map((t) => [t.korean, t]),
+);
+function kick(name: string) {
+  const item = byName.get(name);
+  if (!item) throw new Error("Unknown kick: " + name);
+  return item;
+}
+export const kickSections = Object.entries(sections).map(([title, groups]) => ({
+  title,
+  families: groups.map(([name, ...variants]) => ({
+    id: name.toLowerCase(),
+    main: kick(name),
+    variants: variants.map(kick),
+  })),
+}));
+export const kickFamilies = kickSections.flatMap((section) => section.families);
+
+// These kicks appear only in the poomsae index, under their first Key Moves lesson.
+export const poomsaeKicks = [
+  "Pyojeok-chagi",
+  "Ttwieo ap-chagi",
+  "Geodeup yeop-chagi",
+  "Oesanteul yeop-chagi",
+  "Ttwieo yeop-chagi",
+].map(kick);
