@@ -15,10 +15,10 @@ test("Both portals have a separate kick and punch library with Spanish reference
   for (const pages of Object.values(extra)) assert.ok(pages.includes("golpes"));
   assert.equal(searchSchema.parse({ page: "golpes" }).page, "golpes");
   const kicks = strikes.filter((t) => t.category === "Patadas");
-  assert.equal(kicks.filter((t) => t.kind === "Principal").length, 29);
+  assert.equal(kicks.filter((t) => t.kind === "Principal").length, 32);
   assert.equal(kicks.filter((t) => t.kind === "Variante").length, 51);
   assert.equal(kicks.filter((t) => t.form).length, 9);
-  assert.equal(kicks.filter((t) => t.clip).length, 60);
+  assert.equal(kicks.filter((t) => t.clip).length, 63);
   assert.equal(new Set(kicks.map((t) => t.korean)).size, kicks.length);
   for (const name of [
     "Dwi-chagi",
@@ -33,7 +33,7 @@ test("Both portals have a separate kick and punch library with Spanish reference
     );
 
   assert.equal(strikes.filter((t) => t.category === "Puñetazos").length, 11);
-  assert.equal(new Set(strikes.map((t) => t.clip).filter(Boolean)).size, 71);
+  assert.equal(new Set(strikes.map((t) => t.clip).filter(Boolean)).size, 74);
   for (const t of strikes) {
     assert.ok(t.instructions && t.name);
     if (t.form) assert.ok(techniques[t.form]);
@@ -44,7 +44,15 @@ test("Both portals have a separate kick and punch library with Spanish reference
     }
     if (t.category === "Patadas") {
       assert.match(t.korean, /chagi|^Jitjjiki$/);
-      assert.ok(t.page >= 15 && t.page <= 29);
+      if (t.page === null)
+        assert.ok(
+          [
+            "Dubal-chagi",
+            "Bandae-dollyeo-chagi",
+            "Momdollyeo-yeop-chagi",
+          ].includes(t.korean),
+        );
+      else assert.ok(t.page >= 15 && t.page <= 29);
     } else {
       assert.ok(t.form && t.clip);
       assert.doesNotMatch(t.korean, /jjireugi/);
@@ -77,9 +85,9 @@ test("New kick media matches the catalog and has a traceable source and poster f
   const sources = JSON.parse(
     readFileSync(new URL("./kick-sources.json", import.meta.url), "utf8"),
   );
-  assert.equal(new Set(sources.map(([id]) => id)).size, 41);
+  assert.equal(new Set(sources.map(([id]) => id)).size, 44);
   for (const [id, korean, youtubeId, start, end, posterTime] of sources) {
-    assert.ok(id >= 20 && id <= 60);
+    assert.ok(id >= 20 && id <= 63);
     const kick = strikes.find((t) => t.clip === "patada-" + id);
     assert.equal(kick?.korean, korean);
     if (id >= 54) {
@@ -105,7 +113,7 @@ test("The three sections route each kick once and show only selected variations"
     assert.ok(!["Gawi-chagi", "Modum-chagi"].includes(kick.korean));
   for (const kick of kickFamilies.flatMap((f) => [f.main, ...f.variants]))
     assert.ok(kick.clip && kick.poster, kick.korean);
-  assert.equal(new Set(kickFamilies.map((f) => f.id)).size, 22);
+  assert.equal(new Set(kickFamilies.map((f) => f.id)).size, 25);
   assert.ok(kickFamilies.every((f) => f.main.kind === "Principal"));
   for (const { id, variants } of kickFamilies) {
     assert.equal(searchSchema.parse({ page: "golpes", id }).id, id);
@@ -113,7 +121,7 @@ test("The three sections route each kick once and show only selected variations"
     assert.ok(variants.every((t) => t.kind === "Variante"));
   }
   const selected = kickFamilies.flatMap((f) => f.variants);
-  assert.equal(selected.length, 9);
+  assert.equal(selected.length, 11);
   assert.equal(new Set(selected).size, selected.length);
   assert.ok(
     selected.some(
@@ -146,7 +154,9 @@ test("Only the requested kicks with a documented lesson move to poomsae", () => 
     ],
   );
   for (const name of [
-    ...poomsaeKicks.map((t) => t.korean),
+    "Pyojeok-chagi",
+    "Geodeup yeop-chagi",
+    "Oesanteul yeop-chagi",
     "Ieo-chagi",
     "Gongjung-jebi-chagi",
     "Dabangyang-chagi",
@@ -161,4 +171,25 @@ test("Only the requested kicks with a documented lesson move to poomsae", () => 
 test("Pichagui is visible on the Bandal-chagi card and detail page", () => {
   const bandal = kickFamilies.find((f) => f.id === "bandal-chagi");
   assert.match(bandal.main.name, /Pichagui/);
+});
+
+test("Blue belt kicks have dedicated lessons and both jumping kicks reuse the poomsae clips", () => {
+  for (const [name, clip] of [
+    ["Dubal-chagi", 61],
+    ["Bandae-dollyeo-chagi", 62],
+    ["Momdollyeo-yeop-chagi", 63],
+  ]) {
+    const main = kickFamilies.find((f) => f.main.korean === name).main;
+    assert.equal(main.clip, "patada-" + clip);
+    assert.equal(main.page, null);
+  }
+  for (const [id, name] of [
+    ["ap-chagi", "Ttwieo ap-chagi"],
+    ["yeop-chagi", "Ttwieo yeop-chagi"],
+  ]) {
+    const shared = poomsaeKicks.find((t) => t.korean === name);
+    assert.ok(
+      shared && kickFamilies.find((f) => f.id === id).variants.includes(shared),
+    );
+  }
 });

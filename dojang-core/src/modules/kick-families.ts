@@ -3,8 +3,8 @@ import { strikes } from "./strikes";
 // Curated student directory. The full reference catalog remains available in kicks.ts.
 const sections = {
   "Patadas fundamentales": [
-    ["Ap-chagi"],
-    ["Yeop-chagi", "Ttwieo dubal yeop-chagi"],
+    ["Ap-chagi", "Ttwieo ap-chagi"],
+    ["Yeop-chagi", "Ttwieo yeop-chagi", "Ttwieo dubal yeop-chagi"],
     ["Dollyeo-chagi", "Ttwieo dollyeo-chagi", "Ieo dollyeo-chagi"],
     ["Dwi-chagi", "Ttwieo dwi-chagi"],
     ["Naeryeo-chagi", "Balbutyeo naeryeo-chagi"],
@@ -17,11 +17,14 @@ const sections = {
     ["Balbutyeo-chagi"],
     ["Gulleo-chagi"],
     ["Geodeup-chagi"],
+    ["Dubal-chagi"],
     ["Japgo-chagi"],
     ["Jitjjiki"],
   ],
   "Patadas avanzadas": [
     ["Biteureo-chagi"],
+    ["Bandae-dollyeo-chagi"],
+    ["Momdollyeo-yeop-chagi"],
     ["Huryeo-chagi"],
     ["Dwi-huryeo-chagi", "Ttwieo dwi-huryeo-chagi"],
     ["Nakka-chagi"],
@@ -49,7 +52,7 @@ export const kickSections = Object.entries(sections).map(([title, groups]) => ({
 }));
 export const kickFamilies = kickSections.flatMap((section) => section.families);
 
-// These kicks appear only in the poomsae index, under their first Key Moves lesson.
+// These kicks appear in the poomsae index, under their first Key Moves lesson.
 export const poomsaeKicks = [
   "Pyojeok-chagi",
   "Ttwieo ap-chagi",

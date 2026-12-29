@@ -3,7 +3,7 @@
 type Kick = readonly [
   korean: string,
   name: string,
-  page: number,
+  page: number | null, // null for school techniques outside the Kukkiwon manual
   instructions: string,
   video?: number,
   form?: string,
@@ -283,6 +283,40 @@ export const mainKicks: readonly Kick[] = [
     22,
     undefined,
     "flying kick twio chagi",
+  ],
+  // Normativa Shinsa Ji Do Kwan, p. 2, 4.º y 3.er kup.
+  [
+    "Dubal-chagi",
+    "Patada doble encadenada",
+    null,
+    "Desde la guardia, lanza la primera patada al tronco. Recoge la pierna y cambia de apoyo para patear con la otra sin detenerte. En esta combinación, la segunda patada va más alta.",
+    61,
+    undefined,
+    "dubal chagui patadas dobles encadenadas doble bandal",
+    "Taekwondo Han Moo Kwan - Colombia",
+    "ru6fQCR44WQ",
+  ],
+  [
+    "Bandae-dollyeo-chagi",
+    "Patada circular inversa",
+    null,
+    "Gira sobre el pie de apoyo y busca la referencia por encima del hombro. Lleva el talón en un arco amplio con la pierna extendida. Completa el giro sin saltar y recupera la guardia.",
+    62,
+    undefined,
+    "bandae dollyo chagui giro sin salto",
+    "Alex Thomas fitness and martial arts",
+    "hZRIwDD9zK4",
+  ],
+  [
+    "Momdollyeo-yeop-chagi",
+    "Patada lateral con giro",
+    null,
+    "También se conoce como Dwidora-yeop-chagi. Gira sobre el pie de apoyo, mira por encima del hombro y recoge la rodilla. Extiende el talón en línea recta hacia el lado, sin saltar. Recoge la pierna y vuelve a la guardia.",
+    63,
+    undefined,
+    "dwidora yeop chagi momdollyo yop chagui dwidora yop chagui",
+    "Trevor Hannant",
+    "T9wCl5A5y_g",
   ],
 ];
 

@@ -78,15 +78,21 @@ function KickContent({ kick, forms }: { kick: Strike; forms: Forms }) {
             <ChevronRight size={14} />
           </Button>
         )}
-        <ButtonLink
-          className="text-xs"
-          href={manual + "#page=" + kick.page}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Kukkiwon PDF · pág. {kick.page}
-          <ExternalLink size={12} />
-        </ButtonLink>
+        {kick.page === null ? (
+          <span className="text-sm text-muted-foreground">
+            Normativa Shinsa Ji Do Kwan · Cinturón azul y azul avanzado · pág. 2
+          </span>
+        ) : (
+          <ButtonLink
+            className="text-xs"
+            href={manual + "#page=" + kick.page}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Kukkiwon PDF · pág. {kick.page}
+            <ExternalLink size={12} />
+          </ButtonLink>
+        )}
       </div>
     </div>
   );
