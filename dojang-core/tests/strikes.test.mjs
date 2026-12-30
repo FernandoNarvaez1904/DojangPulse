@@ -11,7 +11,7 @@ import { techniques } from "../src/modules/poomsae-techniques.ts";
 import { chapters, chapterNames } from "../src/modules/lessons.ts";
 import { extra, searchSchema } from "../src/lib/navigation.ts";
 
-test("Both portals have a separate kick and punch library with Spanish references", () => {
+test("Both portals have a kicks-only library with Spanish references", () => {
   for (const pages of Object.values(extra)) assert.ok(pages.includes("golpes"));
   assert.equal(searchSchema.parse({ page: "golpes" }).page, "golpes");
   const kicks = strikes.filter((t) => t.category === "Patadas");
@@ -32,8 +32,8 @@ test("Both portals have a separate kick and punch library with Spanish reference
       name,
     );
 
-  assert.equal(strikes.filter((t) => t.category === "Puñetazos").length, 11);
-  assert.equal(new Set(strikes.map((t) => t.clip).filter(Boolean)).size, 74);
+  assert.equal(kicks.length, strikes.length);
+  assert.equal(new Set(strikes.map((t) => t.clip).filter(Boolean)).size, 63);
   for (const t of strikes) {
     assert.ok(t.instructions && t.name);
     if (t.form) assert.ok(techniques[t.form]);
@@ -42,24 +42,30 @@ test("Both portals have a separate kick and punch library with Spanish reference
       assert.ok(existsSync("public" + t.poster), t.poster);
       assert.match(t.clip, /^[a-z]+(?:-[0-9]+){1,2}$/);
     }
-    if (t.category === "Patadas") {
-      assert.match(t.korean, /chagi|^Jitjjiki$|^Pichagui$/);
-      if (t.page === null)
-        assert.ok(
-          [
-            "Dubal-chagi",
-            "Bandae-dollyeo-chagi",
-            "Momdollyeo-yeop-chagi",
-          ].includes(t.korean),
-        );
-      else assert.ok(t.page >= 15 && t.page <= 29);
-    } else {
-      assert.ok(t.form && t.clip);
-      assert.doesNotMatch(t.korean, /jjireugi/);
-      assert.ok(t.page >= 44 && t.page <= 48);
-    }
+    assert.match(t.korean, /chagi|^Jitjjiki$|^Pichagui$/);
+    if (t.page === null)
+      assert.ok(
+        [
+          "Dubal-chagi",
+          "Bandae-dollyeo-chagi",
+          "Momdollyeo-yeop-chagi",
+        ].includes(t.korean),
+      );
+    else assert.ok(t.page >= 15 && t.page <= 29);
   }
 });
+
+test("All eleven punches appear once in the poomsae punch category", () => {
+  const moves = Object.values(techniques).flatMap((group) => group.moves);
+  const punches = moves.filter((t) => t.category === "Puñetazos");
+  assert.equal(new Set(punches.map((t) => t.korean)).size, 11);
+  assert.deepEqual(
+    punches,
+    moves.filter((t) => /(?:^|[- ])jireugi$/i.test(t.korean)),
+  );
+  for (const t of punches) assert.ok(t.page >= 44 && t.page <= 48);
+});
+
 test("Narrated full classes include ordered chapters through the final practice", () => {
   const durations = {
     keumgang: 1187,

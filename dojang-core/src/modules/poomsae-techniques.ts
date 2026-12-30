@@ -2,6 +2,7 @@ export const categories = [
   "Posiciones y pasos",
   "Defensas",
   "Golpes",
+  "Puñetazos",
   "Preparación y control",
 ] as const;
 type Technique = {
@@ -38,7 +39,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Prepara el puño junto al hombro opuesto. Baja el antebrazo en diagonal hacia fuera y recoge el otro puño a la cintura.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Momtong jireugi",
           name: "Puño medio",
           page: 44,
@@ -97,7 +98,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
       video: "tGlrUplKHh8",
       moves: [
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Eolgul-jireugi",
           name: "Puño alto",
           page: 44,
@@ -138,7 +139,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Coloca los pies en ángulo recto y flexiona las rodillas. Carga la mayor parte del peso sobre la pierna de atrás.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Dubeon-jireugi",
           name: "Dos puños consecutivos",
           page: 44,
@@ -338,7 +339,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Cruza los antebrazos y sepáralos al mismo tiempo hacia ambos lados. Acaba con los puños altos y los codos flexionados.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Dujumeok jeocheo-jireugi",
           name: "Doble puño invertido",
           page: 47,
@@ -365,7 +366,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Prepara el puño junto al lado opuesto del pecho. Abre el antebrazo hacia fuera con el dorso de los nudillos por delante.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Yeop-jireugi",
           name: "Puño lateral",
           page: 48,
@@ -415,7 +416,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Abre un antebrazo a la altura de la cara y extiende el otro hacia abajo en el lado contrario. Termina ambas acciones a la vez.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Danggyeo-jireugi",
           name: "Puño con tracción",
           page: 45,
@@ -537,7 +538,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Mira hacia el costado y abre la mano en esa dirección. Conserva el codo flexionado y el canto externo orientado hacia fuera.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Pyojeok-jireugi",
           name: "Puño a la palma",
           page: 48,
@@ -782,7 +783,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Desplaza un puño desde abajo hacia el centro del cuerpo. Acompaña el ascenso con el paso y mantén el codo cerca del costado.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Chetdari-jireugi",
           name: "Puños en horquilla",
           page: 44,
@@ -832,7 +833,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Eleva una mano abierta en diagonal sobre la frente. Mantén el canto orientado hacia arriba y recoge la otra mano.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Geumgang momtong-jireugi",
           name: "Puño medio en diamante",
           page: 46,
@@ -864,7 +865,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
       video: "FBxCzK5c4bE",
       moves: [
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Bamjumeok chi-jireugi",
           name: "Puños ascendentes con nudillo saliente",
           page: 44,
@@ -900,7 +901,7 @@ export const techniques: Record<string, { video: string; moves: Technique[] }> =
             "Dibuja un arco con la mano abierta. Cierra los dedos al simular el agarre y recoge el codo hacia el costado.",
         },
         {
-          category: "Golpes",
+          category: "Puñetazos",
           korean: "Geumgang yeop-jireugi",
           name: "Puño lateral en diamante",
           page: 46,

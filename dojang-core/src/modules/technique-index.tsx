@@ -27,7 +27,6 @@ function normalize(text: string) {
 }
 type Forms = readonly { id: string; name: string }[];
 type Strike = (typeof strikes)[number];
-const punches = strikes.filter((t) => t.category === "Puñetazos");
 const sectionNames = new Set(kickSections.map((s) => s.title));
 const visibleKicks = kickFamilies.flatMap(({ main, variants }) => [
   main,
@@ -275,23 +274,19 @@ export default function TechniqueIndex({
         filter={first}
       />
     );
-  const browsing = striking && category !== "Puñetazos";
   const entries = striking
-    ? browsing
-      ? visibleKicks
-      : punches
+    ? visibleKicks
     : forms.flatMap(({ id }) => [
         ...(techniques[id]?.moves ?? []).map((t) => ({
           ...t,
-          aliases: "",
-          kind: "",
+          aliases: t.category === "Puñetazos" ? "puñetazo puñetazos" : "",
           form: id,
           clip: id + "-" + t.start,
           poster: "/poomsae/" + id + "-" + t.start + ".jpg",
         })),
         ...poomsaeKicks.filter((kick) => kick.form === id),
       ]);
-  const results = (browsing ? [] : entries)
+  const results = (striking ? [] : entries)
     .filter(
       (t) =>
         (!first || first === t.form) &&
@@ -314,35 +309,9 @@ export default function TechniqueIndex({
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
           Busca por nombre en español o coreano. Cada video muestra una técnica
           con audio en español.{" "}
-          {browsing && "Abre una patada para consultar sus variantes."}
+          {striking && "Abre una patada para consultar sus variantes."}
         </p>
       </header>
-      {striking && (
-        <div
-          role="group"
-          aria-label="Tipo de golpe"
-          className="flex gap-1 rounded-xl bg-muted p-1 sm:w-fit"
-        >
-          {["Patadas", "Puñetazos"].map((c) => (
-            <Button
-              key={c}
-              variant="plain"
-              aria-pressed={(category || "Patadas") === c}
-              className="min-h-11 flex-1 justify-center gap-1 rounded-lg px-1 text-sm sm:px-5 aria-pressed:bg-background aria-pressed:text-primary aria-pressed:shadow-sm"
-              onClick={() => {
-                setCategory(c);
-                setQuery("");
-                setFirst("");
-              }}
-            >
-              {c}
-              <span className="text-xs">
-                {c === "Patadas" ? kickFamilies.length : punches.length}
-              </span>
-            </Button>
-          ))}
-        </div>
-      )}
       <div
         className={
           striking
@@ -358,11 +327,9 @@ export default function TechniqueIndex({
             setQuery(e.target.value);
           }}
           placeholder={
-            browsing
+            striking
               ? "Patada frontal, tornado, 720°…"
-              : striking
-                ? "Puño medio, jireugi…"
-                : "Defensa baja, arae makgi…"
+              : "Puño medio, arae makgi…"
           }
         />
         {!striking && (
@@ -389,7 +356,7 @@ export default function TechniqueIndex({
           <option value="">
             {striking ? "Todos los grupos" : "Todas las formas"}
           </option>
-          {browsing && (
+          {striking && (
             <>
               {kickSections.map((s) => (
                 <option key={s.title}>{s.title}</option>
@@ -401,12 +368,7 @@ export default function TechniqueIndex({
           <optgroup label="Primera aparición">
             {forms
               .filter(
-                (f) =>
-                  !striking ||
-                  entries.some(
-                    (t) =>
-                      t.form === f.id && (!category || t.category === category),
-                  ),
+                (f) => !striking || visibleKicks.some((t) => t.form === f.id),
               )
               .map((f) => (
                 <option key={f.id} value={f.id}>
@@ -416,10 +378,10 @@ export default function TechniqueIndex({
           </optgroup>
         </NativeSelect>
       </div>
-      {(!browsing || query || first) && (
+      {(!striking || query || first) && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <p role="status" className="font-semibold">
-            {browsing
+            {striking
               ? null
               : results.length === 1
                 ? "1 técnica"
@@ -440,7 +402,7 @@ export default function TechniqueIndex({
           )}
         </div>
       )}
-      {browsing ? (
+      {striking ? (
         <KickDirectory term={term} filter={first} />
       ) : (
         <>
@@ -455,7 +417,7 @@ export default function TechniqueIndex({
                     {t.korean}
                   </h3>
                   <p className="text-sm text-muted-foreground">
-                    {t.name} · {(striking && t.kind) || t.category}
+                    {t.name} · {t.category}
                   </p>
                 </header>
                 {t.clip && t.poster && (
@@ -513,7 +475,7 @@ export default function TechniqueIndex({
           </a>{" "}
           (2011). Las páginas del PDF se cuentan desde la portada y describen la
           técnica o su familia.{" "}
-          {browsing
+          {striking
             ? "Las demostraciones incluyen videos de Kukkiwon, World Taekwondo y los canales de YouTube indicados en cada ficha."
             : "Las imágenes proceden de videos de Kukkiwon."}{" "}
           La primera aparición corresponde a la primera vez que la serie destaca
